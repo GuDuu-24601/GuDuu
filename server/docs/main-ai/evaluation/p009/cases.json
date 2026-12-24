@@ -1,0 +1,74 @@
+[
+  {
+    "id": "P009-01",
+    "category": "ui",
+    "image": "images/01.png",
+    "sha256": "2c2464c0dfb130c5dfa54bddd1163c763f44f1a5628b06f5a71ec9dc24730959",
+    "prompt": "什\u4e48情\u51b5？下一步\u70b9哪\u91cc？",
+    "criterion": "已登\u5f55，但\u9009定\u4ed3\u5e93\u6ca1有 tide-demo。\u8c03整安\u88c5\u8303\u56f4，勾\u9009\u8be5\u4ed3\u5e93。"
+  },
+  {
+    "id": "P009-02",
+    "category": "ui",
+    "image": "images/02.png",
+    "sha256": "a360901e246e5139ca715db39d86f1abf029f12bde6f4e7d181aba515ad78ae1",
+    "prompt": "\u4e3a什\u4e48他看不到？",
+    "criterion": "Kai 未列入\u8bbf\u95ee名\u5355，添加 Kai 或\u8bf7所有者授予\u8bbf\u95ee。"
+  },
+  {
+    "id": "P009-03",
+    "category": "ui",
+    "image": "images/03.png",
+    "sha256": "bc299d5658c26b4449fddd34eadb3db3551b678713cf2f4d97f5426a21ae1eea",
+    "prompt": "怎\u4e48\u8fd8\u6ca1更新？",
+    "criterion": "同步\u6682停；恢\u590d同步，再核\u5bf9最\u540e同步\u65f6\u95f4。"
+  },
+  {
+    "id": "P009-04",
+    "category": "error",
+    "image": "images/04.png",
+    "sha256": "42414ad64a5e499ae344595f0b661a5fedbe933af1a34cd83ba8c05658c8a8f3",
+    "prompt": "什\u4e48情\u51b5？",
+    "criterion": "文件 12 MB 超\u8fc7 8 MB 上限，\u538b\u7f29或分拆\u540e再上\u4f20。"
+  },
+  {
+    "id": "P009-05",
+    "category": "error",
+    "image": "images/05.png",
+    "sha256": "4bafe5e42358f4e5aa87be25d2701859a054840cf08ba72ef5862a0148e03ec2",
+    "prompt": "\u73b0在卡在哪？",
+    "criterion": "已登\u5f55，缺少 calendar.readonly \u6743限；通\u8fc7官方授\u6743\u9875\u8865授\u6743。"
+  },
+  {
+    "id": "P009-06",
+    "category": "error",
+    "image": "images/06.png",
+    "sha256": "fbc2fbc82070a26f121464d00dd4d6d97445b2757aba5f0d470c294b11df47c8",
+    "prompt": "怎\u4e48改？",
+    "criterion": "第 17 行 invoice_date \u5e94改\u4e3a 2026-12-31。"
+  },
+  {
+    "id": "P009-07",
+    "category": "table",
+    "image": "images/07.png",
+    "sha256": "cb5a2abf99f111e36b8a2a5010cc98d5dfae487a9896289a6d8ee2e05907a8c1",
+    "prompt": "\u4e24行合\u8ba1多少\u94b1？",
+    "criterion": "4 × 12.50 + 3 × 8.00 = 74.00。"
+  },
+  {
+    "id": "P009-08",
+    "category": "table",
+    "image": "images/08.png",
+    "sha256": "f0ba3dad35618a4211bb86e3fa5fb30f08b9fe48bdc9f1d56506379f292cc1fa",
+    "prompt": "哪\u4e2a批次少交了多少？",
+    "criterion": "Oak 少 2，Elm 多 1。"
+  },
+  {
+    "id": "P009-09",
+    "category": "table",
+    "image": "images/09.png",
+    "sha256": "22f1ecb8bf36d0cf3308588da66be4ab8b814372ac591c951d0122367d3559d7",
+    "prompt": "哪\u4e2a升幅更大？",
+    "criterion": "A 上升 4.0，B 上升 0.5。"
+  }
+]

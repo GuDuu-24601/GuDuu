@@ -1,0 +1,162 @@
+"auth.welcome" = "다시 오신 것을 환영합니다";
+"auth.tagline" = "팀 및 AI와 연결하고 협업하세요.";
+"auth.title" = "계정에 로그인";
+"auth.identifierHelp" = "GuDuu 번호 또는 이메일로 로그인하고 이메일 인증 코드를 입력하세요.";
+"auth.identifier" = "GuDuu 번호 / 이메일";
+"auth.identifierPlaceholder" = "12자리 GuDuu 번호 또는 이메일";
+"auth.continue" = "가입 / 로그인";
+"auth.working" = "잠시 기다려 주세요…";
+"auth.passwordless" = "비밀번호가 필요 없습니다. 처음 사용하는 경우 이메일 인증 후 계정이 생성됩니다.";
+"auth.invalidIdentifier" = "12자리 GuDuu ID 또는 올바른 이메일을 입력해 주세요.";
+"auth.requestFailed" = "계속할 수 없습니다. 다시 시도해 주세요.";
+"auth.footer" = "GuDuu · 나의 협업 공간";
+"auth.pauseMotion" = "배경 애니메이션 일시 중지";
+"auth.resumeMotion" = "배경 애니메이션 재개";
+"auth.language" = "언어";
+"auth.systemLanguage" = "시스템 언어";
+"auth.chinese" = "중국어 번체";
+"auth.previewTitle" = "화면 미리보기";
+"auth.previewMessage" = "이 빌드는 인증 서비스에 연결되지 않았습니다. 인증 이메일은 전송되지 않았습니다.";
+"common.ok" = "확인";
+"auth.or" = "또는";
+"auth.google" = "Google로 계속";
+"auth.apple" = "Apple로 계속";
+"auth.error.network" = "연결할 수 없습니다. 네트워크를 확인하고 다시 시도해 주세요.";
+"auth.error.server" = "인증 서비스를 사용할 수 없습니다. 나중에 다시 시도해 주세요.";
+"auth.error.node" = "이 GuDuu 노드는 현재 승인되지 않았습니다. 관리자에게 문의해 주세요.";
+"auth.error.security" = "인증 응답을 확인할 수 없습니다. 처음부터 다시 시도해 주세요.";
+"auth.error.expired" = "로그인 시도가 만료되었습니다. 처음부터 다시 시도해 주세요.";
+"auth.error.cancelled" = "로그인이 취소되었습니다. 다시 시도할 수 있습니다.";
+"auth.error.storage" = "보안 저장소를 사용할 수 없습니다. 기기 잠금을 해제하고 다시 시도해 주세요.";
+"auth.error.session" = "세션이 만료되었습니다. 다시 로그인해 주세요.";
+"auth.error.provider" = "이 로그인 방법은 아직 사용할 수 없습니다.";
+"auth.error.account" = "이 계정은 잠겼거나 해지되었습니다. 관리자에게 문의해 주세요.";
+"auth.signedOut" = "이 기기에서 로그아웃했습니다.";
+"auth.localSignOutOnly" = "이 기기에서 로그아웃했습니다. 서버에서 세션 해제를 확인하지 못했습니다. 계정 보안 설정에서 이 기기를 확인해 주세요.";
+"auth.restoring" = "로그인 상태 복원 중…";
+"auth.signedIn" = "로그인됨";
+"auth.account" = "계정";
+"auth.device" = "기기";
+"auth.accountReady" = "본인 인증이 완료되었습니다.";
+"auth.signOut" = "로그아웃";
+"auth.accountTitle" = "내 계정";
+"auth.restoreTitle" = "로그인 상태를 복원할 수 없습니다";
+"auth.retry" = "다시 시도";
+"auth.googleTitle" = "Google로 계속";
+"auth.openSecureLogin" = "보안 로그인 열기";
+"auth.googleInstructions" = "GuDuu 보안 로그인 화면에서 Google을 선택하고 승인을 완료해 주세요. 앱으로 자동으로 돌아옵니다.";
+"auth.signOutConfirm" = "이 기기에서 로그아웃할까요?";
+"auth.secureFlow" = "앱에서 이메일 인증 코드를 입력하세요.";
+"auth.appleLater" = "Apple · 출시 예정";
+"auth.native.title" = "이메일 인증";
+"auth.native.code" = "인증 코드";
+"auth.native.enterCode" = "이메일로 받은 인증 코드를 입력해 주세요.";
+"auth.native.preparing" = "인증 요청 전송 중…";
+"auth.native.change" = "이메일 / GuDuu 번호 변경";
+"auth.native.cancel" = "취소";
+"auth.native.required" = "필수 확인 항목을 완료해 주세요.";
+
+"auth.error.passkey" = "패스키 인증을 완료하지 못했습니다. iCloud 암호 및 키체인이 켜져 있는지 확인한 후 다시 시도하거나 이메일 코드로 로그인하세요.";
+
+"auth.recovery.heading" = "연결 복구";
+"auth.recovery.retained" = "기기의 로그인 정보는 유지됩니다. 다시 로그인할 필요가 없습니다. 서비스가 복구되면 다시 시도하며, 지금 직접 재시도할 수도 있습니다.";
+
+/* Local Douyin connector */
+"douyin.title" = "더우인";
+"douyin.local" = "이 Mac의 공식 CLI를 사용합니다.";
+"douyin.unavailable" = "Mac 전용입니다. iPhone/iPad에서는 실행할 수 없습니다.";
+"douyin.unknown" = "연결 확인 전";
+"douyin.authorized" = "로컬 인증됨. 읽을 때마다 접근 권한을 확인합니다.";
+"douyin.not_installed" = "공식 CLI가 설치되지 않음";
+"douyin.disconnected" = "연결되지 않음";
+"douyin.pending" = "사용자 승인 대기 중";
+"douyin.reauth" = "인증 확인 또는 갱신이 필요합니다";
+"douyin.failed" = "작업에 실패했습니다. 상태를 새로 고치고 필요하면 다시 연결하세요.";
+"douyin.account" = "계정 식별자";
+"douyin.cancel" = "취소";
+"douyin.consent" = "연결하면 GuDuu 관리 폴더에 공식 CLI를 설치하고 기본 권한을 요청합니다. 인증 정보는 이 Mac에 보관됩니다.";
+"douyin.connect" = "설치 및 연결";
+"douyin.scan" = "더우인으로 스캔하여 승인하세요. 이 QR 코드는 본인 전용입니다.";
+"douyin.complete" = "스캔 완료 · 인증 확인";
+"douyin.execute" = "요청한 콘텐츠 읽기";
+"douyin.videos" = "내 작품";
+"douyin.favorites" = "즐겨찾기";
+"douyin.video_id" = "동영상 ID";
+"douyin.text" = "동영상 텍스트 읽기";
+"douyin.refresh" = "상태 새로 고침";
+"douyin.disconnect" = "이 Mac 연결 해제";
+"douyin.terms" = "공식 CLI 이용약관";
+"douyin.result" = "로컬 읽기 결과";
+"douyin.share_notice" = "미리보기는 로컬에 유지됩니다. 현재 대화에 첨부하고 보내면 기존 개인정보 설정에 따라 모델과 공유됩니다.";
+"douyin.share" = "AI 분석용 첨부";
+"douyin.staged" = "첨부됨 · 대화로 돌아가 보내기";
+"douyin.disconnect_confirm" = "연결을 해제하고 이 Mac에 저장된 더우인 로그인을 삭제할까요? 이전 대화 첨부 파일은 삭제되지 않습니다.";
+"douyin.stale" = "계정, 대화 또는 작업이 변경되었습니다. 새로 고친 후 다시 시도하세요.";
+"douyin.analyze" = "첨부된 더우인 콘텐츠를 분석하고 확인 가능한 작품 ID를 인용해 주세요.";
+
+/* Local terminal and paired LAN control */
+"terminal.local.mac_title" = "GuDuu Code";
+"terminal.local.mobile_title" = "Mac 코딩 세션 연결";
+"terminal.local.stop" = "세션 중지";
+"terminal.local.mac_help" = "프로젝트를 선택하여 GuDuu 계정으로 Gemini CLI를 시작하세요. 터미널에서 폴더 신뢰 및 도구 권한을 확인하세요. 모델 사용량에는 현재 요금제가 적용됩니다.";
+"terminal.local.choose" = "프로젝트 선택 및 시작";
+"terminal.local.share" = "휴대폰 연결 허용";
+"terminal.local.unshare" = "공유 중지";
+"terminal.local.pair_code" = "비공개 페어링 QR/코드";
+"terminal.local.pair_scope" = "같은 계정과 로컬 네트워크에서만 사용할 수 있습니다. 이 코드는 최대 8시간 동안 세션 제어를 허용합니다. 공유를 중지하면 해제됩니다.";
+"terminal.local.mobile_help" = "Mac에서 코딩과 공유를 시작한 뒤 비공개 QR 코드를 스캔하세요. 메시지와 명령은 같은 Mac 세션을 사용합니다.";
+"terminal.local.found" = "사용 가능한 Mac:";
+"terminal.local.paste_code" = "비공개 페어링 코드 붙여넣기";
+"terminal.local.scan" = "QR 스캔";
+"terminal.local.pair" = "연결";
+"terminal.local.message" = "코딩 세션에 메시지 보내기";
+"terminal.local.send" = "보내기";
+"terminal.local.share_confirm" = "페어링된 휴대폰에 프로젝트 편집과 권한 확인을 포함한 세션 제어를 허용할까요? 코드를 비공개로 보관하세요.";
+"terminal.local.login" = "로그인 후 사용하세요.";
+"terminal.local.start_failed" = "시작할 수 없습니다. 노드의 Gemini 서비스, 포함된 런타임, 폴더 권한을 확인하세요. 모델 요청은 재전송되지 않았습니다.";
+"terminal.local.default_folder" = "개인 작업 공간(폴더 미선택)";
+"terminal.local.choose_folder" = "폴더 선택";
+"terminal.local.default_folder_use" = "개인 작업 공간 사용";
+"terminal.local.model" = "모델";
+"terminal.local.close" = "닫기";
+"terminal.local.running" = "실행 중";
+"terminal.local.stopped" = "중지됨";
+"terminal.local.duplicate_window" = "GuDuu가 이미 다른 창에서 열려 있습니다.";
+"terminal.local.close_window" = "이 창 닫기";
+"terminal.local.restart" = "터미널 시작";
+"terminal.local.sandboxed_host" = "Gemini CLI는 공식 사이트에서 직접 설치한 GuDuu Mac 버전이 필요합니다. App Store / TestFlight 버전에서는 실행할 수 없습니다. 모델 요청은 보내지 않았습니다.";
+"terminal.local.pair_failed" = "페어링에 실패했습니다. 계정, 네트워크, Mac 공유 상태와 코드를 확인하세요.";
+"terminal.local.network_failed" = "로컬 네트워크에 접근할 수 없습니다. 시스템 권한을 확인하세요.";
+"terminal.local.input_failed" = "입력이 대기열에 추가되지 않았습니다. 세션을 확인하세요.";
+"terminal.local.output_gap" = "버퍼 한도를 초과한 이전 출력은 보관되지 않습니다.";
+"terminal.local.exited" = "로컬 프로세스가 종료되었습니다.";
+"terminal.local.connection_lost" = "연결 또는 입력 결과를 확인할 수 없습니다. 자동 재전송되지 않았습니다. 다시 연결하여 터미널을 확인하세요.";
+
+"terminal.local.inference_failed" = "모델 응답을 확인할 수 없습니다. 다시 시도하기 전에 터미널을 확인하세요. 요청은 자동 재전송되지 않았습니다.";
+
+"terminal.local.review_title" = "전송 전 확인";
+
+"terminal.local.review_help" = "요청이 일시 중지되었습니다. 전체 코드, 도구 결과와 매개변수를 확인하세요. 이번 요청만 승인됩니다.";
+
+"terminal.local.review_checked" = "전체 내용을 확인했으며 전송에 동의합니다";
+
+"terminal.local.review_confirm" = "확인 후 계속";
+
+"terminal.local.review_cancel" = "이번 요청 취소";
+
+"terminal.local.review_on_mac" = "Mac에서 내용 확인을 기다리고 있습니다.";
+
+"privacy.pairing.persistence" = "기기는 한 번만 페어링하면 되며 매일 만료되지 않습니다. 일반 채팅은 전송으로 동의합니다. 추가 권한이 필요한 요청은 별도로 확인합니다。";
+
+"send.readiness.daily_turn_limit" = "일일 메시지 한도에 도달했습니다. 아래에 표시된 재설정 시간 이후에 새로 고치세요. 초안은 유지되며 자동으로 다시 전송되지 않습니다.";
+"send.readiness.memory_daily_limit" = "일일 기억 분석 한도에 도달했습니다. 아래에 표시된 재설정 시간 이후에 새로 고치세요. 초안은 유지됩니다.";
+"send.readiness.account_disabled" = "이 계정에서는 메인 AI가 비활성화되어 있습니다. 설정을 확인하세요.";
+"send.readiness.conversation_changed" = "이 대화는 현재 설정과 일치하지 않습니다. 다른 대화를 선택하기 전에 기록을 확인하세요.";
+"send.readiness.service_not_configured" = "이 계정의 모델 서비스가 설정되지 않았습니다. 설정을 확인하거나 지원팀에 문의하세요.";
+"send.readiness.task_running" = "작업이 아직 실행 중입니다. 다시 보내기 전에 원래 작업을 확인하세요.";
+"send.readiness.privacy_review_required" = "원래 작업에 개인정보 승인이 필요합니다. 확인 카드를 검토하세요.";
+"send.readiness.task_budget_paused" = "원래 작업이 예산 검토를 위해 일시 중지되었습니다. 카드와 사용량을 확인하고 같은 작업을 다시 만들지 마세요.";
+"send.readiness.free_service_unavailable" = "현재 무료 서비스를 사용할 수 없습니다. 사용량과 서비스 상태를 확인하세요. 재개 시간은 아직 확인되지 않았습니다.";
+"send.readiness.allowance_unavailable" = "현재 한도 또는 모델 이용 권한으로는 전송할 수 없습니다. 사용량과 이용 자격을 확인하세요. 초안은 유지됩니다.";
+"send.readiness.conversation_limit" = "이 대화의 메시지 한도에 도달했습니다. 원래 작업을 유지하고 결과를 검토한 뒤 다른 대화를 시작하세요.";
+"send.readiness.not_ready" = "현재 전송할 수 없습니다. 새로 고쳐 원래 작업과 계정 상태를 확인하세요.";

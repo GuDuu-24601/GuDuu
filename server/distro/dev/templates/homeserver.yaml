@@ -1,0 +1,39 @@
+# 由 bootstrap.py 渲染到 .state/homeserver.yaml。認證完全委託給 MAS。
+server_name: "localhost"
+public_baseurl: http://localhost:8008/
+pid_file: /data/homeserver.pid
+
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: false
+    bind_addresses: ["0.0.0.0"]
+    resources:
+      - names: [client]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: "{{SYNAPSE_DB_PASSWORD}}"
+    dbname: synapse
+    host: postgres
+    cp_min: 2
+    cp_max: 5
+
+log_config: /state/synapse.log.config
+media_store_path: /data/media_store
+signing_key_path: /state/secrets/synapse.signing.key
+macaroon_secret_key: "{{SYNAPSE_MACAROON}}"
+form_secret: "{{SYNAPSE_FORM}}"
+report_stats: false
+trusted_key_servers: []
+suppress_key_server_warning: true
+enable_registration: false
+
+matrix_authentication_service:
+  enabled: true
+  endpoint: http://mas:8080/
+  secret: "{{MAS_SYNAPSE_SECRET}}"

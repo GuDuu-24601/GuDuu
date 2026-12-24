@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guduu.com/schemas/connect-trusted-key-v1.json",
+  "title": "GuDuu Connect trusted RS256 key",
+  "type": "object",
+  "required": ["kid", "alg", "fingerprint_sha256", "jwk"],
+  "properties": {
+    "kid": {"type": "string", "minLength": 1, "maxLength": 160},
+    "alg": {"const": "RS256"},
+    "fingerprint_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "jwk": {
+      "type": "object",
+      "required": ["kty", "kid", "alg", "n", "e"],
+      "properties": {
+        "kty": {"const": "RSA"},
+        "kid": {"type": "string", "minLength": 1, "maxLength": 160},
+        "alg": {"const": "RS256"},
+        "n": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$", "maxLength": 2048},
+        "e": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$", "maxLength": 16}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

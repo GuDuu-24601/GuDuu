@@ -1,0 +1,84 @@
+# 由 bootstrap.py 渲染到 $GUDUU_STATE_DIR/mas.yaml。雙花括號內的大寫佔位符為生成值；user.* 為 MAS 自身模板，原樣保留。
+http:
+  listeners:
+    - name: web
+      resources:
+        - name: health
+        - name: discovery
+        - name: human
+        - name: oauth
+        - name: compat
+        - name: graphql
+        - name: assets
+      binds:
+        - address: "[::]:8080"
+  public_base: https://auth.{{DOMAIN}}/
+  issuer: https://auth.{{DOMAIN}}/
+
+database:
+  uri: postgresql://mas:{{MAS_DB_PASSWORD}}@postgres:5432/mas
+
+secrets:
+  encryption: {{MAS_ENCRYPTION}}
+  keys:
+    - kid: staging-rsa
+      key_file: /state/secrets/mas_rsa.pem
+    - kid: staging-ec
+      key_file: /state/secrets/mas_ec.pem
+
+passwords:
+  enabled: false
+
+account:
+  password_registration_enabled: false
+
+matrix:
+  kind: synapse
+  homeserver: matrix.{{DOMAIN}}
+  endpoint: http://synapse:8008
+  secret: {{MAS_SYNAPSE_SECRET}}
+
+clients:
+  - client_id: 01JB0000000000000000STAGEW
+    client_name: GuDuu
+    client_uri: https://app.{{DOMAIN}}
+    client_auth_method: none
+    redirect_uris:
+      - https://app.{{DOMAIN}}/callback
+
+upstream_oauth2:
+  providers:
+    - id: 01JB0000000000000000000001
+      issuer: https://id.{{DOMAIN}}
+      discovery_mode: oidc
+      human_name: GuDuu
+      client_id: mas
+      client_secret: {{IDENTITY_CLIENT_SECRET}}
+      token_endpoint_auth_method: client_secret_basic
+      scope: "openid profile email"
+      pkce_method: always
+      additional_authorization_parameters:
+        # A verified web handoff may reuse Identity's authenticated cookie only
+        # when its public account hint matches. The hint itself grants no access.
+        prompt: "{% if logged_out and (params.guduu_verified_return | default('')) != '1' %}login{% endif %}"
+        login_hint: "{{ params.login_hint | default('') }}"
+        guduu_web_login: "{% if (params.guduu_web_login | default('')) == '1' %}1{% endif %}"
+      fetch_userinfo: false
+      id_token_signed_response_alg: RS256
+      claims_imports:
+        # 上游聲明齊全（localpart=require，其餘=force），跳過“確認帳戶信息”頁，首次登錄少一步。
+        skip_confirmation: true
+        localpart:
+          action: require
+          template: "{{ user.sub }}"
+          on_conflict: fail
+        displayname:
+          action: force
+          template: "{{ user.name }}"
+        email:
+          action: force
+          template: "{{ user.email }}"
+
+# GuDuu UI language policy; supplied by the pinned MAS locale image.
+templates:
+  translations_path: /usr/local/share/mas-cli/guduu-translations

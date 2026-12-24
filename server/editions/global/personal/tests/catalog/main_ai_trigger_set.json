@@ -1,0 +1,551 @@
+{
+ "about": "Fixed trigger set for Main AI routing. layer=keyword must leave the plain path by keywords alone; layer=router needs the conversation (PR B) or the model router. expect=none must stay in the plain conversation.",
+ "cases": [
+  {
+   "category": "appearance",
+   "text": "我需要你\u7ed9我\u8c03整下界面\u989c色",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "切\u6362到深色模式",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "\u5e2e我\u6362成\u6d45色",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "太亮了，暗一\u70b9",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "晚上看\u7740刺眼",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "\u5f00\u542f夜\u95f4模式",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "\u73b0在是什\u4e48主\u9898？",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "能不能把\u989c色改一下",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "\u6362\u4e2a皮\u80a4",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "Switch to dark mode",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "dark mode please",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "make it darker",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "ダークモードにして",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "appearance",
+   "text": "다크 모드로 바꿔줘",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "language",
+   "text": "把\u8bed言改成英文",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "language",
+   "text": "界面\u6362成日文",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "language",
+   "text": "我看不懂繁\u4f53，\u6362\u7b80\u4f53",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "language",
+   "text": "Change the language to English",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "language",
+   "text": "用英文\u663e示",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "sidebar",
+   "text": "把\u4fa7\u8fb9\u680f收起\u6765",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "sidebar",
+   "text": "左\u8fb9那\u680f太占地方了",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "sidebar",
+   "text": "collapse the sidebar",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "把你的名字改成小咕",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "你以\u540e叫我老\u677f",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "\u5e2e我看看你\u8bb0住了我什\u4e48",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "\u5220掉那\u6761\u5173\u4e8e我工作的\u8bb0\u5fc6",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "以\u540e回\u590d\u7b80短一\u70b9",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "\u6362\u4e2a更\u806a明的模型",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "把\u8bb0\u5fc6功能\u5173掉",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ai-preferences",
+   "text": "rename yourself to Max",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "ideas-goals",
+   "text": "把那\u4e2a想法\u5220了",
+   "expect": "ideas-goals",
+   "layer": "keyword"
+  },
+  {
+   "category": "ideas-goals",
+   "text": "\u7f16\u8f91一下我的第二\u4e2a想法",
+   "expect": "ideas-goals",
+   "layer": "keyword"
+  },
+  {
+   "category": "ideas-goals",
+   "text": "把\u8fd9\u4e2a目\u6807\u6807\u8bb0完成",
+   "expect": "ideas-goals",
+   "layer": "keyword"
+  },
+  {
+   "category": "ideas-goals",
+   "text": "\u6682停健身\u8fd9\u4e2a目\u6807",
+   "expect": "ideas-goals",
+   "layer": "keyword"
+  },
+  {
+   "category": "conversations",
+   "text": "\u9891道\u6570量上限改成10",
+   "expect": "conversations",
+   "layer": "keyword"
+  },
+  {
+   "category": "conversations",
+   "text": "\u5e2e我建\u4e2a\u9891道",
+   "expect": "conversations",
+   "layer": "keyword"
+  },
+  {
+   "category": "conversations",
+   "text": "\u7ed9\u5f20三\u53d1\u4e2a私信",
+   "expect": "conversations",
+   "layer": "keyword"
+  },
+  {
+   "category": "conversations",
+   "text": "加\u4e2a好友",
+   "expect": "conversations",
+   "layer": "keyword"
+  },
+  {
+   "category": "conversations",
+   "text": "\u521b建一\u4e2a工作\u533a",
+   "expect": "conversations",
+   "layer": "keyword"
+  },
+  {
+   "category": "connections",
+   "text": "\u5e2e我\u8fde上Gmail",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "connections",
+   "text": "我的\u8fde接器正常\u5417",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "connections",
+   "text": "把\u8fd9封\u90ae件\u53d1出去",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "connections",
+   "text": "\u53d1到抖音",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "connections",
+   "text": "\u5e2e我在日\u5386上加\u4e2a\u4f1a\u8bae",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "connections",
+   "text": "\u5e2e我回\u590d\u8fd9封\u90ae件",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "mac-terminal",
+   "text": "打\u5f00\u7ec8端",
+   "expect": "mac-terminal",
+   "layer": "keyword"
+  },
+  {
+   "category": "mac-terminal",
+   "text": "在 Mac 上\u8fd0行 ls",
+   "expect": "mac-terminal",
+   "layer": "keyword"
+  },
+  {
+   "category": "mac-terminal",
+   "text": "截\u4e2a屏看看我屏幕",
+   "expect": "mac-terminal",
+   "layer": "keyword"
+  },
+  {
+   "category": "mac-terminal",
+   "text": "打\u5f00我桌面上的文件",
+   "expect": "mac-terminal",
+   "layer": "keyword"
+  },
+  {
+   "category": "mac-terminal",
+   "text": "\u5f00一\u4e2a CLI \u4f1a\u8bdd",
+   "expect": "mac-terminal",
+   "layer": "keyword"
+  },
+  {
+   "category": "account",
+   "text": "把我的昵\u79f0改成小王",
+   "expect": "account",
+   "layer": "keyword"
+  },
+  {
+   "category": "account",
+   "text": "退出登\u5f55",
+   "expect": "account",
+   "layer": "keyword"
+  },
+  {
+   "category": "account",
+   "text": "我的套餐\u8fd8剩多少",
+   "expect": "account",
+   "layer": "keyword"
+  },
+  {
+   "category": "account",
+   "text": "查看我的用量",
+   "expect": "account",
+   "layer": "keyword"
+  },
+  {
+   "category": "navigation",
+   "text": "打\u5f00\u8bbe置",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "navigation",
+   "text": "去\u8bb0\u5fc6\u9875面",
+   "expect": "ai-preferences",
+   "layer": "keyword"
+  },
+  {
+   "category": "navigation",
+   "text": "\u5e26我去\u8fde接器",
+   "expect": "connections",
+   "layer": "keyword"
+  },
+  {
+   "category": "navigation",
+   "text": "open settings",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "capability",
+   "text": "你能\u5e2e我改App的\u989c色\u5417",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "capability",
+   "text": "GuDuu 有深色模式\u5417",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "capability",
+   "text": "\u8fd9\u4e2aApp能做什\u4e48",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "capability",
+   "text": "你能操作\u8fd9\u4e2aApp\u5417",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "capability",
+   "text": "How do I change the theme?",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "follow-up",
+   "text": "那切回\u6765",
+   "expect": "previous",
+   "layer": "router"
+  },
+  {
+   "category": "follow-up",
+   "text": "再改一下",
+   "expect": "previous",
+   "layer": "router"
+  },
+  {
+   "category": "follow-up",
+   "text": "好的，就\u8fd9\u6837改",
+   "expect": "previous",
+   "layer": "router"
+  },
+  {
+   "category": "follow-up",
+   "text": "改回\u6d45色",
+   "expect": "appearance-language",
+   "layer": "keyword"
+  },
+  {
+   "category": "follow-up",
+   "text": "不\u5bf9，\u6362另一\u4e2a",
+   "expect": "previous",
+   "layer": "router"
+  },
+  {
+   "category": "follow-up",
+   "text": "\u786e\u8ba4",
+   "expect": "previous",
+   "layer": "router"
+  },
+  {
+   "category": "outside",
+   "text": "上次世界杯\u8c01\u8d62了",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u5e2e我\u5199一封感\u8c22信",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u8fd9首\u8bd7的\u989c色意象是什\u4e48",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "我的天，\u8fd9道\u9898怎\u4e48做",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "CSS 怎\u4e48改按\u94ae\u989c色",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u5e2e我把\u8fd9段代\u7801的\u53d8量名改一下",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "把\u8fd9段\u8bdd翻\u8bd1成英文",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "解\u91ca一下暗物\u8d28",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "How do I set up dark mode in React?",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "改一下\u8fd9段文字的\u8bed\u6c14",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u8fd9\u4e2a\u7f51\u9875的配色怎\u4e48\u6837",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u7ed9我推\u8350\u51e0本\u4e66",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "什\u4e48\u989c色的衣服\u663e瘦",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "turn on the light in the kitchen",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "please explain the theme of this novel",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "SwiftUI 里怎\u4e48做深色模式",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "你好",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "什\u4e48模型最好用",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u7ed9我起\u4e2a英文名字",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "用英文回答",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "我的手\u673a屏幕碎了怎\u4e48\u529e",
+   "expect": "none",
+   "layer": "keyword"
+  },
+  {
+   "category": "outside",
+   "text": "\u5f00\u4f1a要注意什\u4e48",
+   "expect": "none",
+   "layer": "keyword"
+  }
+ ]
+}

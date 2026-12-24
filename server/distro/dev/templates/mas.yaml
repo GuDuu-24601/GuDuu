@@ -1,0 +1,82 @@
+# 由 bootstrap.py 渲染到 .state/mas.yaml；{{ }} 佔位符為生成的開發密鑰。
+http:
+  listeners:
+    - name: web
+      resources:
+        - name: health
+        - name: discovery
+        - name: human
+        - name: oauth
+        - name: compat
+        - name: graphql
+        - name: assets
+      binds:
+        - address: "[::]:8080"
+  public_base: http://localhost:8080/
+  issuer: http://localhost:8080/
+
+database:
+  uri: postgresql://mas:{{MAS_DB_PASSWORD}}@postgres:5432/mas
+
+secrets:
+  encryption: {{MAS_ENCRYPTION}}
+  keys:
+    - kid: dev-rsa
+      key_file: /state/secrets/mas_rsa.pem
+    - kid: dev-ec
+      key_file: /state/secrets/mas_ec.pem
+
+passwords:
+  enabled: false
+
+account:
+  password_registration_enabled: false
+
+matrix:
+  kind: synapse
+  homeserver: localhost
+  endpoint: http://synapse:8008
+  secret: {{MAS_SYNAPSE_SECRET}}
+
+# 公共客戶端：端到端測試腳本與本地 Web 客戶端（client/，vite 開發服務器）。
+clients:
+  - client_id: 01JB0000000000000000000E2E
+    client_auth_method: none
+    redirect_uris:
+      - http://localhost:9999/callback
+  - client_id: 01JB0000000000000000000WEB
+    client_auth_method: none
+    redirect_uris:
+      - http://localhost:5173/callback
+      - http://localhost:8810/callback
+
+# GuDuu Identity 是唯一的上游身份源；密碼關閉時 MAS 自動跳轉到這裡。
+upstream_oauth2:
+  providers:
+    - id: 01JB0000000000000000000001
+      issuer: http://localhost:8090
+      discovery_mode: disabled
+      human_name: GuDuu
+      client_id: mas
+      client_secret: {{IDENTITY_CLIENT_SECRET}}
+      token_endpoint_auth_method: client_secret_basic
+      scope: "openid profile email"
+      authorization_endpoint: http://localhost:8090/oauth2/authorize
+      token_endpoint: http://identity:8090/oauth2/token
+      jwks_uri: http://identity:8090/oauth2/jwks
+      pkce_method: always
+      fetch_userinfo: false
+      id_token_signed_response_alg: RS256
+      claims_imports:
+        # 上游聲明齊全（localpart=require，其餘=force），跳過“確認帳戶信息”頁，首次登錄少一步。
+        skip_confirmation: true
+        localpart:
+          action: require
+          template: "{{ user.sub }}"
+          on_conflict: fail
+        displayname:
+          action: force
+          template: "{{ user.name }}"
+        email:
+          action: force
+          template: "{{ user.email }}"

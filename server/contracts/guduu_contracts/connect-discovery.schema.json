@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guduu.com/schemas/connect-discovery-v1.json",
+  "title": "GuDuu Connect public P1 discovery",
+  "type": "object",
+  "required": ["schema_version", "component", "phase", "private_key_jwt_supported", "service_trust_ready", "oidc_authorization_code_ready", "node_origin", "applications"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "component": {"const": "guduu-connect"},
+    "phase": {"const": "service_trust"},
+    "private_key_jwt_supported": {"const": true},
+    "service_trust_ready": {"type": "boolean"},
+    "oidc_authorization_code_ready": {"const": false},
+    "node_origin": {"type": "string", "pattern": "^$|^https://"},
+    "applications": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": ["client_id", "display_name", "ready", "mode"],
+        "properties": {
+          "client_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"},
+          "display_name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "ready": {"type": "boolean"},
+          "mode": {"const": "service_trust"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

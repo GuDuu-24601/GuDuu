@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "友だちのQRコードやチャンネル招待を読み取ります。追加や参加の前に確認できます。";
+"NSMicrophoneUsageDescription" = "音声メッセージの録音と長押し音声入力に使用します。指を離すと文字を送信し、スライドで取消や編集ができます。";
+"NSSpeechRecognitionUsageDescription" = "Appleの音声認識で音声を文字に変換します。処理のため音声がAppleに送信される場合があります。";

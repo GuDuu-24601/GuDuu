@@ -1,0 +1,21 @@
+{#
+Copyright 2024, 2025 New Vector Ltd.
+Copyright 2021-2024 The Matrix.org Foundation C.I.C.
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
+GuDuu modifications (2026): product-safe errors and a fixed staging login recovery link.
+-#}
+{% set lang = lang or "en" %}
+{% extends "base.html" %}
+{% block content %}
+  <section id="guduu-login-error" class="flex flex-col gap-6" aria-labelledby="login-error-title">
+    <header class="page-heading">
+      <div class="header">
+        <h1 class="title" id="login-error-title">{{ _("guduu.login_error_title") }}</h1>
+        <p id="login-error-help" class="text">{{ _("guduu.login_error_help") }}</p>
+      </div>
+    </header>
+    {# Never reuse upstream state, codes or an untrusted redirect target. #}
+    <a id="login-error-restart" class="cpd-button" data-kind="primary" href="https://app.staging.example.com/login">{{ _("guduu.login_restart") }}</a>
+  </section>
+  <script src="/assets/guduu/recovery.js?v=1" defer></script>
+{% endblock %}

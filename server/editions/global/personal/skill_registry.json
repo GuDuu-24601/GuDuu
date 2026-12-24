@@ -1,0 +1,241 @@
+[
+  {
+    "id": "gh-internal-comms",
+    "name": "海外工作報告與內部溝通",
+    "description": "status reports newsletters FAQs 工作周報 項目進展 通訊",
+    "provider": "github",
+    "repository": "anthropics/skills",
+    "commit": "dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+    "path": "skills/internal-comms/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "skills/internal-comms/LICENSE.txt",
+    "files": [
+      {
+        "path": "skills/internal-comms/SKILL.md",
+        "sha256": "067b7587a344a928fc6534ef66b1bcd591fc7c26d207ea7ca3334aeb678d6475",
+        "bytes": 1511
+      },
+      {
+        "path": "skills/internal-comms/examples/3p-updates.md",
+        "sha256": "087e4363c0f3513728a7e695eeb9ead5c3ecd12a4681b59340691180e65b68fc",
+        "bytes": 3274
+      },
+      {
+        "path": "skills/internal-comms/examples/company-newsletter.md",
+        "sha256": "30f81cfbdb03858a006169c72169024089c7c5d3d32611d337782da4f38c86b5",
+        "bytes": 3295
+      },
+      {
+        "path": "skills/internal-comms/examples/faq-answers.md",
+        "sha256": "5ecd3356cd6666937f2ebefa753253edfdbdca15e368d07baf398bfcced72484",
+        "bytes": 2366
+      },
+      {
+        "path": "skills/internal-comms/examples/general-comms.md",
+        "sha256": "4d3a4bb198a77626bcf018e96b2b45a2dbabed172d4ade0fcd70d23ae8a47a47",
+        "bytes": 602
+      },
+      {
+        "path": "skills/internal-comms/LICENSE.txt",
+        "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362",
+        "bytes": 11345
+      }
+    ],
+    "missing": [],
+    "mode": "text-only",
+    "price": 0
+  },
+  {
+    "id": "gh-frontend-design",
+    "name": "網頁與介面設計",
+    "description": "UI frontend webpage design 網頁設計 界面設計",
+    "provider": "github",
+    "repository": "anthropics/skills",
+    "commit": "dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+    "path": "skills/frontend-design/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "skills/frontend-design/LICENSE.txt",
+    "files": [
+      {
+        "path": "skills/frontend-design/SKILL.md",
+        "sha256": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3",
+        "bytes": 9390
+      },
+      {
+        "path": "skills/frontend-design/LICENSE.txt",
+        "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+        "bytes": 10174
+      }
+    ],
+    "missing": [],
+    "mode": "text-only",
+    "price": 0
+  },
+  {
+    "id": "gh-meeting-insights-analyzer",
+    "name": "會議文字分析",
+    "description": "meeting transcript communication feedback 會議記錄 溝通分析",
+    "provider": "github",
+    "repository": "ComposioHQ/awesome-claude-skills",
+    "commit": "be2a406907dbc61b73e6827ded415c96139d13a2",
+    "path": "meeting-insights-analyzer/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "README.md",
+    "files": [
+      {
+        "path": "meeting-insights-analyzer/SKILL.md",
+        "sha256": "c639c0fc10a84225ba117ec5561f8cca1325c8d739fd0ac169b5a6dca6a0d071",
+        "bytes": 10177
+      },
+      {
+        "path": "README.md",
+        "sha256": "e693f2701840f26fb04c3058d55215f2c6575fff7f1c197ada5b64e2f7ee0c12",
+        "bytes": 40668
+      }
+    ],
+    "missing": [],
+    "mode": "text-only",
+    "price": 0
+  },
+  {
+    "id": "gh-tailored-resume-generator",
+    "name": "英文履歷與職位匹配",
+    "description": "resume CV job application cover letter 英文履歷 簡歷 求職",
+    "provider": "github",
+    "repository": "ComposioHQ/awesome-claude-skills",
+    "commit": "be2a406907dbc61b73e6827ded415c96139d13a2",
+    "path": "tailored-resume-generator/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "README.md",
+    "files": [
+      {
+        "path": "tailored-resume-generator/SKILL.md",
+        "sha256": "7a64d9aa79a21a24f50c90a10d1a30f3c8a686d4869648e976ef69a784ba16e6",
+        "bytes": 12408
+      },
+      {
+        "path": "README.md",
+        "sha256": "e693f2701840f26fb04c3058d55215f2c6575fff7f1c197ada5b64e2f7ee0c12",
+        "bytes": 40668
+      }
+    ],
+    "missing": [],
+    "mode": "text-only",
+    "price": 0
+  },
+  {
+    "id": "gh-content-research-writer",
+    "name": "研究寫作",
+    "description": "content research article citations 研究 寫文章",
+    "provider": "github",
+    "repository": "ComposioHQ/awesome-claude-skills",
+    "commit": "be2a406907dbc61b73e6827ded415c96139d13a2",
+    "path": "content-research-writer/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "README.md",
+    "files": [
+      {
+        "path": "content-research-writer/SKILL.md",
+        "sha256": "27eb5c1a0a88a9c1c64f6fcd9c28782e6a6e70d5da43233c4e99ade946f74825",
+        "bytes": 14244
+      },
+      {
+        "path": "README.md",
+        "sha256": "e693f2701840f26fb04c3058d55215f2c6575fff7f1c197ada5b64e2f7ee0c12",
+        "bytes": 40668
+      }
+    ],
+    "missing": [
+      "網頁搜尋"
+    ],
+    "mode": "connection-required",
+    "price": 0
+  },
+  {
+    "id": "gh-googledrive-automation",
+    "name": "Google Drive",
+    "description": "Google Drive docs sheets 雲端文件",
+    "provider": "github",
+    "repository": "ComposioHQ/awesome-claude-skills",
+    "commit": "be2a406907dbc61b73e6827ded415c96139d13a2",
+    "path": "composio-skills/googledrive-automation/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "README.md",
+    "files": [
+      {
+        "path": "composio-skills/googledrive-automation/SKILL.md",
+        "sha256": "03c2d7c16e7acd02ab08a98aad8c212a27f27097729de5def76bd27e2f562b0f",
+        "bytes": 2990
+      },
+      {
+        "path": "README.md",
+        "sha256": "e693f2701840f26fb04c3058d55215f2c6575fff7f1c197ada5b64e2f7ee0c12",
+        "bytes": 40668
+      }
+    ],
+    "missing": [
+      "Google Drive 帳號授權",
+      "Composio 連接器（可能需付費）"
+    ],
+    "mode": "connection-required",
+    "price": 0
+  },
+  {
+    "id": "gh-googlecalendar-automation",
+    "name": "Google Calendar",
+    "description": "Google Calendar schedule 日曆 排程",
+    "provider": "github",
+    "repository": "ComposioHQ/awesome-claude-skills",
+    "commit": "be2a406907dbc61b73e6827ded415c96139d13a2",
+    "path": "composio-skills/googlecalendar-automation/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "README.md",
+    "files": [
+      {
+        "path": "composio-skills/googlecalendar-automation/SKILL.md",
+        "sha256": "6c87f5845472aea780290edb746d7e76f29fca820394f65383823f6b17b39301",
+        "bytes": 3035
+      },
+      {
+        "path": "README.md",
+        "sha256": "e693f2701840f26fb04c3058d55215f2c6575fff7f1c197ada5b64e2f7ee0c12",
+        "bytes": 40668
+      }
+    ],
+    "missing": [
+      "Google Calendar 帳號授權",
+      "Composio 連接器（可能需付費）"
+    ],
+    "mode": "connection-required",
+    "price": 0
+  },
+  {
+    "id": "gh-slackbot-automation",
+    "name": "Slack",
+    "description": "Slack messages channel 團隊消息",
+    "provider": "github",
+    "repository": "ComposioHQ/awesome-claude-skills",
+    "commit": "be2a406907dbc61b73e6827ded415c96139d13a2",
+    "path": "composio-skills/slackbot-automation/SKILL.md",
+    "license": "Apache-2.0",
+    "license_path": "README.md",
+    "files": [
+      {
+        "path": "composio-skills/slackbot-automation/SKILL.md",
+        "sha256": "e5169d33e85ccba2324bcfa5eefc8e96d25dd062e658aac2b10f84b9a44d9cfd",
+        "bytes": 2937
+      },
+      {
+        "path": "README.md",
+        "sha256": "e693f2701840f26fb04c3058d55215f2c6575fff7f1c197ada5b64e2f7ee0c12",
+        "bytes": 40668
+      }
+    ],
+    "missing": [
+      "Slack 帳號授權",
+      "Composio 連接器（可能需付費）"
+    ],
+    "mode": "connection-required",
+    "price": 0
+  }
+]

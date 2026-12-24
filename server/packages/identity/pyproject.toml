@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guduu-identity"
+version = "0.1.0"
+description = "GuDuu identity core: guduu addresses, account keys, custody, verification codes"
+requires-python = ">=3.12"
+dependencies = ["cryptography>=42.0"]
+
+[tool.setuptools]
+packages = ["guduu_identity"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

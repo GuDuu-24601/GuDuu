@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guduu-edition-global"
+version = "0.1.0"
+description = "GuDuu global edition: registration policy and SMTP verification delivery"
+requires-python = ">=3.12"
+dependencies = ["guduu-editions>=0.1,<0.2"]
+
+[project.optional-dependencies]
+social-login = ["cryptography>=42.0", "joserfc>=1.0,<2"]
+github-delivery = ["cryptography>=42.0"]
+platform-ai = ["guduu-contracts[ai-crypto]==0.1.3"]
+
+[tool.setuptools]
+packages = ["guduu_edition_global"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

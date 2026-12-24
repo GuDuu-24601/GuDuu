@@ -1,0 +1,8 @@
+# Complete personal-server fixture dependencies; runtime pins remain unchanged.
+-r requirements-dev.in
+-r editions/global/personal/requirements.in
+reportlab==4.4.5
+python-pptx==1.0.2
+XlsxWriter==3.2.9
+# Existing optional local country lookup; no remote service calls.
+maxminddb==3.2.0

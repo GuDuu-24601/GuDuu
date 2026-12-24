@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('federation.confirm') }}</h2>
+<p>{{ t('federation.destination', destination=destination) }}</p>
+<p>{{ account.display_name }}</p>
+<details class="node-picker">
+  <summary>{{ t('account.advanced') }}</summary>
+  <p class="node-hint">{{ t('account.identityHelp') }}</p>
+  <p>{{ t('account.identityLabel') }}</p>
+  <code class="auth-address">{{ account.address }}</code>
+</details>
+<p class="auth-description">{{ t('federation.consent_note') }}</p>
+<form method="post" action="/oauth2/authorize">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for key, value in parameters.items() %}{% if key not in ('csrf', 'decision') %}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endif %}{% endfor %}
+  <button class="auth-submit" type="submit" name="decision" value="allow">{{ t('federation.allow') }}</button>
+  <a class="auth-back" href="/login">{{ t('federation.cancel') }}</a>
+</form>
+{% endblock %}

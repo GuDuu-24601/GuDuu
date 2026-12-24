@@ -1,0 +1,11 @@
+{
+  "runtime": "GuDuu native_provider.py",
+  "license": "AGPL-3.0-only",
+  "upstream_required": false,
+  "historical_upstream": {
+    "repository": "https://github.com/nano-muse/nanoMuse",
+    "commit": "8d953c81fca612aecf04198a1b81cf8688dcc930",
+    "license": "GPL-3.0-or-later"
+  },
+  "verification": "Offline SDK and billing fixtures; no live provider or deployment acceptance."
+}

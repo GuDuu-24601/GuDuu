@@ -1,0 +1,45 @@
+# 由 bootstrap.py 渲染到 $GUDUU_STATE_DIR/homeserver.yaml。認證完全委託給 MAS；位於 Caddy 之後。
+server_name: "matrix.{{DOMAIN}}"
+public_baseurl: https://matrix.{{DOMAIN}}/
+pid_file: /data/homeserver.pid
+
+listeners:
+  - port: 8008
+    tls: false
+    type: http
+    x_forwarded: true
+    bind_addresses: ["0.0.0.0"]
+    resources:
+      - names: [client]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: "{{SYNAPSE_DB_PASSWORD}}"
+    dbname: synapse
+    host: postgres
+    cp_min: 2
+    cp_max: 10
+
+log_config: /state/synapse.log.config
+media_store_path: /data/media_store
+signing_key_path: /state/secrets/synapse.signing.key
+macaroon_secret_key: "{{SYNAPSE_MACAROON}}"
+form_secret: "{{SYNAPSE_FORM}}"
+report_stats: false
+trusted_key_servers: []
+suppress_key_server_warning: true
+enable_registration: false
+max_upload_size: 50M
+
+matrix_authentication_service:
+  enabled: true
+  endpoint: http://mas:8080/
+  secret: "{{MAS_SYNAPSE_SECRET}}"
+
+# Workspace entry reloads immediately after room creation/account-data updates.
+# Do not replay a two-minute-old initial sync after those successful writes.
+caches:
+  sync_response_cache_duration: 0

@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Mattermost login/signup layout adapted for GuDuu Identity. See static/MATTERMOST-LICENSE.txt. -->
+{% set signup = auth_mode == 'signup' %}
+{% set layout = 'signup' if signup else 'login' %}
+<html lang="{{ locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}{{ t('創建帳戶') if signup else t('登錄') }} | GuDuu OS{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/guduu-icon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+<script src="{{ url_for('static', filename='language.js') }}" defer></script>
+<script src="{{ url_for('static', filename='social_start.js') }}" defer></script>
+{% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="header-footer-route {{ 'account-security' if account_security else 'binary-auth' }}"><div class="header-footer-route-container">
+{% if not account_security %}
+<input class="binary-motion-toggle" type="checkbox" id="pause-background">
+<label class="binary-motion-label" for="pause-background">{{ t('暫停動態背景') }}</label>
+{# 24601 decimal = 110000000011001 binary; pad to 16 bits and display one bit per row. #}
+{% set binary_code = '{:016b}'.format(24601) %}
+<div class="binary-field" aria-hidden="true">
+  {% for column in range(52) %}<div class="binary-column">{% for repeat in range(2) %}<span>{% for block in range(4) %}{% for bit in binary_code %}{{ bit }}{{ '\n' }}{% endfor %}{% for gap in range(2 + column % 5) %}{{ '\n' }}{% endfor %}{% endfor %}</span>{% endfor %}</div>{% endfor %}
+</div>
+{% endif %}
+<header class="hfroute-header"><div class="header-main">
+  <a class="header-logo-link" href="{{ '/' if account_security else '/login' }}" aria-label="{{ t('GuDuu 首頁') }}"><img src="{{ node_brand_logo|default(url_for('static', filename='images/guduu-icon.svg'),true) }}" alt=""><span>{{ node_brand_name|default("GuDuu OS") }}</span></a>
+  {% if account_security %}<a href="/">{{ t('mfa.back') }}</a>{% endif %}
+</div></header>
+<main class="{{ layout }}-body"><div class="{{ layout }}-body-content">
+  {% if not account_security %}<section class="{{ layout }}-body-message">
+    <h1 class="{{ layout }}-body-message-title">{% block headline %}{% if signup %}{{ t('從這裡') }}<br>{{ t('開始協作') }}{% else %}{{ t('歡迎回到') }}<br>{{ node_brand_name|default("GuDuu OS") }}{% endif %}{% endblock %}</h1>
+    <p class="{{ layout }}-body-message-subtitle">{% block subtitle %}{{ t('與你的團隊和 AI，一起交流、協作。') }}{% endblock %}</p>
+  </section>{% endif %}
+  <div class="{{ layout }}-body-action"><section class="{{ layout }}-body-card"><div class="{{ layout }}-body-card-content">
+    {% if message %}<div class="auth-error" role="alert">{{ message }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </div></section></div>
+</div></main>
+<footer class="hfroute-footer"><form method="post" action="/language" class="auth-language"><input type="hidden" name="csrf" value="{{ csrf }}">{% if auth_flow %}<input type="hidden" name="flow" value="{{ auth_flow }}">{% endif %}<input type="hidden" name="return_path" value="{{ language_return }}"><label for="language">{{ t("Language") }}</label><select id="language" name="language">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == locale %} selected{% endif %}>{{ name }}</option>{% endfor %}</select><noscript><button type="submit">{{ t("Apply") }}</button></noscript></form><span class="footer-copyright">© GUDUUOS INC.</span><span class="footer-link">{{ t('GuDuu · 你的協作空間') }}</span></footer>
+</div></div>
+</body>
+</html>

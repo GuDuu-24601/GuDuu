@@ -1,0 +1,9 @@
+{% extends "account_security_base.html" %}
+{% block title %}{{ t('mfa.successTitle') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('mfa.successTitle') }}</h2>
+<p class="auth-description" role="status">{{ t('mfa.successHelp') }}</p>
+<p>{{ email }}</p>
+<p class="auth-note">{{ t('mfa.scope') }}</p>
+<p><a class="auth-submit" href="/">{{ t('mfa.back') }}</a></p>
+{% endblock %}

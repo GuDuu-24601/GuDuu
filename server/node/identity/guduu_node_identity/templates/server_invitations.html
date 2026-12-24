@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('server.invitations') }}</h2>
+<p>{{ t('server.' + access_mode) }}</p>
+{% if invitation_code %}<p>{{ t('server.created') }}</p><code class="auth-address">{{ invitation_code }}</code>{% endif %}
+<form class="login-body-card-form" method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="create">
+<label>{{ t('login.server') }}<select name="provider" required>{% for provider in identity_providers %}{% if provider.allow_registration %}<option value="{{ provider.id }}">{{ provider.name }}</option>{% endif %}{% endfor %}</select></label>
+<div class="auth-field"><label for="subject">{{ t('account.identityLabel') }}</label><input id="subject" name="subject" type="text" maxlength="44" required></div>
+<button class="auth-submit" type="submit">{{ t('server.create') }}</button></form>
+{% for invitation in invitations %}<section><p>{{ invitation.issuer }} · {{ invitation.subject }}</p><p>{{ t('server.state.' + invitation.state) }}</p>
+{% if invitation.state == 'pending' %}<form class="login-body-card-form" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoke"><input type="hidden" name="invitation" value="{{ invitation.digest }}"><button class="auth-submit" type="submit">{{ t('server.revoke') }}</button></form>{% endif %}</section>{% endfor %}
+<a href="/node-admin/trust">{{ t('返回帳號') }}</a>
+{% endblock %}

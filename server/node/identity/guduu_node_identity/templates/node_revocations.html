@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ t('revocation.operations') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2>{{ t('revocation.operations') }}</h2>
+{% if monitoring is not none and monitoring is defined %}
+<h3>{{ t('monitor.title') }}</h3>
+<p>{{ t('monitor.scope') }}</p>
+{% if monitoring.unavailable %}<p role="alert">{{ t('monitor.unavailable') }}</p>
+{% else %}
+{% for heartbeat in monitoring.heartbeats %}
+<p>{{ t('monitor.' + heartbeat.role) }}: {{ t('monitor.recent' if heartbeat.recent else 'monitor.stale') }}</p>
+{% else %}<p role="alert">{{ t('monitor.stale') }}</p>{% endfor %}
+{% for check in monitoring.checks %}
+<p>{{ t('monitor.signing') if check.name.startswith('signing:') else t('monitor.' + check.name) }}{% if check.name.startswith('signing:') %} ({{ check.name[8:] }}){% endif %}:
+{{ t('monitor.stale' if not check.fresh else ('monitor.healthy' if check.healthy else 'monitor.unhealthy')) }}{% if check.incident %} — {{ t('monitor.active') }}{% endif %}</p>
+{% endfor %}
+<h4>{{ t('monitor.notices') }}</h4>
+{% for notice in monitoring.notices %}
+<details><summary>{{ t('monitor.' + notice.phase) }} — {{ t('monitor.' + notice.state) }}</summary>
+<p>{{ notice.name }} · {{ notice.id }} · {{ notice.occurred }}</p></details>
+{% else %}<p>{{ t('monitor.none') }}</p>{% endfor %}
+{% endif %}
+<hr>
+{% endif %}
+<p role="status">{{ t('revocation.workerRecent' if progress.recent else 'revocation.workerStale') }}</p>
+<p>{{ t('revocation.healthScope') }}</p>
+<p>{{ t('revocation.local') }}: {{ progress.local }}; {{ t('revocation.peerPending') }}: {{ progress.remote }}</p>
+<p>{{ t('待處理信任撤銷') }}: {{ progress.trust }}</p>
+<p>{{ t('revocation.retryHelp') }}</p>
+{% for step in progress.steps %}
+<details><summary>{{ t('revocation.reference') }}: {{ step.event }} / {{ step.kind }}</summary>
+<p><code>{{ step.session }}</code></p>
+{% if step.state == 'uncertain' %}
+<form method="post" action="/node-admin/revocations/retry">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="event" value="{{ step.event }}">
+<input type="hidden" name="kind" value="{{ step.kind }}">
+<input type="hidden" name="session" value="{{ step.session }}">
+<input type="hidden" name="version" value="{{ step.version }}">
+<label><input type="checkbox" required name="confirm" value="retry">{{ t('revocation.retryConfirm') }}</label>
+<button type="submit">{{ t('revocation.retry') }}</button>
+</form>
+{% else %}<p>{{ t('revocation.retryQueued') }}</p>{% endif %}
+</details>
+{% endfor %}
+{% if progress.more %}<p>{{ t('revocation.more') }}</p>{% endif %}
+<a href="/node-admin/revocations">{{ t('revocation.refresh') }}</a>
+{% endblock %}

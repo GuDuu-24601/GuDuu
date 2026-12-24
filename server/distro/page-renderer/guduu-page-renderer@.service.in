@@ -1,0 +1,19 @@
+[Unit]
+Description=One isolated GuDuu page render
+
+[Service]
+ExecStart=/usr/bin/python3 -B /usr/local/lib/guduu-page-renderer/serve.py
+DynamicUser=yes
+SupplementaryGroups=docker
+Environment=HOME=/nonexistent
+Environment=DOCKER_CONFIG=/nonexistent
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+RuntimeMaxSec=75
+MemoryMax=160M

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ t('adminSetup.title') }} | GuDuu{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('adminSetup.title') }}</h2>
+<p class="node-hint">{{ node_host }}</p>
+{% if admin_email %}<p>{{ admin_email }}</p>{% endif %}
+<p role="status">{{ t('adminSetup.complete') if admin_complete else t('adminSetup.pending') }}</p>
+{% if admin_complete %}<a class="auth-submit" href="{{ '/node-admin/organization-setup' if organization_setup_enabled else '/node-admin/trust' }}">{{ t('adminSetup.manage') }}</a>
+{% else %}<a class="auth-submit" href="{{ admin_login }}">{{ t('adminSetup.login') }}</a>{% endif %}
+{% endblock %}

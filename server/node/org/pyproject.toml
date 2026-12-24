@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guduu-node-org"
+version = "0.1.0"
+description = "Local organization setup, membership and scoped AI delegation"
+requires-python = ">=3.12"
+dependencies = ["guduu-editions>=0.1,<0.2", "guduu-identity>=0.1,<0.2", "cryptography>=42.0", "SQLAlchemy>=2.0,<3", "Flask>=3.1,<4"]
+
+[tool.setuptools]
+packages = ["guduu_node_org"]
+
+[tool.setuptools.package-data]
+guduu_node_org = ["agent_skills/*/SKILL.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

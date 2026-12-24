@@ -1,0 +1,12 @@
+# 開發與 CI 的外部依賴（本倉自有包以 --no-deps 可編輯方式安裝，不在此列）。
+jsonschema>=4.23,<5
+cryptography>=42.0
+SQLAlchemy>=2.0,<3
+pytest>=8
+setuptools>=69
+Flask>=3.1,<4
+Authlib>=1.9.1,<2
+# Isolated CI browser acceptance (no production runtime dependency).
+playwright>=1.56,<2
+
+webauthn==2.7.1

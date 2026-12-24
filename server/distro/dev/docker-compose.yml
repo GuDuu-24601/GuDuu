@@ -1,0 +1,87 @@
+# 本地開發與端到端驗證編排：PostgreSQL + Synapse + MAS + GuDuu Identity。
+# 先運行 `python distro/dev/bootstrap.py` 生成 .state/ 與 .env（均不入庫），再：
+#   docker compose -f distro/dev/docker-compose.yml up -d --build
+# 所有端口只綁定 127.0.0.1。驗證碼由開發投遞寫入 .state/codes.jsonl，僅限本機回環環境。
+name: guduu-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    env_file: .state/postgres.env
+    volumes:
+      - ./pg-init:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  identity-schema:
+    build:
+      context: ../..
+      dockerfile: distro/identity/Dockerfile
+    image: guduu-identity:dev
+    user: "${HOST_UID}:${HOST_GID}"
+    environment:
+      GUDUU_IDENTITY_CONFIG: /state/identity.json
+    volumes:
+      - ./.state:/state:ro
+    command: ["python", "-m", "guduu_node_identity.serve", "--install-schema"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  identity:
+    image: guduu-identity:dev
+    user: "${HOST_UID}:${HOST_GID}"
+    environment:
+      GUDUU_IDENTITY_CONFIG: /state/identity.json
+      GUDUU_DEV_CODES_FILE: /state/codes.jsonl
+      PYTHONPATH: /devtools
+      # 僅本地開發：MAS 經容器內網 http://identity:8090 調用令牌端點。生產中 MAS 必須經 HTTPS 訪問 Identity，
+      # 不得設置此變量（Authlib 默認只允許 HTTPS 與本機回環）。
+      AUTHLIB_INSECURE_TRANSPORT: "1"
+    volumes:
+      - ./.state:/state
+      - ./dev_delivery.py:/devtools/dev_delivery.py:ro
+    command: ["gunicorn", "--bind", "0.0.0.0:8090", "--workers", "1", "--access-logfile", "-", "dev_delivery:dev_app()"]
+    ports:
+      - "127.0.0.1:8090:8090"
+    depends_on:
+      identity-schema:
+        condition: service_completed_successfully
+
+  mas:
+    image: ghcr.io/element-hq/matrix-authentication-service:1.25.1@sha256:54f03be8ef26b9a6f2ab594d2a4c6e8074c3c09fbe05890a00ea50939d3e152a
+    user: "${HOST_UID}:${HOST_GID}"
+    environment:
+      MAS_CONFIG: /state/mas.yaml
+    command: ["server"]
+    volumes:
+      - ./.state:/state:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  synapse:
+    image: matrixdotorg/synapse:v1.161.0@sha256:6b95dd129e35e97e8032cb759e5db4a516a5f7ef6c98d34d716fea1ae239b62a
+    environment:
+      SYNAPSE_CONFIG_PATH: /state/homeserver.yaml
+      UID: "${HOST_UID}"
+      GID: "${HOST_GID}"
+    volumes:
+      - ./.state:/state:ro
+      - ./.state/synapse-data:/data
+    ports:
+      - "127.0.0.1:8008:8008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mas:
+        condition: service_started
+
+volumes:
+  pgdata:

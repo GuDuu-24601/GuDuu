@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "profile": "personal-v1",
+  "description": "Core personal assistant first; external account connectors, cloud/terminal execution, advanced media/Office preview and Stripe are deferred. Code retained. Software license/publication is separate.",
+  "capabilities": [
+    "device.account",
+    "device.activity",
+    "device.ai_memory",
+    "device.ai_models",
+    "device.ai_personal",
+    "device.ai_preferences",
+    "device.ai_rules",
+    "device.ai_style",
+    "device.appearance",
+    "device.attachments",
+    "device.chat_history",
+    "device.devices",
+    "device.goals",
+    "device.ideas",
+    "device.language",
+    "device.main_chat",
+    "device.notifications",
+    "device.permissions",
+    "device.plan_usage",
+    "device.resources",
+    "device.settings",
+    "device.sidebar",
+    "device.sign_out",
+    "device.voice_messages",
+    "device.voice_transcription",
+    "diagnostics.replay",
+    "dialogue_tools",
+    "execution_diagnostics",
+    "files",
+    "goal_heartbeat",
+    "goal_replanning",
+    "goals",
+    "history_recall",
+    "ideas",
+    "interests",
+    "library",
+    "main_chat_send",
+    "memory",
+    "preferences",
+    "privacy.device_pairing",
+    "privacy.local_gateway",
+    "privacy.media_egress",
+    "privacy.media_preview",
+    "reminders",
+    "runtime.wait",
+    "skills",
+    "tasks",
+    "usage"
+  ],
+  "actions": [
+    "ai_data_consent",
+    "apple_subscription_catalog",
+    "apple_subscription_sync",
+    "approval_history",
+    "avatar_profile_read",
+    "avatar_profile_save",
+    "budget_cancel",
+    "budget_confirm",
+    "budget_refresh",
+    "capability_catalog",
+    "composer_suggestion",
+    "confirm_saved_wait_draft",
+    "context_resume",
+    "delete_thread",
+    "execution_replay",
+    "execution_replay_delete",
+    "execution_trace",
+    "feature_card_apply",
+    "feature_card_state",
+    "file_download",
+    "file_edit",
+    "file_export_pdf",
+    "file_package_download",
+    "file_retry",
+    "free_claim",
+    "goal_automation",
+    "goal_automation_result",
+    "goal_automation_retry",
+    "goal_automation_review",
+    "goal_delivery",
+    "goal_execution_review",
+    "goal_heartbeat_history",
+    "goal_reasoning_settings",
+    "goal_replan_accept",
+    "goal_report_accept",
+    "goal_report_read",
+    "goal_report_resume",
+    "goal_schedule",
+    "history_recall_settings",
+    "identity_label",
+    "interest_accept",
+    "interest_preferences",
+    "interest_reject",
+    "interest_tag_enabled",
+    "memory_accept",
+    "memory_delete",
+    "memory_health",
+    "memory_preferences",
+    "memory_profile",
+    "memory_reject",
+    "memory_save",
+    "memory_search",
+    "memory_toggle",
+    "model_consent",
+    "model_preferences",
+    "models",
+    "name",
+    "native_action_receipt",
+    "personal_ideas",
+    "personal_library",
+    "personal_library_collection",
+    "personal_library_file",
+    "personalization_save",
+    "privacy_cancel",
+    "privacy_confirm",
+    "privacy_enroll_activate",
+    "privacy_enroll_begin",
+    "privacy_media_attach",
+    "privacy_media_confirm",
+    "privacy_media_prepare",
+    "privacy_media_status",
+    "privacy_pair_activate",
+    "privacy_pair_begin",
+    "privacy_pair_revoke",
+    "privacy_refresh",
+    "private_task_create",
+    "private_task_handoff",
+    "private_task_route",
+    "proactive_notice_feedback",
+    "rename_thread",
+    "reply_revision_generate",
+    "reply_revision_publish",
+    "restart",
+    "rules_save",
+    "select",
+    "send",
+    "settings",
+    "skill_auto",
+    "skill_draft",
+    "skill_install",
+    "skill_remove",
+    "skill_save",
+    "skill_search",
+    "skill_toggle",
+    "standing_rule_toggle",
+    "standing_rule_update",
+    "stop",
+    "task_agent_budget",
+    "task_agent_generate",
+    "task_control",
+    "task_conversation_generate",
+    "task_lifecycle_status",
+    "task_overview"
+  ],
+  "feature_commands": [
+    "bookmark_remove",
+    "bookmark_set",
+    "folder_create",
+    "folder_delete",
+    "folder_rename",
+    "goal_delivery",
+    "goal_reasoning_settings",
+    "goal_schedule",
+    "history_recall_settings",
+    "interest_accept",
+    "interest_preferences",
+    "interest_reject",
+    "interest_tag_enabled",
+    "skill_auto",
+    "skill_install",
+    "skill_remove",
+    "skill_save",
+    "skill_toggle",
+    "routine_save",
+    "routine_pause",
+    "routine_delete",
+    "routine_run_now"
+  ],
+  "features": [
+    "library",
+    "interests",
+    "reminders",
+    "skills",
+    "reasoning",
+    "routines"
+  ],
+  "goal_operations": [
+    "runtime.wait"
+  ],
+  "connectors": [],
+  "services": [],
+  "stripe_routes": false,
+  "dialogue_tools": [
+    "file_list",
+    "file_read",
+    "generated_file_list",
+    "generated_file_read",
+    "history_search",
+    "task_list",
+    "task_details",
+    "feature_state",
+    "goal_brief",
+    "public_source_search",
+    "public_page_read",
+    "prepare_goal",
+    "prepare_idea",
+    "prepare_task",
+    "skill_use",
+    "prepare_skill_draft",
+    "skill_search"
+  ],
+  "capability_overrides": {
+    "dialogue_tools": {
+      "purpose": "Use bounded owner-scoped memory, goals, the daily goal brief (goal_brief), ideas, history, file and settings reads plus explicitly reviewed public web research. External account connector reads and writes are not released.",
+      "limits": "Existing privacy review, permissions, source checks, budgets and per-turn tool limits remain required. Ordinary replies allow up to twelve read-only lookups, at most four per model step; lookups close early without progress or when half the response window is spent. No external account connectors or arbitrary commands."
+    },
+    "goals": {
+      "limits": "Track outcomes and evidence, review plans and retained results, and use approved runtime.wait steps. External service operations are not released. Existing pause, ownership, billing and no-replay rules remain required. Retained goals containing unfinished unreleased operations are blocked with CAPABILITY_NOT_RELEASED; no manual-step prompts or reminders, and no progress or execution evidence is deleted.",
+      "verification": "Saved owner-scoped goals, ordered steps and verified operation receipts. Recheck dependencies and retained results before automatic completion. Development channel simulation receipts apply only to simulated tasks"
+    },
+    "reminders": {
+      "purpose": "Review unfinished core goals, deliver a private daily brief and run owner-approved scheduled routines",
+      "cost": "existing_model_or_task_budget",
+      "verification": "Durable daily review day/timestamp from last_daily_review; the brief is composed from saved goal state and verified step evidence (goal_brief reads it); Matrix event receipt separately",
+      "limits": "The daily brief groups open goals into needs-you, verified progress since the last delivered brief, authorized work and still open; it is composed once per delivery from saved state without model spend and never reports unverified work. Routines (feature routines) are owner-confirmed instructions on a weekly schedule: one tool-free model call per run under existing metering, private delivery under quiet hours, no browsing, account reads or actions; any change needs fresh confirmation (a paired-device signature where device review is required), pausing revokes it, and slots are never replayed. Where local privacy review is required, each run is redacted and admitted once through the privacy gateway's routine_run authority; a gateway without it blocks the run before dispatch (privacy_gateway_rejected). Only routine runs spend. Core schedule and delivery only. External mailbox/calendar/Slack watches are not released. Worker and phone-delivery acceptance remain separate."
+    },
+    "interests": {
+      "purpose": "Manage editable personal interests and preferences",
+      "limits": "No sensitive-interest inference. External feed fetching and feed subscriptions are not released.",
+      "verification": "Read back the persisted interest decision and preferences."
+    },
+    "privacy.media_egress": {
+      "limits": "Existing media egress protections remain enforced. Advanced audio/video editing is not released; on-device transcription remains subject to actual device support."
+    }
+  },
+  "native_actions": [
+    "ios.set_preference",
+    "app.open",
+    "app.set_preference",
+    "app.ai_update",
+    "app.account_name",
+    "app.idea_add",
+    "app.goal_update",
+    "app.idea_edit",
+    "app.idea_delete",
+    "app.feature_update",
+    "app.feature_manage",
+    "app.channel_leave",
+    "app.channel_delete"
+  ],
+  "finance_admin_routes": false,
+  "options": {
+    "mcp-servers": {
+      "connectors": [
+        "mcp"
+      ],
+      "actions": [
+        "mcp_status",
+        "mcp_add",
+        "mcp_test",
+        "mcp_remove",
+        "mcp_oauth_start",
+        "mcp_oauth_finish"
+      ],
+      "capabilities": [
+        "mcp.servers"
+      ]
+    },
+    "gmail-read": {
+      "connectors": [
+        "google"
+      ],
+      "services": [
+        "gmail.read"
+      ],
+      "actions": [
+        "google_status",
+        "google_gmail_start",
+        "google_finish",
+        "google_disconnect",
+        "goal_read_resume",
+        "goal_summary_resume"
+      ],
+      "capabilities": [
+        "gmail.read"
+      ],
+      "dialogue_tools": [
+        "connector_list",
+        "connector_status",
+        "connector_capabilities",
+        "connector_authorize",
+        "connector_verify",
+        "connection_status",
+        "connector_read"
+      ],
+      "capability_overrides": {
+        "gmail.read": {
+          "purpose": "Read and summarize the owner's own Gmail messages when they ask",
+          "execution": "explicit_current_request",
+          "limits": "Read only, after the owner grants Gmail read permission and asks in the current message. One check covers at most 50 inbox entries with bounded follow-up search and plain-text bodies only where permitted. A paired foreground inbox request covers metadata, snippets and necessary token renewal without a second prompt. No sending, drafts in Gmail, deleting, marking read, attachments, background monitoring, scheduled routines or goal automation.",
+          "verification": "Provider returns a ready bounded snapshot; a partial result is reported as partial"
+        },
+        "dialogue_tools": {
+          "purpose": "Use bounded owner-scoped memory, goals, the daily goal brief (goal_brief), ideas, history, file and settings reads plus explicitly reviewed public web research. Gmail can be read when the owner explicitly asks in the current message; other external account connectors and every external write are not released.",
+          "limits": "Existing privacy review, permissions, source checks, budgets and per-turn tool limits remain required. Ordinary replies allow up to twelve read-only lookups, at most four per model step; lookups close early without progress or when half the response window is spent. No external account connectors other than Gmail reading, and no arbitrary commands."
+        }
+      }
+    },
+    "page-watch": {
+      "services": [
+        "page.watch"
+      ],
+      "capability_overrides": {
+        "reminders": {
+          "purpose": "Review unfinished core goals, deliver a private daily brief and run owner-approved scheduled routines, including checks of public web pages the owner chose",
+          "cost": "existing_model_or_task_budget",
+          "verification": "Durable daily review day/timestamp from last_daily_review; the brief is composed from saved goal state and verified step evidence (goal_brief reads it); Matrix event receipt separately",
+          "limits": "The daily brief groups open goals into needs-you, verified progress since the last delivered brief, authorized work and still open; it is composed once per delivery from saved state without model spend and never reports unverified work. Routines (feature routines) are owner-confirmed instructions on a weekly schedule: one tool-free model call per run under existing metering, private delivery under quiet hours, no browsing, account reads or actions; any change needs fresh confirmation (a paired-device signature where device review is required), pausing revokes it, and slots are never replayed. Where local privacy review is required, each run is redacted and admitted once through the privacy gateway's routine_run authority; a gateway without it blocks the run before dispatch (privacy_gateway_rejected). Only routine runs spend. Core schedule and delivery only. External mailbox/calendar/Slack watches are not released. Worker and phone-delivery acceptance remain separate. A routine may name one public HTTPS page the owner confirmed (up to 5 such routines): it is read at most once a day at the scheduled time, plus the existing limited manual runs, without sign-in, cookies or scripts, and only the first part of a long page is compared. An unchanged page makes no model call; a first check or a change makes one, and the owner is notified only when it matches the instruction. Mail, accounts and pages behind sign-in cannot be watched."
+        }
+      }
+    },
+    "cloud-browser": {
+      "services": [
+        "page.render"
+      ],
+      "dialogue_tools": [
+        "public_page_render"
+      ]
+    },
+    "cloud-browser-actions": {
+      "services": [
+        "browser.session"
+      ],
+      "dialogue_tools": [
+        "cloud_browser_open",
+        "cloud_browser_step",
+        "cloud_browser_submit"
+      ]
+    },
+    "cloud-computer": {
+      "services": [
+        "computer.use"
+      ],
+      "dialogue_tools": [
+        "cloud_computer_look",
+        "cloud_computer_start",
+        "cloud_computer_run",
+        "cloud_computer_deliver",
+        "cloud_computer_erase"
+      ]
+    },
+    "cloud-browser-live": {
+      "services": [
+        "browser.live"
+      ],
+      "actions": [
+        "cloud_browser_view",
+        "cloud_browser_input"
+      ],
+      "dialogue_tools": [
+        "cloud_browser_ask_owner"
+      ]
+    }
+  }
+}

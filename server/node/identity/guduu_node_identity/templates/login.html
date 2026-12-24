@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="{{ layout }}-body-card-title">{{ t('創建你的 GuDuu 帳戶') if signup else t('登錄你的帳戶') }}</h2>
+<p class="auth-description">{{ t('驗證郵箱，即可創建帳戶。') if signup else t('auth.identifierHelp') }}</p>
+<form class="{{ layout }}-body-card-form" method="post" action="/login" data-busy-label="{{ t('workspace.working') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% if auth_flow %}<input type="hidden" name="flow" value="{{ auth_flow }}">{% endif %}
+  <input type="hidden" name="auth_mode" value="{{ 'signup' if signup else 'login' }}">
+  <div class="auth-field"><label for="email">{{ t('郵箱地址') if signup else t('auth.identifier') }}</label>
+  <input id="email" name="email" type="{{ 'email' if signup else 'text' }}" autocomplete="username" required maxlength="254" value="{{ email or '' }}" placeholder="{{ 'name@example.com' if signup else t('auth.identifierPlaceholder') }}" autofocus></div>
+  <button class="auth-submit" type="submit">{{ t('auth.register_login') }}</button>
+</form>
+<p class="auth-note">{% if server_access_mode == 'invite' %}{{ t('server.invite_required') }}{% else %}{{ t('驗證後將創建帳戶；已有帳戶會直接登錄。無需設置密碼。') if signup else t('無需密碼。首次使用此郵箱，驗證後會自動創建帳戶。') }}{% endif %}</p>
+{% if passkeys_enabled %}
+<div data-passkey-root data-error="{{ t('passkey.failed') }}">
+<form data-passkey="login" method="post" action="/passkeys/login/finish">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="flow" value="{{ auth_flow }}">
+<button class="auth-submit" type="submit">{{ t('passkey.login') }}</button>
+<p role="status" data-passkey-status></p>
+</form></div>
+<script src="{{ url_for('static', filename='passkeys.js') }}" defer></script>
+{% endif %}
+{% if social_enabled %}{% include "social_buttons.html" %}{% endif %}
+{% endblock %}

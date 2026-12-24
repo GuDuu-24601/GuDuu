@@ -1,0 +1,4 @@
+/* Copyright (c) 2026 GUDUUOS INC. SPDX-License-Identifier: AGPL-3.0-only */
+.guduu-source-offer {padding: 8px 16px; text-align: right; background: #f7f8fa; color: #30343b; font: 14px/1.5 system-ui, sans-serif;}
+.guduu-source-offer a {color: #1c58d9; text-decoration: underline;}
+.guduu-source-offer a:focus-visible {outline: 2px solid currentColor; outline-offset: 3px;}

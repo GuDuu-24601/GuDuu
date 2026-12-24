@@ -1,0 +1,4 @@
+# Disposable acceptance only: no outbound internet or official Cloud access.
+networks:
+  default:
+    internal: true

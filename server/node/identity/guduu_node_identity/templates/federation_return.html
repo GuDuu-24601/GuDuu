@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ t('accounts.redirecting') }} · GuDuu OS</title>
+<meta http-equiv="refresh" content="0;url={{ continuation }}">
+<style>body{margin:0;background:#f7f8fa;color:#3f4350;font:16px system-ui,sans-serif}main{padding:32px}a{color:#1c58d9}</style>
+</head>
+<body>
+<main><p role="status">{{ t('accounts.redirecting') }}</p>
+<a data-federation-return href="{{ continuation }}">{{ t('accounts.continue') }}</a></main>
+<script src="{{ url_for('static', filename='handoff.js') }}"></script>
+</body>
+</html>

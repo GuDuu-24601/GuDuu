@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('server.connect') }}</h2>
+<p class="auth-description">{{ t('server.source', name=provider.name) }}</p>
+<p>{{ t('server.' + server_access_mode) }}</p>
+<form class="login-body-card-form" {% if auto_connect %}data-server-connect{% endif %} method="post" action="/federation/start/{{ provider.id }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="source_subject" value="{{ source_subject }}">
+<input type="hidden" name="connection_intent" value="{{ connection_intent }}">
+<input type="hidden" name="return_origin" value="{{ return_origin }}">
+{% if server_access_mode == 'invite' %}
+<div class="auth-field"><label for="server-invitation">{{ t('server.code') }}</label>
+<input id="server-invitation" name="server_invitation" type="text" maxlength="64" autocomplete="off"></div>
+{% endif %}
+<button class="auth-submit" type="submit">{{ t('federation.continue', name=provider.name) }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,163 @@
+"auth.welcome" = "歡迎回到";
+"auth.tagline" = "與團隊和 AI 連結協作。";
+"auth.title" = "登入帳號";
+"auth.identifierHelp" = "使用 GuDuu 號碼或電子郵件登入，再輸入郵件中的驗證碼。";
+"auth.identifier" = "GuDuu 號碼／電子郵件";
+"auth.identifierPlaceholder" = "12 位 GuDuu 號碼或電子郵件";
+"auth.continue" = "註冊／登入";
+"auth.working" = "請稍候…";
+"auth.passwordless" = "無需密碼。首次使用時，驗證電子郵件後即可建立帳號。";
+"auth.invalidIdentifier" = "請輸入 12 位 GuDuu 號碼或有效的電子郵件。";
+"auth.requestFailed" = "無法繼續，請重試。";
+"auth.footer" = "GuDuu · 你的協作空間";
+"auth.pauseMotion" = "暫停背景動畫";
+"auth.resumeMotion" = "繼續背景動畫";
+"auth.language" = "語言";
+"auth.systemLanguage" = "系統語言";
+"auth.chinese" = "繁體中文";
+"auth.previewTitle" = "介面預覽";
+"auth.previewMessage" = "此版本尚未連接登入服務，未傳送驗證郵件。";
+"common.ok" = "確定";
+"auth.or" = "或";
+"auth.google" = "使用 Google 繼續";
+"auth.apple" = "使用 Apple 繼續";
+"auth.error.network" = "無法連線，請檢查網路後重試。";
+"auth.error.server" = "驗證服務暫時無法使用，請稍後重試。";
+"auth.error.node" = "此 GuDuu 節點目前未獲授權，請聯絡管理員。";
+"auth.error.security" = "無法驗證認證回應，請重新開始。";
+"auth.error.expired" = "此次登入已逾時，請重新開始。";
+"auth.error.cancelled" = "已取消登入，你可以重試。";
+"auth.error.storage" = "安全儲存空間無法使用，請解鎖裝置後重試。";
+"auth.error.session" = "登入狀態已失效，請重新登入。";
+"auth.error.provider" = "此登入方式尚未開放。";
+"auth.error.account" = "此帳號已被停用或關閉，請聯絡管理員。";
+"auth.signedOut" = "你已登出此裝置。";
+"auth.localSignOutOnly" = "已在此裝置登出。伺服器無法確認登入撤銷，請至帳戶安全設定檢查此裝置。";
+"auth.restoring" = "正在恢復登入狀態…";
+"auth.signedIn" = "已登入";
+"auth.account" = "帳號";
+"auth.device" = "裝置";
+"auth.accountReady" = "身分驗證已完成。";
+"auth.signOut" = "登出";
+"auth.accountTitle" = "你的帳號";
+"auth.restoreTitle" = "無法恢復登入狀態";
+"auth.retry" = "重試";
+"auth.googleTitle" = "使用 Google 繼續";
+"auth.openSecureLogin" = "開啟安全登入";
+"auth.googleInstructions" = "在 GuDuu 安全登入頁選擇 Google 並完成授權，之後會自動返回應用程式。";
+"auth.signOutConfirm" = "要登出此裝置嗎？";
+"auth.secureFlow" = "繼續在 App 中輸入電子郵件驗證碼。";
+"auth.appleLater" = "Apple · 即將開放";
+"auth.native.title" = "電子郵件驗證";
+"auth.native.code" = "驗證碼";
+"auth.native.enterCode" = "請輸入電子郵件中的驗證碼。";
+"auth.native.preparing" = "正在傳送驗證請求…";
+"auth.native.change" = "更換電子郵件／GuDuu 號碼";
+"auth.native.cancel" = "取消";
+"auth.native.required" = "請完成必要的確認後繼續。";
+
+"auth.error.passkey" = "未能完成通行密鑰驗證。請確認已開啟 iCloud 密碼與鑰匙圈後重試，或使用郵箱驗證碼登入。";
+
+"auth.recovery.heading" = "恢復連接";
+"auth.recovery.retained" = "本機登入資料已保留，無需重新輸入帳號。服務恢復後會自動重試，也可以手動重試。";
+
+/* Local Douyin connector */
+"douyin.title" = "抖音";
+"douyin.local" = "在這台 Mac 執行，未啟用雲端執行。";
+"douyin.unavailable" = "僅支援 Mac；手機與 iPad 執行尚未開放。";
+"douyin.unknown" = "尚未核對連接狀態";
+"douyin.authorized" = "本機已授權；讀取時會再次核對服務權限";
+"douyin.not_installed" = "尚未安裝官方 CLI";
+"douyin.disconnected" = "未連接";
+"douyin.pending" = "等待你確認授權";
+"douyin.reauth" = "授權需要核對或續期";
+"douyin.failed" = "操作失敗。請重新核對狀態，必要時重新連接。";
+"douyin.account" = "帳號識別碼";
+"douyin.cancel" = "取消";
+"douyin.consent" = "連接將在 GuDuu 專用資料夾安裝官方 CLI，並申請預設權限。憑據保留在這台 Mac。";
+"douyin.connect" = "安裝並連接";
+"douyin.scan" = "請使用抖音掃碼並確認。此二維碼僅供你的帳號使用。";
+"douyin.complete" = "已掃碼，檢查授權";
+"douyin.execute" = "讀取本次請求的內容";
+"douyin.videos" = "我的作品";
+"douyin.favorites" = "我的收藏";
+"douyin.video_id" = "作品 ID";
+"douyin.text" = "讀取作品文字";
+"douyin.refresh" = "重新核對狀態";
+"douyin.disconnect" = "斷開這台 Mac";
+"douyin.terms" = "官方 CLI 使用說明";
+"douyin.result" = "本機讀取結果";
+"douyin.share_notice" = "預覽留在本機。加入目前對話草稿後，按傳送才會依現有隱私設定交給模型。";
+"douyin.share" = "加入草稿供 AI 分析";
+"douyin.staged" = "已加入草稿，請返回對話並傳送";
+"douyin.disconnect_confirm" = "斷開並移除這台 Mac 保存的抖音登入？先前對話附件不會因此刪除。";
+"douyin.stale" = "帳號、對話或操作已改變，請重新核對後再試。";
+"douyin.analyze" = "請分析附件中的抖音內容，並引用可用的作品 ID。";
+
+/* Local terminal and paired LAN control */
+"terminal.local.mac_title" = "GuDuu Code";
+"terminal.local.mobile_title" = "連接 Mac 編程會話";
+"terminal.local.stop" = "停止會話";
+"terminal.local.mac_help" = "選擇專案，以 GuDuu 帳號啟動 Gemini CLI。在終端確認資料夾信任與工具權限，模型用量沿用目前方案。";
+"terminal.local.choose" = "選擇專案並啟動";
+"terminal.local.share" = "允許手機連接";
+"terminal.local.unshare" = "停止手機共享";
+"terminal.local.pair_code" = "私人配對 QR 碼／代碼";
+"terminal.local.pair_scope" = "僅限相同帳號與區域網路。代碼可控制此會話，最長 8 小時；停止共享即撤銷。";
+"terminal.local.mobile_help" = "在 Mac 啟動編程並允許手機連接，再掃描私人 QR 碼。訊息與指令使用同一個 Mac 會話。";
+"terminal.local.found" = "可用的 Mac：";
+"terminal.local.paste_code" = "貼上私人配對代碼";
+"terminal.local.scan" = "掃描 QR 碼";
+"terminal.local.pair" = "連接";
+"terminal.local.message" = "向此編程會話發訊息";
+"terminal.local.send" = "傳送";
+"terminal.local.share_confirm" = "允許配對手機控制此編程會話，包括專案編輯與權限確認？請保管好私人配對代碼。";
+"terminal.local.login" = "登入後使用終端。";
+"terminal.local.start_failed" = "無法啟動編程會話。請檢查節點的 Gemini 服務、內建執行環境與資料夾權限；不會自動重送模型請求。";
+"terminal.local.default_folder" = "私有工作區（尚未選擇資料夾）";
+"terminal.local.choose_folder" = "選擇資料夾";
+"terminal.local.default_folder_use" = "改用私有工作區";
+"terminal.local.model" = "模型";
+"terminal.local.close" = "關閉";
+"terminal.local.running" = "運行中";
+"terminal.local.stopped" = "已停止";
+"terminal.local.duplicate_window" = "GuDuu 已在另一個視窗開啟。";
+"terminal.local.close_window" = "關閉這個視窗";
+"terminal.local.restart" = "啟動終端機";
+"terminal.local.sandboxed_host" = "Gemini CLI 需使用官網直裝的 GuDuu Mac 版，App Store / TestFlight 版本無法執行。未送出任何模型請求。";
+"terminal.local.pair_failed" = "配對失敗。請檢查帳號、區域網路、Mac 共享狀態與目前代碼。";
+"terminal.local.network_failed" = "無法存取區域網路，請檢查系統權限。";
+"terminal.local.input_failed" = "輸入未加入佇列，請先檢查會話再傳送。";
+"terminal.local.output_gap" = "較早的輸出已超過緩衝區上限。";
+"terminal.local.exited" = "本機程序已結束。";
+"terminal.local.connection_lost" = "連線或輸入結果不確定，沒有自動重送。請重新連接並查看終端後再重試。";
+
+"terminal.local.inference_failed" = "無法確認模型回覆。請先查看終端再決定是否重試；沒有自動重送請求。";
+
+"terminal.local.review_title" = "傳送前確認";
+
+"terminal.local.review_help" = "本次請求已暫停。請核對以下完整程式碼、工具結果和參數；確認只授權本次請求。";
+
+"terminal.local.review_checked" = "我已核對完整內容並同意傳送";
+
+"terminal.local.review_confirm" = "確認並繼續";
+
+"terminal.local.review_cancel" = "取消本次請求";
+
+"terminal.local.review_on_mac" = "正在等待 Mac 上的內容確認。";
+
+/* Send admission and recovery. */
+"send.readiness.daily_turn_limit" = "已達每日訊息次數上限。請在下方重設時間後重新整理。草稿會保留，不會自動重送。";
+"send.readiness.memory_daily_limit" = "已達每日記憶分析次數上限。請在下方重設時間後重新整理。草稿會保留。";
+"send.readiness.account_disabled" = "此帳號尚未啟用主 AI，請檢查設定。";
+"send.readiness.conversation_changed" = "此對話與目前設定不一致。請先核對歷史，再選擇其他對話。";
+"send.readiness.service_not_configured" = "此帳號的模型服務尚未設定。請檢查設定或聯絡支援。";
+"send.readiness.task_running" = "仍有任務正在執行。再次傳送前請先查看原任務。";
+"send.readiness.privacy_review_required" = "原任務需要隱私授權，請核對其確認卡片。";
+"send.readiness.task_budget_paused" = "原任務因預算待確認而暫停。請核對卡片與用量，不要重建相同任務。";
+"send.readiness.free_service_unavailable" = "免費服務目前無法使用。請核對用量與服務狀態；尚無確認的恢復時間。";
+"send.readiness.allowance_unavailable" = "目前額度或模型權限無法傳送。請檢查用量與可用資格。草稿會保留。";
+"send.readiness.conversation_limit" = "此對話已達訊息上限。請保留原任務並核對結果，再開始其他對話。";
+"send.readiness.not_ready" = "目前無法傳送。請重新整理並核對原任務及帳號狀態。";
+
+"privacy.pairing.persistence" = "這台裝置只需配對一次，不會每天過期。一般聊天點擊傳送即表示同意；需要額外授權的請求仍會另外確認。";

@@ -1,0 +1,14 @@
+# GuDuu Identity 容器的外部運行依賴。本倉自有包在鏡像內以 --no-deps 安裝。
+cryptography>=42.0
+Flask>=3.1,<4
+Authlib>=1.9.1,<2
+SQLAlchemy>=2.0,<3
+jsonschema>=4.23,<5
+psycopg[binary]>=3.1,<4
+gunicorn>=23,<24
+# 僅用於在鏡像內構建本倉自有包，安裝完成後卸載。
+setuptools>=69
+
+webauthn==2.7.1
+# Existing optional local country lookup; no remote service calls.
+maxminddb==3.2.0

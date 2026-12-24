@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ t('我的帳戶') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ account.display_name }}</h2>
+<p class="auth-description">{{ t('account.signedIn') }}</p>
+<p class="node-hint">{{ t('當前節點') }}：{{ node_host }}</p>
+{% if web_entry %}<a class="auth-submit" href="{{ web_entry }}#account={{ account.address }}">{{ t('進入 GuDuu') }}</a>{% endif %}
+{% if not web_entry %}<p class="auth-note">{{ t('account.workspaceUnavailable') }}</p>{% endif %}
+<details class="node-picker">
+  <summary>{{ t('account.advanced') }}</summary>
+  <p class="node-hint">{{ t('account.identityHelp') }}</p>
+  <p>{{ t('account.identityLabel') }}</p>
+  <code class="auth-address">{{ account.address }}</code>
+</details>
+{% if mfa_available %}<p><a href="/account/mfa">{{ t("mfa.title") }}</a></p>{% endif %}
+{% if social_enabled %}<p><a href="/account/logins">{{ t('social.methods') }}</a></p>{% if node_operator %}<p><a href="/node-admin/login">{{ t('social.admin') }}</a></p>{% endif %}{% endif %}
+{% if admin_setup_available %}<p><a href="/node-admin/setup">{{ t("adminSetup.title") }}</a></p>{% endif %}
+<p><a href="/account/security">{{ t('帳號安全記錄') }}</a></p>
+{% if organizations_enabled %}<p><a href="/organizations/">Organizations</a></p>{% endif %}
+{% if revocation_enabled %}
+<form method="post" action="/logout-all"><input type="hidden" name="csrf" value="{{ csrf }}">
+<p>{{ t('退出所有已授權節點：需要重新驗證帳號，各節點完成處理前可能仍有會話有效。') }}</p>
+<button type="submit">{{ t('確認退出所有節點') }}</button></form>
+{% endif %}
+{% if node_operator %}<p><a href="/node-admin/trust">{{ t('節點信任與身份關聯管理') }}</a></p>{% endif %}
+<form method="post" action="/logout">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="auth-submit" type="submit">{{ t('退出登錄') }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guduu.com/schemas/connect-service-check-request-v1.json",
+  "title": "GuDuu Connect service trust check request",
+  "type": "object",
+  "required": ["client_id", "scope", "client_assertion_type", "client_assertion"],
+  "properties": {
+    "client_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"},
+    "scope": {"type": "string", "pattern": "^[a-z0-9][a-z0-9:._/-]{2,95}$"},
+    "client_assertion_type": {"const": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"},
+    "client_assertion": {"type": "string", "minLength": 1, "maxLength": 8192, "pattern": "^[^.]+\\.[^.]+\\.[^.]+$"}
+  },
+  "additionalProperties": false
+}

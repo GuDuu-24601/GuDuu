@@ -1,0 +1,58 @@
+// Copyright (c) 2026 GUDUUOS INC. SPDX-License-Identifier: AGPL-3.0-only
+@use './binary';
+@use './typography';
+@include binary.styles;
+@include typography.styles;
+body.guduu-mas-auth {margin: 0; min-height: 100dvh; background: #f7f8fa; color-scheme: light;}
+.guduu-mas-auth {
+ .header-footer-route-container {min-height: 100dvh; display: flex; flex-direction: column;}
+ .guduu-mas-header {display: flex; align-items: center; align-self: center; width: 100%; max-width: 1520px; padding: 0 40px; min-height: 100px; box-sizing: border-box;}
+ .header-logo-link {display: inline-flex; align-items: center; gap: 12px; font-size: 25px; line-height: 36px; color: #3f4350; text-decoration: none;}
+ .header-logo-link img {width: 36px; height: 36px;}
+ .guduu-mas-layout {display: flex; align-items: center; gap: 60px; width: min(1140px, calc(100% - 48px)); margin: 48px auto 64px; flex: 1;}
+ .guduu-mas-intro {flex: 1; min-width: 0; align-self: flex-start;}
+ .guduu-mas-intro h1 {font: 600 80px/88px var(--guduu-auth-heading-font); margin: 0; color: #30343b;}
+ .guduu-mas-intro p {font: 400 18px/28px var(--guduu-auth-body-font); margin-top: 24px; max-width: 440px;}
+ .layout-container, .layout-container.consent {box-sizing: border-box; flex: 0 0 auto; min-height: 0; height: auto; width: 540px; max-width: 100%; margin: 0; padding: 48px 56px; background: white; border: 1px solid rgba(63,67,80,.08); border-radius: 8px; box-shadow: 0 8px 28px rgba(48,52,59,.07);}
+ .page-heading .title, .layout-container h1, .layout-container h2 {font: 600 22px/28px var(--guduu-auth-heading-font); color: #3f4350;}
+ .layout-container p, .layout-container .text, .layout-container input, .layout-container .cpd-text-body-md-regular {font: 400 14px/22px var(--guduu-auth-body-font);}
+ .layout-container button, .layout-container a.cpd-button {font: 600 16px/24px var(--guduu-auth-body-font); min-height: 48px; border-radius: 4px;}
+ .layout-container button[data-kind='primary'] {background: #1c58d9; color: white;}
+ .layout-container a {color: #1c58d9;}
+ .layout-container label, .layout-container footer {font: 400 12px/20px var(--guduu-auth-body-font);}
+ .page-heading {margin-block-start: 0; gap: 12px; text-align: left;}
+ .page-heading .header {text-align: left; align-items: flex-start;}
+ .page-heading > .flex:has(.consent-client-icon) {display: none;}
+ .layout-container footer {margin-top: 24px;}
+ @media (min-width: 1680px) { .guduu-mas-layout {width: min(1280px, calc(100% - 48px));} .layout-container, .layout-container.consent {width: 610px;} .guduu-mas-intro h1 {margin-top: 48px;} }
+ .layout-container .consent-client-icon {display: none;}
+ .layout-container .flex > .flex {min-width: 0; overflow-wrap: anywhere;}
+ @media (max-width: 1199px) { .guduu-mas-layout {max-width: 720px; flex-direction: column; gap: 32px; margin-top: 24px;} .layout-container, .layout-container.consent {width: 100%;} }
+ @media (max-width: 699px) { .guduu-mas-header {padding: 20px 24px;} .guduu-mas-intro h1 {font-size: 36px; line-height: 48px;} .layout-container, .layout-container.consent {padding: 32px 24px;} .guduu-mas-layout {margin-bottom: 80px;} }
+}
+// Compound's account labels and tertiary links also use the shared GuDuu face.
+.guduu-mas-auth {
+ .layout-container {--cpd-font-family-sans: var(--guduu-auth-body-font);}
+ .layout-container .avatar-placeholder, .layout-container [class*='cpd-text-'], .layout-container a {font-family: var(--guduu-auth-body-font);}
+ .layout-container .cpd-text-body-lg-semibold {font-size: 16px; line-height: 24px;}
+ .layout-container a {font-size: 14px; line-height: 22px;}
+ .binary-motion-toggle {appearance: auto; opacity: 1; right: 24px;}
+ .binary-motion-label {right: 48px;}
+}
+
+.guduu-mas-auth {
+ .layout-container .avatar-placeholder {width: 56px; height: 56px; min-width: 56px; flex: 0 0 56px; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;}
+ .guduu-language-footer {box-sizing: border-box; width: 100%; max-width: 1520px; align-self: center; display: flex; align-items: center; gap: 8px; padding: 16px 40px 24px; font-size: 12px; line-height: 20px;}
+ .guduu-language-footer select {width: auto; min-height: 34px; border: 1px solid #d1d4da; border-radius: 4px; background: white; color: #3f4350; padding: 4px 8px;}
+ @media (max-width: 699px) { .guduu-language-footer {padding: 16px 24px 64px; flex-wrap: wrap;} }
+}
+
+// Links used as actions share the native button geometry and state treatment.
+.guduu-mas-auth .layout-container a.cpd-button {
+ box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+ width: 100%; padding: 12px 20px; font: 600 16px/24px var(--guduu-auth-body-font);
+ min-height: 48px; border-radius: 4px; text-decoration: none;
+ &[data-kind='secondary'] {border: 1px solid #b8bec9; background: white; color: #1c58d9;}
+ &[data-kind='secondary']:hover {background: #f3f5f8;}
+ &:focus-visible {outline: none; box-shadow: inset 0 -2px #737986;}
+}

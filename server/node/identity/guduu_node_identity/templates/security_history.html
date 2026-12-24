@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t('帳號安全記錄') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('帳號安全記錄') }}</h2>
+<p class="auth-description">{{ t('僅顯示本節點已確認屬於你的註冊、登錄和退出記錄，不包含其他設備或節點的完整歷史。') }}</p>
+{% if failed %}<p role="alert">{{ t('暫時無法繼續') }}</p>{% else %}
+{% for row in history.rows %}
+<p><strong>{{ t(row.label) }}</strong> · {{ t('成功') if row.ok else t('未完成') }}<br><small>{{ row.date }}</small></p>
+{% else %}<p>{{ t('暫無安全記錄') }}</p>{% endfor %}
+{% if history.next %}<a class="auth-submit" href="/account/security?before={{ history.next }}">{{ t('查看更早記錄') }}</a>{% endif %}
+{% endif %}
+<p><a href="/">{{ t('返回帳戶') }}</a></p>
+{% endblock %}

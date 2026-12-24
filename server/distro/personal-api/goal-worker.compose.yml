@@ -1,0 +1,35 @@
+# Explicit opt-in companion for an already reviewed personal-api deployment.
+# Uses that API's exact image, configuration, encryption key/data and Matrix network.
+# Does not create accounts, initialize schema or expose ports.
+services:
+  goal-worker:
+    profiles: [goals]
+    image: ${GOAL_PERSONAL_IMAGE:?Set the reviewed personal-api image by sha256 digest}
+    command: [python, goal_followup_worker.py, --interval, "60"]
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 180s
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    env_file: ${GOAL_PRIVATE_ENV:?Set the existing private personal-api env file}
+    environment:
+      PERSONAL_AI_DATA: /data
+    volumes:
+      - ${GOAL_PERSONAL_DATA:?Set the same reviewed API data directory}:/data
+      - ${GOAL_PLATFORM_CONFIG:?Set the existing platform configuration directory}:/platform:ro
+    networks: [personal]
+    healthcheck:
+      test: [CMD, python, goal_worker_health.py]
+      interval: 60s
+      timeout: 5s
+      start_period: 180s
+      retries: 3
+    mem_limit: 768m
+    cpus: 1
+networks:
+  personal:
+    external: true
+    name: ${GOAL_PERSONAL_NETWORK:?Set the existing API network with Matrix access}

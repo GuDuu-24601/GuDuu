@@ -1,0 +1,186 @@
+name: GuDuu
+options:
+  bundleIdPrefix: co.guduu
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    GUDUU_DEVELOPMENT_TEAM: ""
+    GUDUU_BUNDLE_ID: org.example.guduu
+    ENABLE_PREVIEWS: YES
+packages:
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    # 1.10.1: wide (CJK) characters take two cells on Mac Catalyst (1.5.1 drew them
+    # half-covered). Newer tags add a build plug-in or an unstable dependency.
+    exactVersion: 1.10.1
+  SwiftSoup:
+    url: https://github.com/scinfu/SwiftSoup.git
+    exactVersion: 2.13.5
+targets:
+  GuDuu:
+    type: application
+    platform: iOS
+    sources: [GuDuu, Shared]
+    dependencies:
+      - package: SwiftTerm
+      - target: GuDuuMacOperations
+        platformFilter: macOS
+        embed: true
+        link: false
+        copy:
+          destination: plugins
+      - package: SwiftSoup
+    info:
+      path: GuDuu/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSHumanReadableCopyright: "Copyright © 2026 GUDUUOS INC."
+        LSApplicationCategoryType: public.app-category.productivity
+        NSLocalNetworkUsageDescription: Connect to your paired Mac terminal on the local network.
+        NSBonjourServices: ["_guduu-term2._tcp"]
+        # A self-hosted node reached by its IP address uses its own certificate authority,
+        # checked by the App (pinned fingerprint); this exempts only local addresses from ATS.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSCameraUsageDescription: 用於掃描好友二維碼與頻道邀請，掃描後由你確認添加或加入。
+        NSMicrophoneUsageDescription: 用於按住說話和錄音。快捷語音鬆開後傳送文字，也可滑動取消或編輯。
+        NSSpeechRecognitionUsageDescription: 使用 Apple 語音辨識將語音轉為文字；音訊可能傳送至 Apple 處理。
+        CFBundleURLTypes:
+          - CFBundleURLName: co.guduu.mobile.authentication
+            CFBundleURLSchemes: [co.guduu.mobile]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(GUDUU_BUNDLE_ID)"
+        DEVELOPMENT_TEAM: "$(GUDUU_DEVELOPMENT_TEAM)"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: GuDuu/GuDuu.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": GuDuu/GuDuuMac.entitlements
+        "CODE_SIGN_IDENTITY[sdk=macosx*]": "Apple Development"
+        "CODE_SIGN_STYLE[sdk=macosx*]": Automatic
+        # The Mac app runs local tools, so it has no App Sandbox.
+        "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: GuDuu
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        SUPPORTS_MACCATALYST: YES
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "1.96.39"
+        CURRENT_PROJECT_VERSION: "119"
+      configs:
+        Release:
+          "PRODUCT_NAME[sdk=macosx*]": GuDuu OS
+          "INFOPLIST_KEY_CFBundleDisplayName[sdk=macosx*]": GuDuu OS
+
+  GuDuuMacOperations:
+    type: bundle
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - MacOperations
+      - Shared
+    info:
+      path: MacOperations/Info.plist
+      properties:
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        NSPrincipalClass: GuDuuMacOperations
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(GUDUU_BUNDLE_ID).localoperations"
+        DEVELOPMENT_TEAM: "$(GUDUU_DEVELOPMENT_TEAM)"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        SUPPORTED_PLATFORMS: macosx
+
+  GuDuuTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: GuDuu
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        DEVELOPMENT_TEAM: "$(GUDUU_DEVELOPMENT_TEAM)"
+
+schemes:
+  GuDuu:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+    test:
+      targets: [GuDuuTests]
+
+  GuDuu Home Preview:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--preview-home": true
+
+  GuDuu Terminal Preview:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--preview-terminal-login": true
+
+  GuDuu Sage Preview:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--preview-sage-login": true
+
+  GuDuu Sage Dark Preview:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--preview-sage-login": true
+        "--sage-dark": true
+
+  GuDuu Ocean Preview:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--preview-sage-login": true
+        "--ocean": true
+
+  GuDuu Auth Steps Preview:
+    build:
+      targets:
+        GuDuu: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--preview-auth-steps": true

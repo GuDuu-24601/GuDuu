@@ -1,0 +1,26 @@
+{% extends "account_security_base.html" %}
+{% block title %}{{ t('mfa.title') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('mfa.begin') }}</h2>
+<p class="auth-description">{{ t('mfa.enrollHelp') }}</p>
+<h3>{{ t('mfa.scanTitle') }}</h3>
+<p>{{ email }} · GuDuu OS</p>
+<div class="auth-mfa-qr" id="mfa-qr" data-secret="{{ secret }}" data-account="{{ email }}" data-label="{{ t('mfa.qrLabel') }}"></div>
+<p id="mfa-qr-fallback" class="auth-note">{{ t('mfa.qrFallback') }}</p>
+<details class="auth-mfa-manual"><summary>{{ t('mfa.manual') }}</summary><code class="auth-address">{{ secret }}</code><p class="auth-note">{{ t('mfa.manualHelp') }}</p></details>
+<script src="{{ url_for('static', filename='qrcode.js') }}" defer></script>
+<script src="{{ url_for('static', filename='mfa-qr.js') }}" defer></script>
+<h3>{{ t('mfa.saveStep') }}</h3><p class="auth-note">{{ t('mfa.recoveryHelp') }}</p>
+<p class="auth-note" role="note">{{ t('mfa.newRecovery') }}</p>
+<pre class="auth-address">{% for code in codes %}{{ code }}{{ '\n' }}{% endfor %}</pre>
+<form method="post" action="/account/mfa/recovery-download"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="challenge" value="{{ challenge }}"><button class="auth-resend-button" type="submit">{{ t('mfa.download') }}</button></form>
+<h3>{{ t('mfa.confirmStep') }}</h3>
+<form method="post" action="/account/mfa/confirm">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="challenge" value="{{ challenge }}">
+<label><input type="checkbox" name="saved" value="yes" required> {{ t('mfa.saved') }}</label>
+<div class="auth-field"><label for="code">{{ t('mfa.totp') }}</label>
+<input class="auth-input" id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+<button class="auth-submit" type="submit">{{ t('mfa.enableAction') }}</button>
+</form>
+<form method="post" action="/account/mfa/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="auth-resend-button" type="submit">{{ t("mfa.cancel") }}</button></form>
+{% endblock %}

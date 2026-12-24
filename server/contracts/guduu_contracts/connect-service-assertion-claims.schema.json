@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guduu.com/schemas/connect-service-assertion-claims-v1.json",
+  "title": "GuDuu Connect private_key_jwt claims",
+  "type": "object",
+  "required": ["iss", "sub", "aud", "iat", "exp", "jti", "instance_id", "scope"],
+  "properties": {
+    "iss": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"},
+    "sub": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"},
+    "aud": {"type": "string", "pattern": "^https://"},
+    "iat": {"type": "integer", "minimum": 0},
+    "exp": {"type": "integer", "minimum": 1},
+    "jti": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f-]{36}$"},
+    "instance_id": {"type": "integer", "minimum": 1},
+    "scope": {"type": "string", "pattern": "^[a-z0-9][a-z0-9:._/-]{2,95}$"}
+  },
+  "patternProperties": {
+    "^(?!iss$|sub$|aud$|iat$|exp$|jti$|instance_id$|scope$)[a-z][a-z0-9_]{0,63}$": {
+      "description": "Endpoint-specific exact-match binding claim selected by both signer and verifier, for example app_code_hash.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "additionalProperties": false
+}

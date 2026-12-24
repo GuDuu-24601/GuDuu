@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('social.methods') }}</h2>
+<p class="auth-description">{{ t('social.link_help') }}</p>
+{% for id,name in provider_names.items() %}
+<section><h3>{{ name }}</h3>{% if id in connected %}<p>{{ t('social.connected') }}</p>{% elif id in available %}<form method="post" action="/social/start/{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mode" value="link"><button type="submit">{{ t('social.bind', name=name) }}</button></form>{% else %}<p>{{ t('social.unavailable_short') }}</p>{% endif %}</section>
+{% endfor %}
+<p><a href="/">{{ t('返回帳號') }}</a></p>
+{% endblock %}

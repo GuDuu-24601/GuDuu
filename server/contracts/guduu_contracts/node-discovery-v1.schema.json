@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.guduu.example/node-discovery-v1.json",
+  "title": "GuDuu Multi-Node discovery v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "node_id",
+    "name",
+    "origin",
+    "homeserver",
+    "authorization_origin",
+    "oauth_clients",
+    "capabilities"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "node_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "origin": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048
+    },
+    "homeserver": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048
+    },
+    "authorization_origin": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048
+    },
+    "oauth_clients": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 20,
+      "propertyNames": {
+        "format": "uri"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "contains": {
+        "const": "matrix"
+      },
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.:-]{0,63}$"
+      }
+    }
+  },
+  "$comment": "Runtime validators additionally require exact secure origins, same-origin homeserver/auth gateway, exact client callback registration. Discovery grants no permissions."
+}

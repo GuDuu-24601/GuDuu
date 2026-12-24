@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guduu-node-identity"
+version = "0.1.0"
+description = "GuDuu Identity: node OIDC identity provider used as the sole upstream of MAS"
+requires-python = ">=3.12"
+dependencies = [
+  "guduu-identity>=0.1,<0.2",
+  "guduu-editions>=0.1,<0.2",
+  "Flask>=3.1,<4",
+  "Authlib>=1.9.1,<2",
+  "SQLAlchemy>=2.0,<3",
+  "webauthn==2.7.1",
+]
+
+[tool.setuptools]
+packages = ["guduu_node_identity"]
+
+[tool.setuptools.package-data]
+guduu_node_identity = ["messages.json", "templates/*.html", "static/*.css", "static/*.js", "static/*.txt", "static/images/*", "static/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]

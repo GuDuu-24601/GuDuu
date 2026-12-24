@@ -1,0 +1,149 @@
+{
+  "zh-TW": {
+    "action": {
+      "back": "返回",
+      "cancel": "取消",
+      "continue": "繼續",
+      "create_account": "建立帳號",
+      "sign_in": "登入",
+      "sign_out": "登出",
+      "skip": "略過",
+      "start_over": "重新開始"
+    },
+    "mas": {
+      "consent": {
+        "continue_to": "繼續前往 <span>%(client_name)s</span>？",
+        "this_will_setup": "使用此 GuDuu OS 帳號繼續前往 %(client_name)s（%(client_uri)s）。",
+        "use_another_account": "使用其他帳號"
+      },
+      "login": {
+        "headline": "登入",
+        "description": "請登入以繼續：",
+        "continue_with_provider": "使用 %(provider)s 繼續"
+      }
+    },
+    "guduu": {
+      "pause": "暫停動態背景",
+      "tagline": "與你的團隊和 AI，一起交流、協作。",
+      "welcome": "歡迎回到",
+      "language": "語言",
+      "account": "GuDuu OS 帳號",
+      "login_error_title": "無法完成登入",
+      "login_error_help": "登入流程可能已過期或中斷。請重新登入，系統會建立新的安全驗證流程。",
+      "login_restart": "重新登入 GuDuu OS",
+      "licenses_source": "授權與原始碼",
+      "select_verified_account": "使用已驗證的帳號",
+      "select_verified_help": "請繼續，以剛剛驗證的帳號完成登入。"
+    },
+    "app": {
+      "human_name": "GuDuu OS 帳號",
+      "name": "GuDuu OS"
+    }
+  },
+  "ja": {
+    "action": {
+      "back": "戻る",
+      "cancel": "キャンセル",
+      "continue": "続行",
+      "create_account": "アカウントを作成",
+      "sign_in": "ログイン",
+      "sign_out": "ログアウト",
+      "skip": "スキップ",
+      "start_over": "最初からやり直す"
+    },
+    "mas": {
+      "consent": {
+        "continue_to": "<span>%(client_name)s</span> に進みますか？",
+        "this_will_setup": "この GuDuu OS アカウントで %(client_name)s（%(client_uri)s）に進みます。",
+        "use_another_account": "別のアカウントを使う"
+      },
+      "login": {
+        "headline": "ログイン",
+        "description": "ログインして続行してください：",
+        "continue_with_provider": "%(provider)s で続行"
+      }
+    },
+    "guduu": {
+      "pause": "背景アニメーションを停止",
+      "tagline": "チームや AI とつながり、協力しましょう。",
+      "welcome": "おかえりなさい",
+      "language": "言語",
+      "account": "GuDuu OS アカウント",
+      "login_error_title": "ログインを完了できませんでした",
+      "login_error_help": "ログインの有効期限が切れたか、中断された可能性があります。もう一度ログインして、新しい安全な認証を開始してください。",
+      "login_restart": "GuDuu OS に再ログイン",
+      "licenses_source": "ライセンスとソース",
+      "select_verified_account": "確認済みアカウントを使用",
+      "select_verified_help": "続行して、先ほど確認したアカウントでログインしてください。"
+    },
+    "app": {
+      "human_name": "GuDuu OS アカウント",
+      "name": "GuDuu OS"
+    }
+  },
+  "ko": {
+    "action": {
+      "back": "뒤로",
+      "cancel": "취소",
+      "continue": "계속",
+      "create_account": "계정 만들기",
+      "sign_in": "로그인",
+      "sign_out": "로그아웃",
+      "skip": "건너뛰기",
+      "start_over": "처음부터 시작"
+    },
+    "mas": {
+      "consent": {
+        "continue_to": "<span>%(client_name)s</span>로 계속하시겠습니까?",
+        "this_will_setup": "이 GuDuu OS 계정으로 %(client_name)s(%(client_uri)s)에 계속합니다.",
+        "use_another_account": "다른 계정 사용"
+      },
+      "login": {
+        "headline": "로그인",
+        "description": "계속하려면 로그인하세요:",
+        "continue_with_provider": "%(provider)s로 계속"
+      }
+    },
+    "guduu": {
+      "pause": "배경 애니메이션 일시 정지",
+      "tagline": "팀 및 AI와 소통하고 협업하세요.",
+      "welcome": "다시 만나 반가워요",
+      "language": "언어",
+      "account": "GuDuu OS 계정",
+      "login_error_title": "로그인을 완료할 수 없습니다",
+      "login_error_help": "로그인 과정이 만료되었거나 중단되었을 수 있습니다. 다시 로그인하여 새로운 보안 인증을 시작하세요.",
+      "login_restart": "GuDuu OS에 다시 로그인",
+      "licenses_source": "라이선스 및 소스",
+      "select_verified_account": "인증한 계정 사용",
+      "select_verified_help": "계속하여 방금 인증한 계정으로 로그인하세요."
+    },
+    "app": {
+      "human_name": "GuDuu OS 계정",
+      "name": "GuDuu OS"
+    }
+  },
+  "en": {
+    "guduu": {
+      "pause": "Pause animated background",
+      "tagline": "Connect and collaborate with your team and AI.",
+      "welcome": "Welcome back to",
+      "language": "Language",
+      "account": "GuDuu OS account",
+      "login_error_title": "Unable to complete sign-in",
+      "login_error_help": "The sign-in flow may have expired or been interrupted. Sign in again to start a new secure verification flow.",
+      "login_restart": "Sign in to GuDuu OS again",
+      "licenses_source": "Licenses and source",
+      "select_verified_account": "Use your verified account",
+      "select_verified_help": "Continue to finish signing in with the account you just verified."
+    },
+    "app": {
+      "human_name": "GuDuu OS account",
+      "name": "GuDuu OS"
+    },
+    "mas": {
+      "consent": {
+        "this_will_setup": "Continue to %(client_name)s (%(client_uri)s) with this GuDuu OS account."
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{% extends "account_security_base.html" %}
+{% block title %}{{ t('mfa.title') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('mfa.title') }}</h2>
+<p class="auth-description">{{ t('mfa.enabled') if enabled else t('mfa.disabled') }}</p>
+<p class="auth-note">{{ t('mfa.scope') }}</p>
+<p>{{ email }}</p>
+{% if not enabled or closing %}
+{% if closing %}<h3>{{ t('mfa.closeTitle') }}</h3><p>{{ t('mfa.closeHelp') }}</p>{% endif %}
+<form method="post" action="/account/mfa/code"><input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="auth-submit" type="submit">{{ t('mfa.sendEmail') }}</button></form>
+{% if sent %}<p role="status">{{ t('mfa.sent') }}</p>{% endif %}
+<form method="post" action="{{ '/account/mfa/disable' if enabled else '/account/mfa/enroll' }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="auth-field"><label for="email_code">{{ t('mfa.emailCode') }}</label>
+<input class="auth-input" id="email_code" name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+{% if enabled %}<div class="auth-field"><label for="code">{{ t('mfa.code') }}</label><input class="auth-input" id="code" name="code" maxlength="20" autocomplete="off" required></div>{% endif %}
+<button class="auth-submit" type="submit">{{ t('mfa.disableAction') if enabled else t('mfa.begin') }}</button>
+</form>
+{% if closing %}<p><a href="/account/mfa">{{ t('mfa.cancelClose') }}</a></p>{% endif %}
+{% else %}
+<p><a class="auth-submit" href="/account/mfa/disable">{{ t('mfa.closeTitle') }}</a></p>
+{% endif %}
+<p><a href="/">{{ t('mfa.back') }}</a></p>
+{% endblock %}

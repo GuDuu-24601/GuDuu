@@ -1,0 +1,165 @@
+"auth.welcome" = "Welcome back to";
+"auth.tagline" = "Connect and collaborate with your team and AI.";
+"auth.title" = "Sign in to your account";
+"auth.identifierHelp" = "Sign in with your GuDuu number or email. Verify using the code sent to your email.";
+"auth.identifier" = "GuDuu number / email";
+"auth.identifierPlaceholder" = "12-digit GuDuu number or email";
+"auth.continue" = "Sign up / Sign in";
+"auth.working" = "Please wait…";
+"auth.passwordless" = "No password required. If this is your first time, an account will be created after you verify your email.";
+"auth.invalidIdentifier" = "Enter a 12-digit GuDuu number or valid email.";
+"auth.requestFailed" = "Unable to continue. Please try again.";
+"auth.footer" = "GuDuu · Your collaboration space";
+"auth.pauseMotion" = "Pause background motion";
+"auth.resumeMotion" = "Resume background motion";
+"auth.language" = "Language";
+"auth.systemLanguage" = "System language";
+"auth.chinese" = "Traditional Chinese";
+"auth.previewTitle" = "Interface preview";
+"auth.previewMessage" = "Authentication is not connected in this build. No verification email has been sent.";
+"common.ok" = "OK";
+"auth.or" = "or";
+"auth.google" = "Continue with Google";
+"auth.apple" = "Continue with Apple";
+"auth.error.network" = "Unable to connect. Check your network and try again.";
+"auth.error.server" = "The authentication service is unavailable. Please try again later.";
+"auth.error.node" = "This GuDuu node is not currently authorized. Please contact its administrator.";
+"auth.error.security" = "The authentication response could not be verified. Please start again.";
+"auth.error.expired" = "This sign-in attempt has expired. Please start again.";
+"auth.error.cancelled" = "Sign-in was cancelled. You can try again.";
+"auth.error.storage" = "Secure storage is unavailable. Unlock your device and try again.";
+"auth.error.session" = "Your session is no longer valid. Please sign in again.";
+"auth.error.provider" = "This sign-in method is not available yet.";
+"auth.error.account" = "This account is locked or closed. Please contact your administrator.";
+"auth.signedOut" = "You have signed out of this device.";
+"auth.localSignOutOnly" = "Signed out locally. The server could not confirm session revocation; review this device in your account security settings.";
+"auth.restoring" = "Restoring your session…";
+"auth.signedIn" = "Signed in";
+"auth.account" = "Account";
+"auth.device" = "Device";
+"auth.accountReady" = "Your identity is verified. This increment completes authentication; the native AI and channel screens will be developed next.";
+"auth.signOut" = "Sign out";
+"auth.accountTitle" = "Your account";
+"auth.restoreTitle" = "Unable to restore your session";
+"auth.retry" = "Try again";
+"auth.googleTitle" = "Continue with Google";
+"auth.openSecureLogin" = "Open secure sign-in";
+"auth.googleInstructions" = "On the GuDuu secure sign-in page, choose Google and complete authorization. You will return to the app automatically.";
+"auth.signOutConfirm" = "Sign out of this device?";
+"auth.secureFlow" = "Continue to enter your email verification code in the app.";
+"auth.appleLater" = "Apple · Coming later";
+
+"auth.native.title" = "Email verification";
+"auth.native.code" = "Verification code";
+"auth.native.enterCode" = "Enter the code from your email.";
+"auth.native.preparing" = "Sending verification request…";
+"auth.native.change" = "Change email / GuDuu number";
+"auth.native.cancel" = "Cancel";
+
+"auth.native.required" = "Complete the required confirmation to continue.";
+
+"auth.error.passkey" = "Passkey verification could not be completed. Check that iCloud Passwords & Keychain is enabled, then try again, or sign in with an email code.";
+
+"auth.recovery.heading" = "Restore connection";
+"auth.recovery.retained" = "Your local sign-in details are retained. You do not need to sign in again. We will retry when the service returns, or you can retry now.";
+
+/* Local Douyin connector */
+"douyin.title" = "Douyin";
+"douyin.local" = "Runs on this Mac. No cloud executor.";
+"douyin.unavailable" = "Available on Mac only. Phone and iPad execution is not available yet.";
+"douyin.unknown" = "Connection not checked";
+"douyin.authorized" = "Authorized locally; each read checks provider access";
+"douyin.not_installed" = "Official CLI not installed";
+"douyin.disconnected" = "Not connected";
+"douyin.pending" = "Waiting for your authorization";
+"douyin.reauth" = "Authorization needs checking or renewal";
+"douyin.failed" = "Operation failed. Refresh status or reconnect if required.";
+"douyin.account" = "Account fingerprint";
+"douyin.cancel" = "Cancel";
+"douyin.consent" = "Connect installs the official CLI in a GuDuu-managed folder and requests its default permissions. Credentials stay on this Mac.";
+"douyin.connect" = "Install and connect";
+"douyin.scan" = "Scan with Douyin and approve. This QR code is private to your account.";
+"douyin.complete" = "I have scanned — check authorization";
+"douyin.execute" = "Read requested content";
+"douyin.videos" = "My works";
+"douyin.favorites" = "My favorites";
+"douyin.video_id" = "Video ID";
+"douyin.text" = "Read video text";
+"douyin.refresh" = "Refresh status";
+"douyin.disconnect" = "Disconnect this Mac";
+"douyin.terms" = "Official CLI terms";
+"douyin.result" = "Local read result";
+"douyin.share_notice" = "Preview stays local. Attach to the current conversation, then press Send to share with the model under your existing privacy settings.";
+"douyin.share" = "Attach for AI analysis";
+"douyin.staged" = "Attached — return to the conversation and send";
+"douyin.disconnect_confirm" = "Disconnect and remove this Mac’s stored Douyin login? This does not delete prior conversation attachments.";
+"douyin.stale" = "The account, conversation or operation changed. Refresh and try again.";
+"douyin.analyze" = "Analyze the attached Douyin content and cite the available work IDs.";
+
+/* Local terminal and paired LAN control */
+"terminal.local.mac_title" = "GuDuu Code";
+"terminal.local.mobile_title" = "Connect to Mac coding";
+"terminal.local.stop" = "Stop session";
+"terminal.local.mac_help" = "Choose a project to start Gemini CLI with your GuDuu account. Review folder trust and tool permissions in the terminal. Model usage follows your existing plan.";
+"terminal.local.choose" = "Choose project and start";
+"terminal.local.share" = "Allow phone connection";
+"terminal.local.unshare" = "Stop sharing with phone";
+"terminal.local.pair_code" = "Private pairing QR / code";
+"terminal.local.pair_scope" = "Same account and local network only. This code grants control of this session for up to 8 hours. Stop sharing to revoke it.";
+"terminal.local.mobile_help" = "Start coding on your Mac and allow phone connection, then scan its private QR code. Messages and commands use the same Mac session.";
+"terminal.local.found" = "Available Macs:";
+"terminal.local.paste_code" = "Paste private pairing code";
+"terminal.local.scan" = "Scan QR";
+"terminal.local.pair" = "Connect";
+"terminal.local.message" = "Message this coding session";
+"terminal.local.send" = "Send";
+"terminal.local.share_confirm" = "Allow a paired phone to control this coding session, including project edits and permission prompts? Keep the pairing code private.";
+"terminal.local.login" = "Sign in to use the terminal.";
+"terminal.local.start_failed" = "Could not start coding. Check the node’s Gemini service, packaged runtime and folder access. No model request was retried.";
+"terminal.local.default_folder" = "Private workspace (no folder chosen)";
+"terminal.local.choose_folder" = "Choose folder";
+"terminal.local.default_folder_use" = "Use private workspace";
+"terminal.local.model" = "Model";
+"terminal.local.close" = "Close";
+"terminal.local.running" = "Running";
+"terminal.local.stopped" = "Stopped";
+"terminal.local.duplicate_window" = "GuDuu is already open in another window.";
+"terminal.local.close_window" = "Close this window";
+"terminal.local.restart" = "Start terminal";
+"terminal.local.sandboxed_host" = "Gemini CLI needs the directly installed GuDuu for Mac. The App Store / TestFlight build cannot run it. No model request was sent.";
+"terminal.local.pair_failed" = "Pairing failed. Check the account, local network, Mac sharing and current code.";
+"terminal.local.network_failed" = "Local network access is unavailable. Check system permissions.";
+"terminal.local.input_failed" = "Input was not queued. Check the session before sending again.";
+"terminal.local.output_gap" = "Older output was discarded from the bounded buffer.";
+"terminal.local.exited" = "The local process exited.";
+"terminal.local.connection_lost" = "Connection or input outcome is uncertain. Nothing was automatically resent. Reconnect and inspect the terminal before retrying.";
+
+"terminal.local.inference_failed" = "The model response could not be confirmed. Check the terminal before trying again; no request was automatically resent.";
+
+"terminal.local.review_title" = "Review before sending";
+
+"terminal.local.review_help" = "This request is paused. Review the full code, tool results and parameters below. Only this request will be authorized.";
+
+"terminal.local.review_checked" = "I reviewed the full payload and agree to send it";
+
+"terminal.local.review_confirm" = "Confirm and continue";
+
+"terminal.local.review_cancel" = "Cancel this request";
+
+"terminal.local.review_on_mac" = "Waiting for content confirmation on your Mac.";
+
+/* Send admission and recovery. */
+"send.readiness.daily_turn_limit" = "Daily message limit reached. Refresh after the reset shown below. Your draft is kept; nothing will be resent automatically.";
+"send.readiness.memory_daily_limit" = "Daily memory analysis limit reached. Refresh after the reset shown below. Your draft is kept.";
+"send.readiness.account_disabled" = "Main AI is disabled for this account. Review its settings.";
+"send.readiness.conversation_changed" = "This conversation no longer matches the current settings. Review its history before choosing another conversation.";
+"send.readiness.service_not_configured" = "The model service is not configured for this account. Review settings or contact support.";
+"send.readiness.task_running" = "A task is still running. Check the original task before sending again.";
+"send.readiness.privacy_review_required" = "The original task needs privacy approval. Review its confirmation card.";
+"send.readiness.task_budget_paused" = "The original task is paused for budget review. Check its card and usage; do not create a duplicate task.";
+"send.readiness.free_service_unavailable" = "The free service is currently unavailable. Check usage and service status; no reset time has been confirmed.";
+"send.readiness.allowance_unavailable" = "The current allowance or model access does not permit sending. Check usage and eligibility. Your draft is kept.";
+"send.readiness.conversation_limit" = "This conversation reached its message limit. Keep the original task and review its results before starting another conversation.";
+"send.readiness.not_ready" = "Sending is unavailable. Refresh to check the original task and account status.";
+
+"privacy.pairing.persistence" = "Pair this device once; pairing does not expire daily. Sending authorizes ordinary chat. Requests needing additional authorization still require review.";

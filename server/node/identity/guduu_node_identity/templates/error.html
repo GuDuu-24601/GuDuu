@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ t('無法繼續') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('暫時無法繼續') }}</h2>
+<p class="auth-description">{{ t('請返回登錄頁重新嘗試。') }}</p>
+<a class="auth-back" href="/login">{{ t('返回登錄') }}</a>
+{% endblock %}

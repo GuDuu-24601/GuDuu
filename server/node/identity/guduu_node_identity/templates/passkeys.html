@@ -1,0 +1,23 @@
+{% extends "account_security_base.html" %}
+{% block content %}
+<h2>{{ t('passkey.title') }}</h2>
+<p>{{ passkey_account.email or passkey_account.display_name }}</p>
+<p>{{ t('passkey.help') }}</p>
+<div data-passkey-root data-error="{{ t('passkey.failed') }}">
+<form data-passkey="register" method="post" action="/passkeys/register/finish">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="auth-submit" type="submit">{{ t('passkey.add') }}</button>
+<p role="status" data-passkey-status></p>
+</form>
+</div>
+{% for key in passkeys %}
+<form method="post" action="/account/passkeys/remove">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="credential_id" value="{{ key.id }}">
+<p>{{ t('passkey.title') }} {{ loop.index }}</p>
+<button type="submit">{{ t('passkey.remove') }}</button>
+</form>
+{% endfor %}
+<p>{{ t('passkey.fallback') }}</p>
+<script src="{{ url_for('static', filename='passkeys.js') }}" defer></script>
+{% endblock %}

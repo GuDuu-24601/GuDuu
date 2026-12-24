@@ -1,0 +1,854 @@
+[
+ {
+  "legacy": "goal_automation",
+  "canonical": "guduu_personal.goals.goal_automation"
+ },
+ {
+  "legacy": "goal_cadence",
+  "canonical": "guduu_personal.goals.goal_cadence"
+ },
+ {
+  "legacy": "goal_connector_privacy",
+  "canonical": "guduu_personal.goals.goal_connector_privacy"
+ },
+ {
+  "legacy": "goal_evidence_transport",
+  "canonical": "guduu_personal.goals.goal_evidence_transport"
+ },
+ {
+  "legacy": "goal_execution",
+  "canonical": "guduu_personal.goals.goal_execution"
+ },
+ {
+  "legacy": "goal_followup",
+  "canonical": "guduu_personal.goals.goal_followup"
+ },
+ {
+  "legacy": "goal_heartbeat",
+  "canonical": "guduu_personal.goals.goal_heartbeat"
+ },
+ {
+  "legacy": "goal_investigation",
+  "canonical": "guduu_personal.goals.goal_investigation"
+ },
+ {
+  "legacy": "goal_matrix_transport",
+  "canonical": "guduu_personal.goals.goal_matrix_transport"
+ },
+ {
+  "legacy": "goal_notifications",
+  "canonical": "guduu_personal.goals.goal_notifications"
+ },
+ {
+  "legacy": "goal_operations",
+  "canonical": "guduu_personal.goals.goal_operations"
+ },
+ {
+  "legacy": "goal_parallel",
+  "canonical": "guduu_personal.goals.goal_parallel"
+ },
+ {
+  "legacy": "goal_planning",
+  "canonical": "guduu_personal.goals.goal_planning"
+ },
+ {
+  "legacy": "goal_replanning",
+  "canonical": "guduu_personal.goals.goal_replanning"
+ },
+ {
+  "legacy": "goal_step_inputs",
+  "canonical": "guduu_personal.goals.goal_step_inputs"
+ },
+ {
+  "legacy": "goal_subagents",
+  "canonical": "guduu_personal.goals.goal_subagents"
+ },
+ {
+  "legacy": "goal_turn_receipts",
+  "canonical": "guduu_personal.goals.goal_turn_receipts"
+ },
+ {
+  "legacy": "goal_worker_lock",
+  "canonical": "guduu_personal.goals.goal_worker_lock"
+ },
+ {
+  "legacy": "memory",
+  "canonical": "guduu_personal.memory.memory"
+ },
+ {
+  "legacy": "memory_actions",
+  "canonical": "guduu_personal.memory.memory_actions"
+ },
+ {
+  "legacy": "memory_import",
+  "canonical": "guduu_personal.memory.memory_import"
+ },
+ {
+  "legacy": "memory_views",
+  "canonical": "guduu_personal.memory.memory_views"
+ },
+ {
+  "legacy": "file_bundle",
+  "canonical": "guduu_personal.files.file_bundle"
+ },
+ {
+  "legacy": "file_package",
+  "canonical": "guduu_personal.files.file_package"
+ },
+ {
+  "legacy": "file_segments",
+  "canonical": "guduu_personal.files.file_segments"
+ },
+ {
+  "legacy": "file_versions",
+  "canonical": "guduu_personal.files.file_versions"
+ },
+ {
+  "legacy": "channel_autonomy",
+  "canonical": "guduu_personal.channel.channel_autonomy"
+ },
+ {
+  "legacy": "channel_dialogue",
+  "canonical": "guduu_personal.channel.channel_dialogue"
+ },
+ {
+  "legacy": "channel_identity",
+  "canonical": "guduu_personal.channel.channel_identity"
+ },
+ {
+  "legacy": "channel_process_outbox",
+  "canonical": "guduu_personal.channel.channel_process_outbox"
+ },
+ {
+  "legacy": "channel_progress",
+  "canonical": "guduu_personal.channel.channel_progress"
+ },
+ {
+  "legacy": "channel_reports",
+  "canonical": "guduu_personal.channel.channel_reports"
+ },
+ {
+  "legacy": "channel_request",
+  "canonical": "guduu_personal.channel.channel_request"
+ },
+ {
+  "legacy": "channel_scope",
+  "canonical": "guduu_personal.channel.channel_scope"
+ },
+ {
+  "legacy": "gmail_attachments",
+  "canonical": "guduu_personal.connectors.gmail_attachments"
+ },
+ {
+  "legacy": "gmail_outbox",
+  "canonical": "guduu_personal.connectors.gmail_outbox"
+ },
+ {
+  "legacy": "confirmed_memory_index",
+  "canonical": "guduu_personal.memory.confirmed_memory_index"
+ },
+ {
+  "legacy": "natural_memory",
+  "canonical": "guduu_personal.memory.natural_memory"
+ },
+ {
+  "legacy": "history_recall",
+  "canonical": "guduu_personal.memory.history_recall"
+ },
+ {
+  "legacy": "task_memory",
+  "canonical": "guduu_personal.memory.task_memory"
+ },
+ {
+  "legacy": "room_memory",
+  "canonical": "guduu_personal.memory.room_memory"
+ },
+ {
+  "legacy": "goal_retention",
+  "canonical": "guduu_personal.goals.goal_retention"
+ },
+ {
+  "legacy": "task_agent_generate",
+  "canonical": "guduu_personal.goals.task_agent_generate"
+ },
+ {
+  "legacy": "task_conversation",
+  "canonical": "guduu_personal.goals.task_conversation"
+ },
+ {
+  "legacy": "task_delivery",
+  "canonical": "guduu_personal.goals.task_delivery"
+ },
+ {
+  "legacy": "task_dispatch",
+  "canonical": "guduu_personal.goals.task_dispatch"
+ },
+ {
+  "legacy": "task_lifecycle",
+  "canonical": "guduu_personal.goals.task_lifecycle"
+ },
+ {
+  "legacy": "task_reports",
+  "canonical": "guduu_personal.goals.task_reports"
+ },
+ {
+  "legacy": "task_review_budget",
+  "canonical": "guduu_personal.goals.task_review_budget"
+ },
+ {
+  "legacy": "task_sharing",
+  "canonical": "guduu_personal.goals.task_sharing"
+ },
+ {
+  "legacy": "idea_board",
+  "canonical": "guduu_personal.goals.idea_board"
+ },
+ {
+  "legacy": "proactive_events",
+  "canonical": "guduu_personal.goals.proactive_events"
+ },
+ {
+  "legacy": "private_task_routing",
+  "canonical": "guduu_personal.goals.private_task_routing"
+ },
+ {
+  "legacy": "privacy_av_review",
+  "canonical": "guduu_personal.privacy.privacy_av_review"
+ },
+ {
+  "legacy": "privacy_av_transport",
+  "canonical": "guduu_personal.privacy.privacy_av_transport"
+ },
+ {
+  "legacy": "privacy_boundary",
+  "canonical": "guduu_personal.privacy.privacy_boundary"
+ },
+ {
+  "legacy": "privacy_http",
+  "canonical": "guduu_personal.privacy.privacy_http"
+ },
+ {
+  "legacy": "privacy_media_review",
+  "canonical": "guduu_personal.privacy.privacy_media_review"
+ },
+ {
+  "legacy": "privacy_media_transport",
+  "canonical": "guduu_personal.privacy.privacy_media_transport"
+ },
+ {
+  "legacy": "privacy_memory_transport",
+  "canonical": "guduu_personal.privacy.privacy_memory_transport"
+ },
+ {
+  "legacy": "privacy_mode",
+  "canonical": "guduu_personal.privacy.privacy_mode"
+ },
+ {
+  "legacy": "privacy_oauth",
+  "canonical": "guduu_personal.privacy.privacy_oauth"
+ },
+ {
+  "legacy": "privacy_office_review",
+  "canonical": "guduu_personal.privacy.privacy_office_review"
+ },
+ {
+  "legacy": "privacy_pairing",
+  "canonical": "guduu_personal.privacy.privacy_pairing"
+ },
+ {
+  "legacy": "privacy_tasks",
+  "canonical": "guduu_personal.privacy.privacy_tasks"
+ },
+ {
+  "legacy": "connection_access",
+  "canonical": "guduu_personal.connectors.connection_access"
+ },
+ {
+  "legacy": "connection_task_reads",
+  "canonical": "guduu_personal.connectors.connection_task_reads"
+ },
+ {
+  "legacy": "connection_tasks",
+  "canonical": "guduu_personal.connectors.connection_tasks"
+ },
+ {
+  "legacy": "connector_runtime",
+  "canonical": "guduu_personal.connectors.connector_runtime"
+ },
+ {
+  "legacy": "connector_task_adapter",
+  "canonical": "guduu_personal.connectors.connector_task_adapter"
+ },
+ {
+  "legacy": "connector_tools",
+  "canonical": "guduu_personal.connectors.connector_tools"
+ },
+ {
+  "legacy": "connector_write_journal",
+  "canonical": "guduu_personal.connectors.connector_write_journal"
+ },
+ {
+  "legacy": "connector_writes",
+  "canonical": "guduu_personal.connectors.connector_writes"
+ },
+ {
+  "legacy": "document_writes",
+  "canonical": "guduu_personal.connectors.document_writes"
+ },
+ {
+  "legacy": "dropbox_connection",
+  "canonical": "guduu_personal.connectors.dropbox_connection"
+ },
+ {
+  "legacy": "github_connection",
+  "canonical": "guduu_personal.connectors.github_connection"
+ },
+ {
+  "legacy": "github_write",
+  "canonical": "guduu_personal.connectors.github_write"
+ },
+ {
+  "legacy": "google_connection",
+  "canonical": "guduu_personal.connectors.google_connection"
+ },
+ {
+  "legacy": "google_event_inbox",
+  "canonical": "guduu_personal.connectors.google_event_inbox"
+ },
+ {
+  "legacy": "google_workspace",
+  "canonical": "guduu_personal.connectors.google_workspace"
+ },
+ {
+  "legacy": "mcp_connections",
+  "canonical": "guduu_personal.connectors.mcp_connections"
+ },
+ {
+  "legacy": "notion_connection",
+  "canonical": "guduu_personal.connectors.notion_connection"
+ },
+ {
+  "legacy": "scheduled_writes",
+  "canonical": "guduu_personal.connectors.scheduled_writes"
+ },
+ {
+  "legacy": "slack_connection",
+  "canonical": "guduu_personal.connectors.slack_connection"
+ },
+ {
+  "legacy": "slack_write",
+  "canonical": "guduu_personal.connectors.slack_write"
+ },
+ {
+  "legacy": "x_connection",
+  "canonical": "guduu_personal.connectors.x_connection"
+ },
+ {
+  "legacy": "apple_sandbox_usage",
+  "canonical": "guduu_personal.billing.apple_sandbox_usage"
+ },
+ {
+  "legacy": "apple_subscriptions",
+  "canonical": "guduu_personal.billing.apple_subscriptions"
+ },
+ {
+  "legacy": "budget_scopes",
+  "canonical": "guduu_personal.billing.budget_scopes"
+ },
+ {
+  "legacy": "daily_claims",
+  "canonical": "guduu_personal.billing.daily_claims"
+ },
+ {
+  "legacy": "development_tokens",
+  "canonical": "guduu_personal.billing.development_tokens"
+ },
+ {
+  "legacy": "finance_admin",
+  "canonical": "guduu_personal.billing.finance_admin"
+ },
+ {
+  "legacy": "free_allowance",
+  "canonical": "guduu_personal.billing.free_allowance"
+ },
+ {
+  "legacy": "model_access",
+  "canonical": "guduu_personal.billing.model_access"
+ },
+ {
+  "legacy": "stripe_billing",
+  "canonical": "guduu_personal.billing.stripe_billing"
+ },
+ {
+  "legacy": "task_budget",
+  "canonical": "guduu_personal.billing.task_budget"
+ },
+ {
+  "legacy": "weekly_usage",
+  "canonical": "guduu_personal.billing.weekly_usage"
+ },
+ {
+  "legacy": "x_allowance",
+  "canonical": "guduu_personal.billing.x_allowance"
+ },
+ {
+  "legacy": "excel_charts",
+  "canonical": "guduu_personal.office.excel_charts"
+ },
+ {
+  "legacy": "excel_document",
+  "canonical": "guduu_personal.office.excel_document"
+ },
+ {
+  "legacy": "excel_pdf",
+  "canonical": "guduu_personal.office.excel_pdf"
+ },
+ {
+  "legacy": "excel_reader",
+  "canonical": "guduu_personal.office.excel_reader"
+ },
+ {
+  "legacy": "excel_revision",
+  "canonical": "guduu_personal.office.excel_revision"
+ },
+ {
+  "legacy": "office_broker_client",
+  "canonical": "guduu_personal.office.office_broker_client"
+ },
+ {
+  "legacy": "office_package",
+  "canonical": "guduu_personal.office.office_package"
+ },
+ {
+  "legacy": "office_pdf",
+  "canonical": "guduu_personal.office.office_pdf"
+ },
+ {
+  "legacy": "pdf_document",
+  "canonical": "guduu_personal.office.pdf_document"
+ },
+ {
+  "legacy": "presentation_document",
+  "canonical": "guduu_personal.office.presentation_document"
+ },
+ {
+  "legacy": "presentation_reader",
+  "canonical": "guduu_personal.office.presentation_reader"
+ },
+ {
+  "legacy": "presentation_revision",
+  "canonical": "guduu_personal.office.presentation_revision"
+ },
+ {
+  "legacy": "word_document",
+  "canonical": "guduu_personal.office.word_document"
+ },
+ {
+  "legacy": "word_reader",
+  "canonical": "guduu_personal.office.word_reader"
+ },
+ {
+  "legacy": "word_revision",
+  "canonical": "guduu_personal.office.word_revision"
+ },
+ {
+  "legacy": "cloud_coding",
+  "canonical": "guduu_personal.terminal.cloud_coding"
+ },
+ {
+  "legacy": "cloud_coding_publish",
+  "canonical": "guduu_personal.terminal.cloud_coding_publish"
+ },
+ {
+  "legacy": "code_proposal",
+  "canonical": "guduu_personal.terminal.code_proposal"
+ },
+ {
+  "legacy": "douyin_local",
+  "canonical": "guduu_personal.terminal.douyin_local"
+ },
+ {
+  "legacy": "draft_pr",
+  "canonical": "guduu_personal.terminal.draft_pr"
+ },
+ {
+  "legacy": "gemini_cli_account",
+  "canonical": "guduu_personal.terminal.gemini_cli_account"
+ },
+ {
+  "legacy": "gemini_cli_protocol",
+  "canonical": "guduu_personal.terminal.gemini_cli_protocol"
+ },
+ {
+  "legacy": "gemini_cli_review",
+  "canonical": "guduu_personal.terminal.gemini_cli_review"
+ },
+ {
+  "legacy": "gemini_cli_service",
+  "canonical": "guduu_personal.terminal.gemini_cli_service"
+ },
+ {
+  "legacy": "local_coding",
+  "canonical": "guduu_personal.terminal.local_coding"
+ },
+ {
+  "legacy": "terminal_collaboration",
+  "canonical": "guduu_personal.terminal.terminal_collaboration"
+ },
+ {
+  "legacy": "terminal_options",
+  "canonical": "guduu_personal.terminal.terminal_options"
+ },
+ {
+  "legacy": "terminal_premium",
+  "canonical": "guduu_personal.terminal.terminal_premium"
+ },
+ {
+  "legacy": "terminal_research",
+  "canonical": "guduu_personal.terminal.terminal_research"
+ },
+ {
+  "legacy": "terminal_upload",
+  "canonical": "guduu_personal.terminal.terminal_upload"
+ },
+ {
+  "legacy": "attachment_history",
+  "canonical": "guduu_personal.files.attachment_history"
+ },
+ {
+  "legacy": "attachments",
+  "canonical": "guduu_personal.files.attachments"
+ },
+ {
+  "legacy": "generated_files",
+  "canonical": "guduu_personal.files.generated_files"
+ },
+ {
+  "legacy": "image_generation",
+  "canonical": "guduu_personal.files.image_generation"
+ },
+ {
+  "legacy": "library_collections",
+  "canonical": "guduu_personal.files.library_collections"
+ },
+ {
+  "legacy": "library_preview",
+  "canonical": "guduu_personal.files.library_preview"
+ },
+ {
+  "legacy": "media_broker_client",
+  "canonical": "guduu_personal.files.media_broker_client"
+ },
+ {
+  "legacy": "personal_library",
+  "canonical": "guduu_personal.files.personal_library"
+ },
+ {
+  "legacy": "retained_files",
+  "canonical": "guduu_personal.files.retained_files"
+ },
+ {
+  "legacy": "retained_generated_files",
+  "canonical": "guduu_personal.files.retained_generated_files"
+ },
+ {
+  "legacy": "cooperation",
+  "canonical": "guduu_personal.channel.cooperation"
+ },
+ {
+  "legacy": "cooperation_authority",
+  "canonical": "guduu_personal.channel.cooperation_authority"
+ },
+ {
+  "legacy": "cooperation_channel",
+  "canonical": "guduu_personal.channel.cooperation_channel"
+ },
+ {
+  "legacy": "private_task_bridge",
+  "canonical": "guduu_personal.channel.private_task_bridge"
+ },
+ {
+  "legacy": "main_chat_send",
+  "canonical": "guduu_personal.channel.main_chat_send"
+ },
+ {
+  "legacy": "personal_identity",
+  "canonical": "guduu_personal.channel.personal_identity"
+ },
+ {
+  "legacy": "main_identity_queue",
+  "canonical": "guduu_personal.channel.main_identity_queue"
+ },
+ {
+  "legacy": "free_policy",
+  "canonical": "guduu_personal.billing.free_policy"
+ },
+ {
+  "legacy": "subscriptions",
+  "canonical": "guduu_personal.billing.subscriptions"
+ },
+ {
+  "legacy": "usage_admin",
+  "canonical": "guduu_personal.billing.usage_admin"
+ },
+ {
+  "legacy": "usage_transport",
+  "canonical": "guduu_personal.billing.usage_transport"
+ },
+ {
+  "legacy": "receipt_client",
+  "canonical": "guduu_personal.billing.receipt_client"
+ },
+ {
+  "legacy": "model_prices",
+  "canonical": "guduu_personal.billing.model_prices"
+ },
+ {
+  "legacy": "account_actions",
+  "canonical": "guduu_personal.accounts.account_actions"
+ },
+ {
+  "legacy": "avatar_profile",
+  "canonical": "guduu_personal.accounts.avatar_profile"
+ },
+ {
+  "legacy": "personal_avatar",
+  "canonical": "guduu_personal.accounts.personal_avatar"
+ },
+ {
+  "legacy": "personal_database",
+  "canonical": "guduu_personal.accounts.personal_database"
+ },
+ {
+  "legacy": "personal_rules",
+  "canonical": "guduu_personal.accounts.personal_rules"
+ },
+ {
+  "legacy": "personalization",
+  "canonical": "guduu_personal.accounts.personalization"
+ },
+ {
+  "legacy": "node_mode",
+  "canonical": "guduu_personal.accounts.node_mode"
+ },
+ {
+  "legacy": "region_policy",
+  "canonical": "guduu_personal.accounts.region_policy"
+ },
+ {
+  "legacy": "capability_availability",
+  "canonical": "guduu_personal.catalog.capability_availability"
+ },
+ {
+  "legacy": "capability_catalog",
+  "canonical": "guduu_personal.catalog.capability_catalog"
+ },
+ {
+  "legacy": "capability_reports",
+  "canonical": "guduu_personal.catalog.capability_reports"
+ },
+ {
+  "legacy": "feature_cards",
+  "canonical": "guduu_personal.catalog.feature_cards"
+ },
+ {
+  "legacy": "feature_proposals",
+  "canonical": "guduu_personal.catalog.feature_proposals"
+ },
+ {
+  "legacy": "launch_policy",
+  "canonical": "guduu_personal.catalog.launch_policy"
+ },
+ {
+  "legacy": "native_capabilities",
+  "canonical": "guduu_personal.catalog.native_capabilities"
+ },
+ {
+  "legacy": "openmausbot_skills",
+  "canonical": "guduu_personal.catalog.openmausbot_skills"
+ },
+ {
+  "legacy": "personal_tools",
+  "canonical": "guduu_personal.catalog.personal_tools"
+ },
+ {
+  "legacy": "skill_discovery",
+  "canonical": "guduu_personal.catalog.skill_discovery"
+ },
+ {
+  "legacy": "skills",
+  "canonical": "guduu_personal.catalog.skills"
+ },
+ {
+  "legacy": "context_budget",
+  "canonical": "guduu_personal.context.context_budget"
+ },
+ {
+  "legacy": "context_delivery",
+  "canonical": "guduu_personal.context.context_delivery"
+ },
+ {
+  "legacy": "context_recovery",
+  "canonical": "guduu_personal.context.context_recovery"
+ },
+ {
+  "legacy": "history_compaction",
+  "canonical": "guduu_personal.context.history_compaction"
+ },
+ {
+  "legacy": "history_continuity",
+  "canonical": "guduu_personal.context.history_continuity"
+ },
+ {
+  "legacy": "private_chat_context",
+  "canonical": "guduu_personal.context.private_chat_context"
+ },
+ {
+  "legacy": "conversation_associations",
+  "canonical": "guduu_personal.context.conversation_associations"
+ },
+ {
+  "legacy": "conversation_connections",
+  "canonical": "guduu_personal.context.conversation_connections"
+ },
+ {
+  "legacy": "conversation_judgment",
+  "canonical": "guduu_personal.context.conversation_judgment"
+ },
+ {
+  "legacy": "reply_language",
+  "canonical": "guduu_personal.context.reply_language"
+ },
+ {
+  "legacy": "reply_revision",
+  "canonical": "guduu_personal.context.reply_revision"
+ },
+ {
+  "legacy": "reply_revision_generate",
+  "canonical": "guduu_personal.context.reply_revision_generate"
+ },
+ {
+  "legacy": "revision_budget",
+  "canonical": "guduu_personal.context.revision_budget"
+ },
+ {
+  "legacy": "prompt_amplifier",
+  "canonical": "guduu_personal.prompts.prompt_amplifier"
+ },
+ {
+  "legacy": "prompt_amplifier_api",
+  "canonical": "guduu_personal.prompts.prompt_amplifier_api"
+ },
+ {
+  "legacy": "prompt_amplifier_context",
+  "canonical": "guduu_personal.prompts.prompt_amplifier_context"
+ },
+ {
+  "legacy": "prompt_amplifier_media",
+  "canonical": "guduu_personal.prompts.prompt_amplifier_media"
+ },
+ {
+  "legacy": "prompt_suggestion",
+  "canonical": "guduu_personal.prompts.prompt_suggestion"
+ },
+ {
+  "legacy": "composer_suggestions",
+  "canonical": "guduu_personal.prompts.composer_suggestions"
+ },
+ {
+  "legacy": "external_feed",
+  "canonical": "guduu_personal.discovery.external_feed"
+ },
+ {
+  "legacy": "feed_interests",
+  "canonical": "guduu_personal.discovery.feed_interests"
+ },
+ {
+  "legacy": "interest_feed",
+  "canonical": "guduu_personal.discovery.interest_feed"
+ },
+ {
+  "legacy": "idea_proposals",
+  "canonical": "guduu_personal.discovery.idea_proposals"
+ },
+ {
+  "legacy": "idea_stage",
+  "canonical": "guduu_personal.discovery.idea_stage"
+ },
+ {
+  "legacy": "judgment_goals",
+  "canonical": "guduu_personal.discovery.judgment_goals"
+ },
+ {
+  "legacy": "authorized_read_tools",
+  "canonical": "guduu_personal.search.authorized_read_tools"
+ },
+ {
+  "legacy": "public_page_reader",
+  "canonical": "guduu_personal.search.public_page_reader"
+ },
+ {
+  "legacy": "public_source_discovery",
+  "canonical": "guduu_personal.search.public_source_discovery"
+ },
+ {
+  "legacy": "action_protocol",
+  "canonical": "guduu_personal.execution.action_protocol"
+ },
+ {
+  "legacy": "approval_history",
+  "canonical": "guduu_personal.execution.approval_history"
+ },
+ {
+  "legacy": "agent_loop",
+  "canonical": "guduu_personal.execution.agent_loop"
+ },
+ {
+  "legacy": "chat_dispatch",
+  "canonical": "guduu_personal.execution.chat_dispatch"
+ },
+ {
+  "legacy": "dialogue_stream",
+  "canonical": "guduu_personal.execution.dialogue_stream"
+ },
+ {
+  "legacy": "error_contract",
+  "canonical": "guduu_personal.execution.error_contract"
+ },
+ {
+  "legacy": "execution_replay",
+  "canonical": "guduu_personal.execution.execution_replay"
+ },
+ {
+  "legacy": "execution_trace",
+  "canonical": "guduu_personal.execution.execution_trace"
+ },
+ {
+  "legacy": "planning_transport",
+  "canonical": "guduu_personal.execution.planning_transport"
+ },
+ {
+  "legacy": "saved_wait_draft",
+  "canonical": "guduu_personal.execution.saved_wait_draft"
+ },
+ {
+  "legacy": "send_readiness",
+  "canonical": "guduu_personal.execution.send_readiness"
+ },
+ {
+  "legacy": "summary_delivery",
+  "canonical": "guduu_personal.execution.summary_delivery"
+ },
+ {
+  "legacy": "tool_protocol",
+  "canonical": "guduu_personal.execution.tool_protocol"
+ },
+ {
+  "legacy": "runtime",
+  "canonical": "guduu_personal.models.runtime"
+ },
+ {
+  "legacy": "native_provider",
+  "canonical": "guduu_personal.models.native_provider"
+ }
+]

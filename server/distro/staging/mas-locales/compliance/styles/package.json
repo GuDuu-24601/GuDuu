@@ -1,0 +1,9 @@
+{
+  "name": "guduu-mas-style-build",
+  "private": true,
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "sass": "1.80.5"
+  }
+}

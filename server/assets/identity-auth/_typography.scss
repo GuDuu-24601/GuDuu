@@ -1,0 +1,21 @@
+@use "../typography/fonts";
+// One typography scale for client entry, Identity and MAS authentication pages.
+@mixin styles {
+.binary-auth {
+ --guduu-auth-body-font: var(--guduu-ui-font);
+ --guduu-auth-heading-font: var(--guduu-ui-font);
+ font-family: var(--guduu-auth-body-font); font-size: 14px; line-height: 22px; color: #3f4350;
+ &, .header-footer-route-container { background-image: none !important; }
+ .header-logo-link, .login-body-message-title, .signup-body-message-title, .login-body-card-title, .signup-body-card-title { font-family: var(--guduu-auth-heading-font) !important; font-weight: 600; }
+ .login-body-message-title, .signup-body-message-title { font-size: 80px !important; line-height: 88px !important; }
+ .login-body-card-title, .signup-body-card-title { display: block !important; font-size: 22px !important; line-height: 28px !important; }
+ .login-body-message-subtitle, .signup-body-message-subtitle { font: 400 18px/28px var(--guduu-auth-body-font) !important; }
+ .auth-description, .guduu-auth-status, .node-picker { font: 400 14px/22px var(--guduu-auth-body-font); }
+ input, select, button { font-family: var(--guduu-auth-body-font); }
+ input, select { font-size: 14px; line-height: 22px; }
+ .auth-submit, .guduu-auth-submit { font: 600 16px/24px var(--guduu-auth-body-font) !important; min-height: 48px; }
+ .auth-field label, .node-picker-title { font: 400 12px/18px var(--guduu-auth-body-font); }
+ .auth-note, .hfroute-footer { font: 400 12px/20px var(--guduu-auth-body-font); }
+ @media (max-width: 699px) { .login-body-message-title, .signup-body-message-title { font-size: 36px !important; line-height: 48px !important; } }
+}
+}

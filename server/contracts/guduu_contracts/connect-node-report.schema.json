@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://guduu.com/schemas/connect-node-report-v1.json",
+  "title": "GuDuu Connect node applied-policy report",
+  "type": "object",
+  "required": ["schema_version", "policy_revision", "apps"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "policy_revision": {"type": "integer", "minimum": 1},
+    "apps": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": ["client_id", "revision", "expires_ts", "ready"],
+        "properties": {
+          "client_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"},
+          "revision": {"type": "integer", "minimum": 1},
+          "expires_ts": {"type": "integer", "minimum": 1},
+          "ready": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

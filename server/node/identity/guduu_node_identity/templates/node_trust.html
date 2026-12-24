@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ t('節點信任管理') }} | GuDuu OS{% endblock %}
+{% block content %}
+{% if social_enabled %}<p><a href="/node-admin/login">{{ t('social.admin') }}</a></p>{% endif %}
+<h2 class="login-body-card-title">{{ t('節點信任管理') }}</h2>
+<p>{{ t('僅節點運維身份可管理。信任方向：允許下列節點的帳號登錄本節點。組織權限仍由本節點獨立檢查。') }}</p>
+<p>{{ t('新增節點的信任公鑰與客戶端密鑰由運維安全配置；發現節點不會自動信任。修改前需在五分鐘內重新驗證帳號。') }}</p>
+{% for provider in providers %}
+<section>
+<h3>{{ provider.name }}</h3><p>{{ provider.issuer }}</p>
+<p>{{ t('已允許登錄') if provider.enabled else t('已停用或配置已變化') }}</p>
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="kind" value="provider"><input type="hidden" name="target" value="{{ provider.id }}">
+<input type="hidden" name="version" value="{{ provider.version }}"><input type="hidden" name="fingerprint" value="{{ provider.fingerprint }}">
+<label><input type="checkbox" name="registration" {% if provider.registration %}checked{% endif %}>{{ t('允許首次登錄創建獨立本地帳號') }}</label>
+<button type="submit" name="decision" value="enable">{{ t('確認允許並保存') }}</button>
+<button type="submit" name="decision" value="disable">{{ t('停止接受此節點登錄') }}</button>
+</form></section>
+{% endfor %}
+{% if server_access_mode %}<p><a href='/node-admin/server-invitations'>{{ t('server.invitations') }}</a></p>{% endif %}
+<h3>{{ t('身份關聯') }}</h3>
+<p>{{ t('來源身份與本地帳號一一對應；不會按郵箱合併。停用拒絕後續身份認證。') }}{% if revocation_enabled %}{{ t('已有應用會話的撤銷會進入處理隊列，處理完成前不能重新登錄；不向其他節點繼續傳播此操作。') }}{% else %}{{ t('當前部署未開啟應用會話撤銷，已有應用會話仍需另行處理。') }}{% endif %}</p>
+{% for account in accounts %}
+<details><summary>{{ account.issuer }} · {{ t('有效') if account.enabled else t('已停用') }}</summary>
+<p>{{ t('來源身份：') }}<code>{{ account.subject }}</code></p><p>{{ t('本地身份：') }}<code>{{ account.address }}</code></p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="kind" value="account"><input type="hidden" name="target" value="{{ account.address }}">
+<input type="hidden" name="version" value="{{ account.version }}">
+<button type="submit" name="decision" value="{{ 'disable' if account.enabled else 'enable' }}">{{ t('停用此關聯') if account.enabled else t('重新允許此關聯') }}</button>
+</form></details>
+{% endfor %}
+{% if after %}<a href="?after={{ after }}">{{ t('下一頁') }}</a>{% endif %}
+{% if revocation_enabled %}<p><a href="/node-admin/revocations">{{ t("revocation.operations") }}</a></p><h3>{{ t('停用本節點帳號') }}</h3>
+<p>{{ t('僅支持本節點普通自然人帳號。會停用帳號並向已授權節點發送撤銷通知，不刪除聊天與文件。') }}</p>
+<form method="post" action="/node-admin/disable-account"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t('帳號身份 ID') }}<input name="address" required maxlength="44"></label>
+<label>{{ t('再次輸入身份 ID 確認') }}<input name="confirm" required maxlength="44"></label>
+<button type="submit">{{ t('確認停用並通知其他節點') }}</button></form>{% endif %}
+<a href="/">{{ t('返回帳號') }}</a>
+{% endblock %}

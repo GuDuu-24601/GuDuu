@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('nodeSetup.title') }} | GuDuu{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('nodeSetup.title') }}</h2>
+<p class="auth-description">{{ t('nodeSetup.' + deployment.deployment_kind) }}</p>
+<p class="auth-note" role="status">{{ t('nodeSetup.' + setup.status) }}</p>
+{% if setup.status != 'active' %}
+<form class="login-body-card-form" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ setup.revision }}"><input type="hidden" name="action" value="save">
+<div class="auth-field"><label for="node-name">{{ t('nodeSetup.name') }}</label><input id="node-name" name="{{ 'name_suffix' if deployment.deployment_kind == 'ecosystem' else 'name' }}" value="{{ setup.name[6:] if deployment.deployment_kind == 'ecosystem' else setup.name }}" maxlength="80" required></div>
+{% if deployment.deployment_kind == 'ecosystem' %}<p class="auth-description">{{ t('nodeSetup.prefix') }}</p>{% endif %}
+<div class="auth-field"><label for="node-logo">{{ t('nodeSetup.logo') }}</label><input id="node-logo" name="logo_url" type="url" value="{{ setup.logo_url }}" maxlength="512" required></div>
+<p class="auth-description">{{ t('nodeSetup.federation') }}</p><button class="auth-submit" type="submit">{{ t('nodeSetup.save') }}</button></form>
+{% if setup.status == 'configured' %}<form class="login-body-card-form" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ setup.revision }}"><input type="hidden" name="action" value="confirm"><p class="auth-description">{{ t('nodeSetup.confirmHelp') }}</p><button class="auth-submit" type="submit">{{ t('nodeSetup.confirm') }}</button></form>{% endif %}
+{% else %}<p class="auth-description">{{ setup.name }}</p><p class="auth-description">{{ t('nodeSetup.reportHelp') }}</p><a class="auth-submit" href="/node-admin/activation-receipt">{{ t('nodeSetup.receipt') }}</a>{% if web_entry %}<a href="{{ web_entry }}">{{ t('nodeSetup.manage') }}</a>{% endif %}{% endif %}
+{% endblock %}

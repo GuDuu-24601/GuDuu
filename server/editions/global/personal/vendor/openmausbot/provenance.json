@@ -1,0 +1,21 @@
+{
+  "repository": "milind-soni/OpenMausBot",
+  "commit": "f55d45c6e0764ec78e5ba8b0427150656dc94c92",
+  "license": "Apache-2.0",
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "57fb71dc08142c7c01fb4143d3411ad38f94393fc3f465b267c9246862cd24f4",
+    "skills/create-verification-skill/SKILL.md": "6ce1a82fdf776133e45d9d37820ac11863d9091b209ef4000a617a274f3464bb",
+    "skills/create-verification-skill/manifest.json": "66b21802ba9aa5f8b92c9ea352582c5c4a3e5d9c8b29a44647d90dcf33dfdece",
+    "skills/data-dashboards/SKILL.md": "86ac4e5fe4399c2556506753048a1830a04886e6034cd2538d69c64a75851e01",
+    "skills/data-dashboards/dashboard.html": "36366523b9644aa95fb7a51d8606cbed3e799dfa2dad113ae19381bb828da4db",
+    "skills/data-dashboards/manifest.json": "1807d9ba0b76738810c1394a3fa703d03bf37a93c288db34100925485a4edf77",
+    "skills/phone-harness/SKILL.md": "7abfd627df6c0bbc16c40040519bb9bee8eb8ea409a1fbcc62d0349f5454c728",
+    "skills/phone-harness/agents/openai.yaml": "8635bf081fe5949e12ea32519a6733a001e611c574e64205a0771989054d9dc0",
+    "skills/phone-harness/manifest.json": "f3a525058069bfdfc143d0d38393f25cea29226b1444f17fc12da47d2b14c3f2",
+    "skills/social-posts/SKILL.md": "b47065edfc49b81df557c32a23d4fd3da46fba056cf221ffaa68c4e481f8855e",
+    "skills/social-posts/manifest.json": "66bf7f595c616186f18ffa481d6b22f6a53f7c28cd54ceec636a3d5a03b46758",
+    "skills/social-posts/posts.html": "4206abf265052f3deb3fd474ff24d668ef6765e20550a93adf19e59d1d35737c"
+  },
+  "modified_upstream_files": []
+}

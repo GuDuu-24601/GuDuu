@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t('mfa.title') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2 class="login-body-card-title">{{ t('mfa.title') }}</h2>
+{% if expired %}<p class="auth-description" role="alert">{{ t('mfa.expiredHelp') }}</p>{% else %}
+<p class="auth-description">{{ t('mfa.verifyHelp') }}</p>
+<form method="post" action="/login/mfa">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="challenge" value="{{ challenge }}">
+<div class="auth-field"><label for="code">{{ t('mfa.code') }}</label>
+<input class="auth-input" id="code" name="code" autocomplete="one-time-code" maxlength="20" required autofocus></div>
+<button class="auth-submit" type="submit">{{ t('mfa.verify') }}</button>
+</form>
+{% endif %}
+<p><a href="/login?fresh=1">{{ t('mfa.restartLink') }}</a></p>
+{% endblock %}

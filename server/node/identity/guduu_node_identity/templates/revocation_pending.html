@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t('revocation.title') }} | GuDuu OS{% endblock %}
+{% block content %}
+<h2>{{ t('revocation.complete' if progress.complete else 'revocation.pending') }}</h2>
+<p>{{ t('revocation.scope') }}</p>
+<p>{{ t('revocation.local') }}: {{ t('revocation.confirmed' if progress.local == 'completed' else 'revocation.waiting') }}</p>
+<p>{{ t('revocation.unsent') }} {{ progress.pending }}; {{ t('revocation.received') }} {{ progress.received }}; {{ t('revocation.done') }} {{ progress.completed }}.</p>
+{% if not progress.complete %}<p>{{ t('revocation.caution') }}</p>{% endif %}
+<p>{{ t('revocation.reference') }}: <code>{{ operation }}</code></p>
+<a href="/logout-all/status">{{ t('revocation.refresh') }}</a> · <a href="/login">{{ t('revocation.login') }}</a>
+{% endblock %}

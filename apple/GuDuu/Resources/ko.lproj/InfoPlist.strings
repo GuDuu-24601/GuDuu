@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "친구 QR 코드와 채널 초대를 스캔합니다. 추가하거나 참여하기 전에 확인할 수 있습니다.";
+"NSMicrophoneUsageDescription" = "음성 메시지 녹음과 길게 눌러 말하기에 사용합니다. 손을 떼면 변환된 텍스트를 보내며 밀어서 취소하거나 편집할 수 있습니다.";
+"NSSpeechRecognitionUsageDescription" = "Apple 음성 인식으로 음성을 텍스트로 변환합니다. 처리를 위해 오디오가 Apple에 전송될 수 있습니다.";

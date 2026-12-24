@@ -1,0 +1,32 @@
+// Shared by the first frame, workspace, Identity and consent pages.
+// Use installed UI faces only: showing text never waits for a font download and
+// an already visible label cannot be swapped to a late webfont. Locale-specific
+// fallbacks preserve Japanese/Korean/Chinese Han glyph conventions. system-ui
+// lets the OS select its UI face and per-script fallback using the element lang.
+:root {
+    --guduu-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+:root:lang(zh) {
+    --guduu-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', sans-serif;
+}
+
+:root:lang(zh-CN), :root:lang(zh-SG), :root:lang(zh-Hans) {
+    --guduu-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+}
+
+:root:lang(ja) {
+    --guduu-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+}
+
+:root:lang(ko) {
+    --guduu-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+}
+
+body {
+    font-family: var(--guduu-ui-font);
+}
+
+button, input, select, textarea {
+    font-family: inherit;
+}

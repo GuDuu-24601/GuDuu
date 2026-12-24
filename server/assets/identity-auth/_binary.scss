@@ -1,0 +1,56 @@
+@use 'sass:math';
+@mixin styles {
+// Code-generated binary streams: duplicated text loops upward continuously, without media or JS.
+.binary-auth {
+ .header-footer-route-container { position: relative; isolation: isolate; background: #f7f8fa; }
+ .binary-field { position: fixed; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; user-select: none; }
+ .binary-field::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 26% 48%, rgba(247,248,250,.94) 0%, rgba(247,248,250,.64) 26%, transparent 65%); }
+ .binary-column { position: absolute; top: 0; width: 20px; color: #616b82; --ink: .17; opacity: 0; font: 12px/14px ui-monospace, SFMono-Regular, Consolas, monospace; text-align: center; animation: binary-rise var(--travel) linear var(--phase) infinite, binary-arrive var(--pulse) ease-in-out var(--arrival) infinite both; }
+ .binary-column > span { display: block; white-space: pre; height: var(--segment-height); }
+ @for $i from 1 through 52 {
+  $digit-size: 9 + (($i * $i * 7 + $i * 13) % 17) % 10;
+  $digit-line: $digit-size + 2;
+  .binary-column:nth-child(#{$i}) {
+   left: calc(#{($i - 1) * 1.9608%} - 4px);
+   // Stable variation keeps the two loop copies identical without flicker.
+   font-size: #{$digit-size}px;
+   line-height: #{$digit-line}px;
+   --segment-height: #{4 * (18 + (($i - 1) % 5)) * $digit-line}px;
+   // Duration accounts for distance, so larger digits actually travel more slowly.
+   --travel: #{math.div(4 * (18 + (($i - 1) % 5)) * $digit-line, (52 - ($digit-size - 9) * 4))}s;
+   --phase: -#{($i * 47 % 73)}s;
+   --pulse: #{13 + ($i * 7 % 19)}s;
+   --arrival: #{($i * 11 % 29) * .1}s;
+  }
+ }
+ .binary-column:nth-child(5n) { color: #5264e8; --ink: .23; }
+ .binary-column:nth-child(3n) { --ink: .10; }
+ .login-body-message-title, .signup-body-message-title { color: #30343b !important; }
+ .login-body-card, .signup-body-card { box-shadow: 0 8px 28px rgba(48,52,59,.07) !important; }
+ .binary-motion-toggle { position: fixed; bottom: 27px; right: 24px; z-index: 3; width: 14px; height: 14px; margin: 0; accent-color: #5264e8; }
+ .binary-motion-label { position: fixed; bottom: 24px; right: 48px; z-index: 3; margin: 0; height: 20px; line-height: 20px; padding: 0 4px; color: #737986; font-size: 11px; cursor: pointer; background: #f7f8fa; }
+ .binary-motion-toggle:focus-visible { outline: 2px solid #5264e8; outline-offset: 3px; }
+ .binary-motion-toggle:checked ~ .binary-field .binary-column { animation-play-state: paused; }
+ @media (min-width: 700px) and (max-width: 1199px) {
+  .binary-column:nth-child(2n) { display: none; }
+ }
+ @media (max-width: 699px) {
+  .binary-column { display: none; }
+  .binary-column:nth-child(4n + 1) { display: block; }
+  .hfroute-footer { padding-bottom: 40px; }
+  .binary-motion-toggle { bottom: 19px; }
+  .binary-motion-label { bottom: 16px; }
+ }
+ @media (prefers-reduced-motion: reduce) {
+  .binary-column { animation: none; opacity: .08; }
+  .binary-motion-toggle, .binary-motion-label { display: none; }
+ }
+}
+@keyframes binary-rise { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+
+@keyframes binary-arrive {
+ 0%, 100% { opacity: 0; }
+ 12%, 72% { opacity: var(--ink); }
+}
+
+}

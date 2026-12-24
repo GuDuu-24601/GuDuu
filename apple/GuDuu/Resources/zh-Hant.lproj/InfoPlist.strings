@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "用於掃描好友二維碼與頻道邀請，掃描後由你確認新增或加入。";
+"NSMicrophoneUsageDescription" = "用於按住說話和錄音。快捷語音鬆開後傳送文字，也可滑動取消或編輯。";
+"NSSpeechRecognitionUsageDescription" = "使用 Apple 語音辨識將語音轉為文字；音訊可能傳送至 Apple 處理。";

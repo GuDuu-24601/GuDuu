@@ -1,0 +1,170 @@
+# GuDuu feature inventory
+
+Generated from the server registry under personal-v1. Device surfaces include platform-specific entries. This is an implementation reference. Query the live catalog for account availability, authorization and health.
+
+## Core product operations
+
+- `diagnostics.replay` — Record one explicitly selected main-AI request for offline replay
+  - Execution: explicit_per_request_opt_in. Cost: none.
+  - Verification: Owner-scoped encrypted original model and tool transcript; offline input/output match.
+  - Limits: Default off. Set record_replay=true only on the expressly selected send. 24-hour retention. Export contains sensitive original context. Deleted or forgotten sources are unavailable. Never re-execute external writes or spend model tokens. No retrospective reconstruction..
+  - Actions: execution_replay, execution_replay_delete
+- `dialogue_tools` — Use bounded owner-scoped memory, goals, the daily goal brief (goal_brief), ideas, history, file and settings reads plus explicitly reviewed public web research. External account connector reads and writes are not released.
+  - Execution: owner_snapshot_read_only. Cost: existing_model_budget_per_step.
+  - Verification: Validated account snapshot; live history and task source checks before each model step and delivery.
+  - Limits: Existing privacy review, permissions, source checks, budgets and per-turn tool limits remain required. Ordinary replies allow up to twelve read-only lookups, at most four per model step; lookups close early without progress or when half the response window is spent. No external account connectors or arbitrary commands..
+- `execution_diagnostics` — Inspect metadata for a retained personal request
+  - Execution: existing_flow. Cost: none.
+  - Verification: Authenticated source-turn status and encrypted stage observations; never proof of goal completion.
+  - Limits: Thirty-day retention and 256 events per turn. No prompts, provider credentials or external operation replay. Missing observations are not success. Explicit context_resume is restricted to retained text-only new-goal drafts with completed model receipts, an assembly rejection before reply dispatch, and unchanged authority. It retains the source turn and saved routing/plan; it never replays unknown calls. An explicit recovered attempt starts a fresh bounded pending clock while retaining source time; pre-dispatch failures require terminal trace evidence plus zero-charge released reply entries in both billing journals. Saving a confirmed single-step timer draft creates the goal on its original turn. Execution requires a separate grant..
+  - Actions: confirm_saved_wait_draft, context_resume, execution_trace
+- `files` — Generate files and verify stored artifacts
+  - Execution: conversation_request. Cost: existing_model_or_task_budget.
+  - Verification: Read back bytes, format and digest, then review.
+  - Limits: No background file generation adapter.
+- `goal_heartbeat` — Check unfinished unpaused goals on the owner schedule, yield to foreground chat, and continue authorized steps
+  - Execution: existing_task_authorization. Cost: existing_model_or_task_budget.
+  - Verification: Persistent check history and existing verified operation receipts.
+  - Limits: No uncertain model or write replay; authorization and recovery cards remain in the originating conversation; respects paused goals and existing budgets.
+  - Actions: goal_heartbeat_history
+- `goal_replanning` — Propose a replacement plan after verified operation failure
+  - Execution: explicit_user_preference. Cost: existing_model_or_task_budget.
+  - Verification: Saved proposal and explicit acceptance; execution needs a new plan grant.
+  - Limits: At most one metered reasoning attempt per owner per UTC day; unknown calls never replay.
+  - Actions: goal_reasoning_settings, goal_replan_accept
+- `goals` — Track outcomes, dependency steps and evidence
+  - Execution: confirmed_plan. Cost: existing_model_or_task_budget.
+  - Verification: Saved owner-scoped goals, ordered steps and verified operation receipts. Recheck dependencies and retained results before automatic completion. Development channel simulation receipts apply only to simulated tasks.
+  - Limits: Track outcomes and evidence, review plans and retained results, and use approved runtime.wait steps. External service operations are not released. Existing pause, ownership, billing and no-replay rules remain required. Retained goals containing unfinished unreleased operations are blocked with CAPABILITY_NOT_RELEASED; no manual-step prompts or reminders, and no progress or execution evidence is deleted..
+  - Actions: goal_automation, goal_automation_result, goal_automation_retry, goal_automation_review, goal_execution_review, goal_report_accept, goal_report_read, goal_report_resume, goal_schedule, personal_ideas
+- `history_recall` — Recall retained private history using semantic query expansion
+  - Execution: explicit_user_preference. Cost: none.
+  - Verification: Owner source text and deletion/privacy checks before delivery.
+  - Limits: Opt-in; no deleted or forgotten history, no image OCR index.
+  - Actions: history_recall_settings
+- `ideas` — Capture, organize, edit and delete private ideas
+  - Execution: conversation_or_user_action. Cost: none.
+  - Verification: Read back the saved idea.
+  - Limits: personal_ideas edit requires id, revision, text; delete requires id and revision. Both reject ideas linked to goals. delete_goal requires id and revision and removes a converted idea with its goal and follow-up state; it is refused while an execution outcome is still open. Show the proposed edit or deletion for user confirmation; never infer consent or convert speculation into a commitment.
+  - Actions: personal_ideas
+- `interests` — Manage editable personal interests and preferences
+  - Execution: existing_flow. Cost: existing_model_or_task_budget.
+  - Verification: Read back the persisted interest decision and preferences..
+  - Limits: No sensitive-interest inference. External feed fetching and feed subscriptions are not released..
+  - Actions: feature_card_apply, feature_card_state, interest_accept, interest_preferences, interest_reject, interest_tag_enabled
+- `library` — Manage private resources and collections
+  - Execution: existing_flow. Cost: none.
+  - Verification: Read back owner-scoped collection revision.
+  - Limits: Typed confirmed collection create/rename/delete and bookmark set/remove; deleting a collection preserves original files. Requires feature_state token and exact operation. No arbitrary filesystem access.
+  - Actions: feature_card_apply, feature_card_state, personal_library, personal_library_collection, personal_library_file
+- `main_chat_send` — Send current text and visible current conversation to the platform main AI
+  - Execution: fresh_send_only. Cost: none.
+  - Verification: Signed by this device when pairing is required. Pairing does not expire daily; only pending registration challenges expire after five minutes. Native clients with the pairing recovery fix keep unsent drafts and show device registration when the local signing key is missing or mismatched. A strict review switch is available in the chat menu..
+  - Limits: Additional memory, files and connector requests require separate review. Paused tasks retain their own authorization. Native v2/v3 messages carry the fixed server capability catalog, not every local navigation entry. INVALID_CLIENT_SURFACE requires an app/node compatibility check; the composer retains rejected drafts and does not automatically resend. A restored draft is not a delivery receipt..
+- `memory` — Retrieve and manage owner memories, person and group profiles, and review expiry or possible same-field conflicts
+  - Execution: confirmed_device_action. Cost: none.
+  - Verification: Saved memory revision; private memory search returns owner-scoped source conversation and turn IDs when available.
+  - Limits: Current owner records take precedence over quoted claims about saved preferences. Cite the active source ID. Disabled/deleted sources are excluded; on enabled private accounts, index saving, retrieval and deletion require a paired device to review each outgoing operation.
+  - Actions: memory_delete, memory_preferences, memory_save, memory_toggle
+- `preferences` — Change AI preferences, rules and style
+  - Execution: confirmed_device_action. Cost: none.
+  - Verification: Read back saved revision.
+  - Limits: Paid model consent is separate.
+  - Actions: model_consent, model_preferences, name, personalization_save, rules_save, settings
+- `privacy.device_pairing` — Register and revoke this device signing key for privacy approvals
+  - Execution: confirmed_device_action. Cost: none.
+  - Verification: Authenticated node account, possession signature and live privacy_pairing projection.
+  - Limits: No model calls or provider spending. First device registration follows authenticated login with possession proof; existing records require explicit recovery. Per-request signature still required. Node loopback gateway only; no remote Mac tunnel. Revocation invalidates pending approval at dispatch..
+- `privacy.local_gateway` — Inspect the node-local Sovereign AI privacy gateway
+  - Execution: per_request_review. Cost: none.
+  - Verification: Existing task review and one-use payload receipt; configuration alone proves neither health nor successful protection.
+  - Limits: Implemented node-loopback gateway with account-bound payload review and original-task recovery. Required mode rejects unsupported payloads and unavailable gateway dispatch rather than bypassing review. Device enrollment and request signatures are checked separately when required. Media needs its corresponding reviewed converter and supported model. This is not a remote Mac tunnel or a claim that every native SDK request is protected. Local-only attachments stay on device. Never ask for their contents in chat. Unknown results must be read back, never automatically replayed..
+- `privacy.media_egress` — Inspect video/audio and native speech protection limits
+  - Execution: manual_only. Cost: none.
+  - Verification: Required-mode video/audio refusal before personal task mutation and final HTTP guard; native candidate speech is on-device-only.
+  - Limits: Existing media egress protections remain enforced. Advanced audio/video editing is not released; on-device transcription remains subject to actual device support..
+- `privacy.media_preview` — Prepare and confirm a locally masked image preview
+  - Execution: explicit_preview_confirmation. Cost: none.
+  - Verification: Authenticated account/thread/revision; Linux isolated worker required.
+  - Limits: Explicit opaque regions only; no automatic detection. Preview expires after ten minutes. Confirmation binds exact PNG digest and grants no cloud send permission. Unsupported hosts fail closed..
+  - Actions: privacy_media_attach, privacy_media_confirm, privacy_media_prepare, privacy_media_status
+- `reminders` — Review unfinished core goals, deliver a private daily brief and run owner-approved scheduled routines
+  - Execution: confirmed_user_action. Cost: existing_model_or_task_budget.
+  - Verification: Durable daily review day/timestamp from last_daily_review; the brief is composed from saved goal state and verified step evidence (goal_brief reads it); Matrix event receipt separately.
+  - Limits: The daily brief groups open goals into needs-you, verified progress since the last delivered brief, authorized work and still open; it is composed once per delivery from saved state without model spend and never reports unverified work. Routines (feature routines) are owner-confirmed instructions on a weekly schedule: one tool-free model call per run under existing metering, private delivery under quiet hours, no browsing, account reads or actions; any change needs fresh confirmation (a paired-device signature where device review is required), pausing revokes it, and slots are never replayed. Where local privacy review is required, each run is redacted and admitted once through the privacy gateway's routine_run authority; a gateway without it blocks the run before dispatch (privacy_gateway_rejected). Only routine runs spend. Core schedule and delivery only. External mailbox/calendar/Slack watches are not released. Worker and phone-delivery acceptance remain separate..
+  - Actions: feature_card_apply, feature_card_state, goal_delivery, goal_schedule, proactive_notice_feedback
+- `runtime.wait` — Wait 1 to 1800 seconds on the node before continuing approved dependent steps. Supply seconds as a decimal string.
+  - Execution: approved_goal_operation. Cost: none.
+  - Verification: Elapsed deadline or explicit review.
+  - Limits: The worker resumes dependent steps only while their grant is active.
+- `skills` — Discover and use installed instruction skills
+  - Execution: existing_flow. Cost: existing_model_or_task_budget.
+  - Verification: Pinned package provenance and enabled skill state.
+  - Limits: Skills do not grant connector or OS permissions.
+  - Actions: feature_card_apply, feature_card_state, skill_auto, skill_install, skill_remove, skill_save, skill_search, skill_toggle
+- `tasks` — Route, inspect, pause and continue existing private tasks
+  - Execution: existing_flow. Cost: existing_model_or_task_budget.
+  - Verification: Task lifecycle and execution receipts.
+  - Limits: Requires task ownership and current lifecycle checks.
+  - Actions: private_task_handoff, private_task_route, task_control, task_lifecycle_status, task_overview
+- `usage` — Inspect allowance, model eligibility and budget
+  - Execution: existing_flow. Cost: none.
+  - Verification: Read daily_claim for the balance cap and latest daily receipt, sandbox_usage for Apple sandbox membership, and weekly_usage for the active allowance and unit. Keep development tokens separate from free.available and paid credits. Weekly usage and unified billing do not enable optional model calls.
+  - Limits: Read send_readiness for the current admission reason and an authoritative UTC reset only when provided. Keep the original task and draft. Refresh an expired or unaffordable quote after recovery. Only the owner may confirm a current affordable quote or cancel. Never automatically resend. Separate production gifts and purchases from sandbox funding. StoreKit offers determine available purchases. Never infer a grant from a displayed daily maximum.
+  - Actions: apple_subscription_catalog, budget_refresh
+
+## Device surfaces
+
+- `device.account` — Open or use the account native screen
+- `device.activity` — Open or use the activity native screen
+- `device.ai_memory` — Open or use the ai_memory native screen
+- `device.ai_models` — Open or use the ai_models native screen
+- `device.ai_personal` — Open or use the ai_personal native screen
+- `device.ai_preferences` — Open or use the ai_preferences native screen
+- `device.ai_rules` — Open or use the ai_rules native screen
+- `device.ai_style` — Open or use the ai_style native screen
+- `device.appearance` — Open or use the appearance native screen
+- `device.attachments` — Open or use the attachments native screen
+- `device.chat_history` — Open or use the chat_history native screen
+- `device.devices` — Open or use the devices native screen
+- `device.goals` — Open or use the goals native screen
+- `device.ideas` — Open or use the ideas native screen
+- `device.language` — Open or use the language native screen
+- `device.main_chat` — Open or use the main_chat native screen
+- `device.notifications` — Open or use the notifications native screen
+- `device.permissions` — Open or use the permissions native screen
+- `device.plan_usage` — Open or use the plan_usage native screen
+- `device.resources` — Open or use the resources native screen
+- `device.settings` — Open or use the settings native screen
+- `device.sidebar` — Open or use the sidebar native screen
+- `device.sign_out` — Open or use the sign_out native screen
+- `device.voice_messages` — Open or use the voice_messages native screen
+- `device.voice_transcription` — Open or use the voice_transcription native screen
+
+## Unavailable and planned
+
+
+## Confirmed settings and collection commands
+
+- `bookmark_remove` (turn)
+- `bookmark_set` (folder, turn)
+- `folder_create` (name)
+- `folder_delete` (id)
+- `folder_rename` (id, name)
+- `goal_delivery` (enabled)
+- `goal_reasoning_settings` (enabled)
+- `goal_schedule` (settings)
+- `history_recall_settings` (enabled)
+- `interest_accept` (id, name)
+- `interest_preferences` (enabled)
+- `interest_reject` (id)
+- `interest_tag_enabled` (enabled, id, section)
+- `routine_delete` (id)
+- `routine_pause` (id)
+- `routine_run_now` (id)
+- `routine_save` (routine)
+- `skill_auto` (enabled)
+- `skill_install` (id)
+- `skill_remove` (id)
+- `skill_save` (content, description, enabled, id, name)
+- `skill_toggle` (enabled, id)

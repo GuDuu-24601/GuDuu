@@ -1,0 +1,13 @@
+{
+  "font_source": "https://github.com/google/fonts/tree/main/ofl/notosanssc",
+  "source_sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+  "fonttools": "4.60.1",
+  "weight": 400,
+  "output_sha256": "cbf5ec05ac9336c9251205b7e354a1fe15be6d1434f749c36b799c7b8de76f67",
+  "license": "OFL.txt",
+  "reportlab": {
+    "version": "4.4.5",
+    "url": "https://files.pythonhosted.org/packages/c7/16/0c26a7bdfd20cba49a011b1095461be120c53df3926e9843fccfb9530e72/reportlab-4.4.5-py3-none-any.whl",
+    "sha256": "849773d7cd5dde2072fedbac18c8bc909506c8befba8f088ba7b09243c6684cc"
+  }
+}

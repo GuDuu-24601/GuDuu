@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2026 GUDUUOS INC.
+// SPDX-License-Identifier: AGPL-3.0-only
+import SwiftUI
+import XCTest
+@testable import GuDuu
+
+@MainActor final class GuDuuFaceTests: XCTestCase {
+    func testConnectionComesBeforeWorkAndReactions() {
+        func face(_ phase: ServiceConnection.Phase, working: Bool = false, thinking: Bool = false, reaction: GuDuuExpression? = nil) -> GuDuuExpression {
+            GuDuuCompanion.expression(phase: phase, working: working, thinking: thinking, reaction: reaction)
+        }
+        for phase in [ServiceConnection.Phase.offline, .checking, .unchecked] {
+            XCTAssertEqual(face(phase, working: true, thinking: true, reaction: .happy), .sleeping)
+        }
+        XCTAssertEqual(face(.connected), .listening)
+        XCTAssertEqual(face(.connected, thinking: true), .thinking)
+        XCTAssertEqual(face(.connected, working: true, thinking: true), .working)
+        XCTAssertEqual(face(.connected, thinking: true, reaction: .happy), .happy)
+    }
+
+    func testReactionsNeedAnObservedChange() {
+        let pending = CompanionActivity(scope: "a", pending: ["t"])
+        XCTAssertEqual(CompanionActivity(scope: "a", succeeded: ["t"]).reaction(after: pending), .happy)
+        XCTAssertEqual(CompanionActivity(scope: "a", succeeded: ["t"], asking: ["t"]).reaction(after: pending), .asking)
+        XCTAssertEqual(CompanionActivity(scope: "a", failed: ["t"]).reaction(after: pending), .sorry)
+        // Loading history or switching conversations is not a result.
+        XCTAssertNil(CompanionActivity(scope: "a", succeeded: ["t"]).reaction(after: CompanionActivity(scope: "a")))
+        XCTAssertNil(CompanionActivity(scope: "b", succeeded: ["t"]).reaction(after: pending))
+    }
+
+    func testGoalsAndIdeasOnlyReactToRealChanges() {
+        let goal = UUID(), first = UUID(), second = UUID()
+        XCTAssertEqual(CompanionActivity(finishedGoals: [goal]).reaction(after: CompanionActivity(openGoals: [goal])), .celebrating)
+        XCTAssertNil(CompanionActivity(finishedGoals: [goal]).reaction(after: CompanionActivity()))
+        XCTAssertEqual(CompanionActivity(ideas: [first, second]).reaction(after: CompanionActivity(ideas: [first])), .idea)
+        XCTAssertNil(CompanionActivity(ideas: [first]).reaction(after: CompanionActivity()))
+    }
+
+    func testMorphStartsAndEndsOnThePoses() {
+        let a = GuDuuFacePose.resting(.listening, detailed: true), b = GuDuuFacePose.resting(.celebrating, detailed: true)
+        XCTAssertEqual(a.mixed(with: b, 0), a)
+        XCTAssertEqual(a.mixed(with: b, 1).leftEye, b.leftEye)
+        XCTAssertEqual(a.mixed(with: b, 1).rightBrow, b.rightBrow)
+    }
+
+    func testMotionStaysInsideTheAvatar() {
+        for face in GuDuuExpression.allCases {
+            for step in 0..<600 {
+                let p = GuDuuFacePose.moving(face, time: Double(step) / 30, detailed: false)
+                XCTAssertLessThanOrEqual(abs(p.x), 8, face.rawValue)
+                XCTAssertLessThanOrEqual(abs(p.y), 12, face.rawValue)
+                XCTAssertTrue((-1...1).contains(p.leftEye.top) && (-1...1).contains(p.rightEye.top), face.rawValue)
+            }
+        }
+    }
+}

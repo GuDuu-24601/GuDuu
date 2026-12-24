@@ -927,10 +927,8 @@ struct OnboardingFeedPage: View {
 
     private func banner(_ key: String, newest: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image("BrandMark").resizable().scaledToFit().padding(6)
-                .frame(width: 40, height: 40)
-                .background(TerminalTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(TerminalTheme.border, lineWidth: 1))
+            Image("AppCoin").resizable().scaledToFit().frame(width: 40, height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text("GuDuu").font(.system(size: 15, weight: .semibold))

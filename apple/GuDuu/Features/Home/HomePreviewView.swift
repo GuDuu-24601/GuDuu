@@ -660,8 +660,25 @@ struct HomePreviewView: View {
 
     private var companionActivity: CompanionActivity {
         CompanionActivity(scope: model?.ai["thread"].text ?? "",
-            pending: Set((model?.turns ?? []).filter { $0["status"].text == "pending" }.map(\.turnID)),
-            succeeded: Set((model?.turns ?? []).filter { $0["status"].text == "succeeded" }.map(\.turnID)))
+            pending: turnIDs("pending"), succeeded: turnIDs("succeeded"),
+            failed: turnIDs("failed").union(turnIDs("uncertain")), asking: turnsAskingToConfirm,
+            openGoals: goalIDs(completed: false), finishedGoals: goalIDs(completed: true),
+            ideas: Set((model?.ideas ?? []).filter { $0.goal == nil }.map(\.id)))
+    }
+
+    private func turnIDs(_ status: String) -> Set<String> {
+        Set((model?.turns ?? []).filter { $0["status"].text == status }.map(\.turnID))
+    }
+
+    /// Only the newest reply is parsed: older cards are history.
+    private var turnsAskingToConfirm: Set<String> {
+        guard let turn = model?.turns.last, turn["status"].text == "succeeded" else { return [] }
+        let action = HarnessActionProposal.extract(from: turn["native_action_reply"].text.nonempty ?? turn["reply"].text).action
+        return turn["email_draft"] != .null || (action != nil && action?.intent != "app.open") ? [turn.turnID] : []
+    }
+
+    private func goalIDs(completed: Bool) -> Set<UUID> {
+        Set((model?.ideas ?? []).filter { $0.goal != nil && ($0.goal?.currentStatus == "completed") == completed }.map(\.id))
     }
 
     private func companionCopy(_ values: [String]) -> String {
@@ -786,7 +803,6 @@ struct HomePreviewView: View {
             thinking: awaitingAI,
             working: model?.sendingBatch == true || model?.attachmentBusy == true,
             activity: companionActivity,
-            isInteracting: composing || companionComposing || showCompanionSpace || !draft.isEmpty,
             stageWidth: Dawn.active ? 72 : width,
             size: Dawn.active ? 48 : 72,
             onOpen: model?.selectedRoom == nil && (model == nil || model?.selectedTab == "Main chat") ? {
@@ -1435,7 +1451,7 @@ struct HomePreviewView: View {
     private var conversationPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                GuDuuTerminalMark(ink: TerminalTheme.ink, accent: TerminalTheme.accent).frame(width: 24, height: 24)
+                GuDuuMark().frame(width: 24, height: 24)
                 Text(Dawn.active ? "GuDuu" : "guduu / spaces").font(Dawn.active ? Dawn.section : .system(size: TerminalTypography.readingSize(13), design: .monospaced))
                 Spacer()
                 if wideLayout { sidebarToggle } else { iconButton("xmark", label: "Close menu") { togglePanel(false) } }

@@ -186,7 +186,7 @@ struct TerminalLoginView: View {
 #Preview("Terminal · 亮色登入") { TerminalLoginView(isDark: false) }
 #Preview("Terminal · 暗色登入") { TerminalLoginView(isDark: true) }
 
-/// The App icon itself (dark tile, green brackets), drawn with the system icon's rounded corners.
+/// The App icon itself, drawn with the system icon's rounded corners.
 /// Used where the brand greets people: the sign-in page and the launch screen.
 struct GuDuuAppCoin: View {
     var body: some View {
@@ -200,34 +200,6 @@ struct GuDuuAppCoin: View {
                 .frame(width: side, height: side)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }.aspectRatio(1, contentMode: .fit).accessibilityLabel("GuDuu")
-    }
-}
-
-/// Approved bracket-G vector mark; raster App icon is exported from the same geometry.
-struct GuDuuTerminalMark: View {
-    @Environment(\.colorScheme) private var colorScheme
-    var ink: Color
-    var accent: Color
-    var signal: Color? = nil
-
-    var body: some View {
-        Image("TerminalBrand").renderingMode(colorScheme == .dark ? .original : .template)
-            .resizable().scaledToFit().foregroundStyle(accent)
-            .overlay {
-                if let signal {
-                    Image("TerminalBrand").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(signal)
-                        .mask {
-                            GeometryReader { proxy in
-                                HStack(spacing: 0) {
-                                    Rectangle().frame(width: proxy.size.width * 0.32)
-                                    Spacer(minLength: 0)
-                                    Rectangle().frame(width: proxy.size.width * 0.32)
-                                }
-                            }
-                        }
-                }
-            }
     }
 }
 

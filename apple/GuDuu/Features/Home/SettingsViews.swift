@@ -102,7 +102,8 @@ struct HomeSettingsView: View {
                             .font(.footnote).foregroundStyle(TerminalTheme.error).padding(.horizontal, 24)
                     }
                     if page == "Plan" {
-                        HomeMembershipView(model: model, language: language, embedded: true)
+                        if ownServer == nil { HomeMembershipView(model: model, language: language, embedded: true) }
+                        else { ScrollView { ownServerCard.padding(24) } }
                     } else if page == "Account", let model {
                         HomeProfileView(showsPreferences: false, embedded: true, model: model)
                     } else {
@@ -159,7 +160,7 @@ struct HomeSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
                     navigationItem("Account", "person.crop.circle", enabled: model != nil) { page = "Account" }
-                    navigationItem("Plan", "chart.bar") { page = "Plan" }
+                    if ownServer == nil { navigationItem("Plan", "chart.bar") { page = "Plan" } }
                     Divider().padding(.vertical, 12)
                     navigationItem("GuDuu AI", "sparkle", enabled: model != nil) { page = "GuDuu AI" }
                     navigationItem("Channels", "list.bullet.clipboard", enabled: model != nil) { page = "Channels" }
@@ -231,7 +232,8 @@ struct HomeSettingsView: View {
     }
     private func settingsOverview() -> some View {
         VStack(alignment: .leading, spacing: 20) {
-                        Button { page = "Plan" } label: { planCard }.buttonStyle(.plain)
+                        if ownServer == nil { Button { page = "Plan" } label: { planCard }.buttonStyle(.plain) }
+                        else { ownServerCard }
                         ViewThatFits(in: .horizontal) {
                             if Dawn.desktop {
                                 HStack(alignment: .top, spacing: 22) {
@@ -447,6 +449,19 @@ struct HomeSettingsView: View {
             .accessibilityLabel(t("Used"))
             .accessibilityValue(fraction.map { $0.formatted(.percent.precision(.fractionLength(0...1))) } ?? t("Unavailable"))
             .accessibilityIdentifier("settings.usage.meter")
+    }
+    /// The user's own server has no GuDuu plan, credits or daily claim.
+    private var ownServer: OwnServer? { ServerChoice.shared.server }
+    private var ownServerCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(OwnServerCopy.text("using", language) + " " + (ownServer?.name ?? ""), systemImage: "server.rack")
+                .font(.system(size: 14, weight: .medium))
+            Text(AuthCopy.interface("This server's administrator chose the AI model. GuDuu plans and credits do not apply here.", language: language))
+                .font(.system(size: 13)).foregroundStyle(subtle).fixedSize(horizontal: false, vertical: true)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .dawnCard(legacyRadius: 10, legacyOpacity: 0.55)
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.ink.opacity(Dawn.active ? 0 : 0.13), lineWidth: 0.75))
+            .accessibilityElement(children: .combine).accessibilityIdentifier("settings.ownServer")
     }
     private var planCard: some View {
         let balances = AccountBalancePresentation(usage: model?.appleSubscriptions.usage ?? .null, ai: model?.ai ?? .null)

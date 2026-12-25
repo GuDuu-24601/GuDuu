@@ -79,6 +79,17 @@ The installer prints a link that works once, for 30 minutes. Open it and enter a
 OpenAI-compatible address, model and key, for example OpenAI, or Ollama on the same machine
 at `http://host.docker.internal:11434/v1`. Every account on the server uses it.
 
+Notes for a model on your own machine:
+
+- **It needs a GPU or a fast machine.** Main AI sends about 11,000 tokens of instructions
+  with each message, and a reply that takes longer than about 100 seconds fails. In our test an
+  8-core server without a GPU was too slow even for a 4B model.
+- **Give it a context window of at least 16k tokens, preferably 32k.** Ollama's default can
+  be smaller; set `OLLAMA_CONTEXT_LENGTH=32768` for the Ollama service.
+- On Linux, Ollama listens only on the machine itself by default. Set `OLLAMA_HOST` so the
+  containers can reach it, and keep its port (11434) closed to the internet.
+- Small models may answer poorly. For a small server without a GPU, use a hosted API.
+
 To change it later, print a new link:
 
 ```bash

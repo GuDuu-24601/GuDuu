@@ -99,6 +99,8 @@ struct AuthenticationRootView: View {
     }
     private func reconnect() async {
         await connection.check()
+        // A failed first check would otherwise keep Google hidden on a self-hosted server.
+        if connection.phase == .connected, model.account == nil, model.googleAvailable == nil { await model.checkProviders() }
         guard connection.phase == .connected, model.recoveryRequired,
               !model.isBusy, !model.nativeEmail.active else { return }
         connection.phase = .checking

@@ -1323,9 +1323,11 @@ struct HomePreviewView: View {
                     navigationIcon("CLI",icon:"apple.terminal",selected:showTerminal || TerminalWindowHub.shared.windowOpen) { choose("CLI") }
                 }.padding(.horizontal, sidebarCollapsed ? 4 : 12).padding(.vertical, 16)
             }
-            MembershipRailButton(model: model, language: language) {
-                composing = false; showMembership = true
-            }.padding(.bottom, 10)
+            if ServerChoice.shared.server == nil {
+                MembershipRailButton(model: model, language: language) {
+                    composing = false; showMembership = true
+                }.padding(.bottom, 10)
+            }
             navigationIcon("Settings", icon: "gearshape") {
                 composing = false; settingsInitialPage = "Settings"; settingsInitialFeature = nil; showProfile = true
             }.padding(.bottom, 12)

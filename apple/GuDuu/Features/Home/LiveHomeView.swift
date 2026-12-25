@@ -92,7 +92,9 @@ struct HomeProfileView: View {
                 AuthComment { Text(t("Update your nickname.")).font(.subheadline).foregroundStyle(.secondary) }
                 Text("GUDUU ID").font(.system(size:11,design:.monospaced)).foregroundStyle(.secondary)
                 Text(model.number.isEmpty ? t("Loading account number…") : model.number).font(.system(size:22,design:.monospaced)).textSelection(.enabled)
-                HomeSubscriptionDetails(value: model.ai["subscription"], stale: model.aiError != nil, language: language)
+                if ServerChoice.shared.server == nil {
+                    HomeSubscriptionDetails(value: model.ai["subscription"], stale: model.aiError != nil, language: language)
+                }
                 if let membership = model.ai["membership"].dictionary.nonemptyMembership {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(AuthCopy.text("Plan allowance · current period", language: language))

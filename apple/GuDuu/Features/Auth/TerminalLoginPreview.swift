@@ -84,6 +84,9 @@ struct TerminalLoginView: View {
             Button(copy("", "Keep editing"),role:.cancel) {}
         } message: { Text(copy("", "This preview does not send codes or start third-party sign-in.")) }
     }
+    /// A self-hosted server may have no Google sign-in; it is offered there only once confirmed.
+    static func showsGoogle(available: Bool?, ownServer: Bool) -> Bool { !ownServer || available == true }
+
     /// Every way in, stacked at the bottom: Google, Apple, then email or GuDuu ID.
     @ViewBuilder private func signIn(pad: Bool) -> some View {
         let height: CGFloat = pad ? 60 : 54
@@ -91,17 +94,19 @@ struct TerminalLoginView: View {
         VStack(spacing: 12) {
             Text(AuthScreenCopy.text("welcome", language)).font(.system(size: pad ? 16 : 14)).foregroundStyle(.secondary)
                 .padding(.bottom, 4)
-            Button { if let onGoogle { onGoogle() } else { showNotice = true } } label: {
-                HStack(spacing: 10) {
-                    if googleSigningIn { TerminalLoading(color: TerminalTheme.buttonInk) }
-                    else {
-                        Image("GoogleMark").resizable().scaledToFit().frame(width: 20, height: 20)
-                        Text(copy("", "Continue with Google")).font(font)
-                    }
-                }.frame(maxWidth: .infinity, minHeight: height)
-                    .foregroundStyle(TerminalTheme.buttonInk).background(TerminalTheme.button, in: Capsule())
-            }.buttonStyle(.plain).disabled(busy || connection?.phase == .offline || googleAvailable == false)
-                .opacity(googleAvailable == false ? 0.4 : 1).accessibilityIdentifier("login.google")
+            if Self.showsGoogle(available: googleAvailable, ownServer: ServerChoice.shared.server != nil) {
+                Button { if let onGoogle { onGoogle() } else { showNotice = true } } label: {
+                    HStack(spacing: 10) {
+                        if googleSigningIn { TerminalLoading(color: TerminalTheme.buttonInk) }
+                        else {
+                            Image("GoogleMark").resizable().scaledToFit().frame(width: 20, height: 20)
+                            Text(copy("", "Continue with Google")).font(font)
+                        }
+                    }.frame(maxWidth: .infinity, minHeight: height)
+                        .foregroundStyle(TerminalTheme.buttonInk).background(TerminalTheme.button, in: Capsule())
+                }.buttonStyle(.plain).disabled(busy || connection?.phase == .offline || googleAvailable == false)
+                    .opacity(googleAvailable == false ? 0.4 : 1).accessibilityIdentifier("login.google")
+            }
             // Not available yet: grey and disabled until Apple sign-in ships.
             HStack(spacing: 8) {
                 Image(systemName: "apple.logo")

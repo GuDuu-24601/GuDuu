@@ -56666,25 +56666,25 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這次 AI 回覆的結果尚未確認，系統不會自動重試。請以操作卡片的實際執行狀態為準。"
+            "value": "這次 AI 回覆的結果尚未確認，系統不會自動重試。如果這裡有操作卡片，請以卡片的實際執行狀態為準。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This AI reply is unconfirmed and will not be retried automatically. Check the action card for its actual execution status."
+            "value": "This AI reply is unconfirmed and will not be retried automatically. If there is an action card, check it for the actual execution status."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "今回の AI 応答の結果は未確認です。自動再試行は行いません。操作カードの実際の実行状態を確認してください。"
+            "value": "今回の AI 応答の結果は未確認です。自動再試行は行いません。操作カードがある場合は、カードの実際の実行状態を確認してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이번 AI 응답 결과는 확인되지 않았으며 자동으로 재시도하지 않습니다. 작업 카드의 실제 실행 상태를 확인하세요."
+            "value": "이번 AI 응답 결과는 확인되지 않았으며 자동으로 재시도하지 않습니다. 작업 카드가 있으면 카드의 실제 실행 상태를 확인하세요."
           }
         }
       }
@@ -79979,6 +79979,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "自己的伺服器"
+          }
+        }
+      }
+    },
+    "This server's administrator chose the AI model. Your data is processed by that model's provider under its own rules.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 模型由這台伺服器的管理員選擇。你的資料由該模型的服務商依其規則處理。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server's administrator chose the AI model. Your data is processed by that model's provider under its own rules."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AIモデルはこのサーバーの管理者が選んだものです。データはそのモデルの提供元が独自の規則に従って処理します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 모델은 이 서버의 관리자가 선택했습니다. 데이터는 해당 모델의 제공업체가 자체 규정에 따라 처리합니다."
+          }
+        }
+      }
+    },
+    "This server's administrator chose the AI model. GuDuu plans and credits do not apply here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 模型由這台伺服器的管理員選擇。GuDuu 的方案與額度不適用於這裡。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server's administrator chose the AI model. GuDuu plans and credits do not apply here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AIモデルはこのサーバーの管理者が選んだものです。GuDuuのプランとクレジットは、ここでは適用されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 모델은 이 서버의 관리자가 선택했습니다. GuDuu 요금제와 크레딧은 여기에 적용되지 않습니다."
           }
         }
       }

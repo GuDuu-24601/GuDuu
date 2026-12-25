@@ -48,8 +48,11 @@ struct AIDataNoticeView: View {
                            "Data is processed by providers such as Google Cloud and Anthropic under their own rules. Some content may be kept for safety checks, usually for up to 30 days.",
                            "You can withdraw at any time in AI settings. GuDuu AI then stops.",
                            "AI models and data", "Privacy Policy", "Agree and continue", "Not now",
-                           "Your answer was not saved. Close this and try again."]
+                           "Your answer was not saved. Close this and try again.",
+                           "This server's administrator chose the AI model. Your data is processed by that model's provider under its own rules."]
     let language: String
+    /// A self-hosted server uses its own model, so GuDuu's provider list does not apply.
+    var ownServer = ServerChoice.shared.server != nil
     let agree: () async -> Bool
     var agreed: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -65,12 +68,12 @@ struct AIDataNoticeView: View {
                     Text(t(1)).font(.system(size: 14)).foregroundStyle(TerminalTheme.ink.opacity(0.7))
                     VStack(alignment: .leading, spacing: 14) {
                         point("text.bubble", t(2))
-                        point("server.rack", t(3))
+                        point("server.rack", t(ownServer ? 10 : 3))
                         point("arrow.uturn.backward", t(4))
                     }
                     if let terms = URL(string: "https://www.guduu.co/terms/ai-models/"), let privacy = URL(string: "https://www.guduu.co/privacy/") {
                         VStack(alignment: .leading, spacing: 4) {
-                            Link(t(5), destination: terms).frame(minHeight: 44)
+                            if !ownServer { Link(t(5), destination: terms).frame(minHeight: 44) }
                             Link(t(6), destination: privacy).frame(minHeight: 44)
                         }.font(.system(size: 14, weight: .medium)).foregroundStyle(TerminalTheme.accent)
                     }

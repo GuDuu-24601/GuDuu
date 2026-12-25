@@ -141,7 +141,6 @@ struct CompanionActivity: Equatable {
 
 /// The AI's avatar: the GuDuu face on white, whose expression follows what the AI is doing.
 struct GuDuuCompanion: View {
-    var heartbeatState: String = ""
     var thinking = false
     var working = false
     var activity = CompanionActivity()
@@ -150,10 +149,7 @@ struct GuDuuCompanion: View {
     var onOpen: (() -> Void)? = nil
     @Environment(\.serviceConnection) private var connection
     @Environment(\.retryServiceConnection) private var retry
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
     @State private var showStatus = false
-    @State private var cycleStarted = Date()
     @State private var reaction: GuDuuExpression?
     private var phase: ServiceConnection.Phase { connection?.phase ?? .unchecked }
     private var status: String {
@@ -169,23 +165,17 @@ struct GuDuuCompanion: View {
         return working ? .working : thinking ? .thinking : .listening
     }
     private var ringColor: Color {
-        phase == .connected ? TerminalTheme.accent : phase == .offline ? TerminalTheme.error : TerminalTheme.ink.opacity(0.35)
-    }
-    private var heartbeatAnimating: Bool {
-        ["scheduled", "checking"].contains(heartbeatState) && !reduceMotion && scenePhase == .active && phase == .connected
+        phase == .offline ? TerminalTheme.error : TerminalTheme.ink.opacity(0.35)
     }
     var body: some View {
         Button { if let onOpen { onOpen() } else { showStatus = true } } label: {
             ZStack {
                 GuDuuFaceView(expression: Self.expression(phase: phase, working: working, thinking: thinking, reaction: reaction),
                               muted: phase == .offline)
-                if heartbeatState.isEmpty {
-                    Circle().strokeBorder(ringColor, style: StrokeStyle(lineWidth: 2, dash: phase == .checking || phase == .unchecked ? [3, 3] : []))
+                // A ring only when something needs attention; connected shows the face alone.
+                if phase != .connected {
+                    Circle().strokeBorder(ringColor, style: StrokeStyle(lineWidth: 2, dash: phase == .offline ? [] : [3, 3]))
                         .frame(width: 72, height: 72)
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !heartbeatAnimating)) { context in
-                        heartbeatRing(time: context.date.timeIntervalSince(cycleStarted))
-                    }
                 }
             }.frame(width: stageWidth, height: 86)
                 .scaleEffect(size / 72)
@@ -193,7 +183,6 @@ struct GuDuuCompanion: View {
                 .contentShape(CompanionTouchArea(diameter: size + 8))
         }.buttonStyle(.plain)
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in showStatus = true })
-        .onChange(of: scenePhase) { _, _ in cycleStarted = Date() }
         .onChange(of: activity) { old, new in if let next = new.reaction(after: old) { reaction = next } }
         .task(id: reaction) {
             guard let reaction else { return }
@@ -210,19 +199,6 @@ struct GuDuuCompanion: View {
             }
             Button("OK", role: .cancel) {}
         }
-    }
-
-    /// Visual cadence only: the server still checks tasks every 30 minutes.
-    private func heartbeatRing(time: Double) -> some View {
-        let animating = heartbeatAnimating
-        let cycle = time.truncatingRemainder(dividingBy: 4.5) / 4.5
-        let pulse = animating ? exp(-pow((cycle - 0.38) / 0.13, 2)) + 0.65 * exp(-pow((cycle - 0.65) / 0.09, 2)) : 0
-        let subdued = ["unavailable", "disabled"].contains(heartbeatState)
-        return Circle()
-            .strokeBorder(ringColor.opacity(subdued ? 0.25 : animating ? 0.22 + 0.53 * pulse : 0.55),
-                          style: StrokeStyle(lineWidth: 2.8, dash: phase == .checking || phase == .unchecked ? [3, 3] : []))
-            .frame(width: 82, height: 82)
-            .scaleEffect(animating ? 0.97 + 0.055 * pulse : 1)
     }
 }
 

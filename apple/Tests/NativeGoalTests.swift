@@ -318,7 +318,7 @@ private final class GoalFixtureProtocol: URLProtocol, @unchecked Sendable {
                 let connection = ServiceConnection(preview: true)
                 connection.phase = .connected
                 let content = VStack(spacing: 24) {
-                    GuDuuCompanion(heartbeatState: state, stageWidth: 300)
+                    GuDuuCompanion(stageWidth: 300)
                     HeartbeatStatusView(value: value, language: language)
                     Text(HeartbeatCopy.reason("authorization_required", language: language))
                 }.padding(24).frame(width: 360).background(TerminalTheme.background).environment(\.serviceConnection, connection)

@@ -799,8 +799,7 @@ struct HomePreviewView: View {
     }
 
     private func companionPortrait(width: CGFloat) -> some View {
-        GuDuuCompanion(heartbeatState: model?.selectedRoom == nil ? model?.ai["goal_heartbeat"]["state"].text ?? "" : "",
-            thinking: awaitingAI,
+        GuDuuCompanion(thinking: awaitingAI,
             working: model?.sendingBatch == true || model?.attachmentBusy == true,
             activity: companionActivity,
             stageWidth: Dawn.active ? 72 : width,

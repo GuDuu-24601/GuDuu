@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import SwiftUI
 
-/// Fixed brand colors: the face is always drawn on white, so they do not follow the skin.
+/// Fixed brand colors: they do not follow the skin, only light and dark.
 enum GuDuuBrand {
     static let blue = Color(red: 0, green: 94 / 255, blue: 200 / 255)
     static let blueOnDark = Color(red: 90 / 255, green: 165 / 255, blue: 1)
@@ -41,8 +41,41 @@ struct GuDuuMark: View {
     }
 }
 
+/// The full name as drawn letters. Same geometry as docs/brand/guduu-wordmark.svg.
+struct GuDuuWordmark: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Canvas { context, size in
+            let unit = min(size.width / 284, size.height / 76)
+            context.scaleBy(x: unit, y: unit)
+            context.translateBy(x: 8, y: 44)
+            let style = StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round)
+            var letters = Path()
+            letters.addArc(center: CGPoint(x: 25, y: -5.5), radius: 25.5, startAngle: .degrees(-45), endAngle: .zero, clockwise: true)
+            letters.addLine(to: CGPoint(x: 31, y: -5.5))
+            for x in [70.5, 180, 234] {
+                letters.move(to: CGPoint(x: x, y: -9)); letters.addLine(to: CGPoint(x: x, y: 3))
+                letters.addArc(center: CGPoint(x: x + 17, y: 3), radius: 17, startAngle: .degrees(180), endAngle: .zero, clockwise: true)
+                letters.addLine(to: CGPoint(x: x + 34, y: -9))
+            }
+            letters.move(to: CGPoint(x: 134.5, y: -31)); letters.addLine(to: CGPoint(x: 124.5, y: -31))
+            letters.addLine(to: CGPoint(x: 124.5, y: 20)); letters.addLine(to: CGPoint(x: 134.5, y: 20))
+            letters.addArc(center: CGPoint(x: 134.5, y: -5.5), radius: 25.5, startAngle: .degrees(90), endAngle: .degrees(-90), clockwise: true)
+            letters.closeSubpath()
+            letters.move(to: CGPoint(x: 188, y: -31)); letters.addLine(to: CGPoint(x: 206, y: -31))
+            context.stroke(letters, with: .color(colorScheme == .dark ? GuDuuBrand.blueOnDark : GuDuuBrand.blue), style: style)
+            var brow = Path()
+            brow.move(to: CGPoint(x: 239, y: -32)); brow.addQuadCurve(to: CGPoint(x: 264, y: -34), control: CGPoint(x: 252, y: -25))
+            context.stroke(brow, with: .color(GuDuuBrand.orange), style: style)
+        }.aspectRatio(284 / 76, contentMode: .fit).accessibilityElement().accessibilityLabel("GuDuu")
+    }
+}
+
 enum GuDuuExpression: String, CaseIterable {
     case listening, thinking, working, idea, happy, celebrating, asking, sorry, sleeping
+    /// The launch screen and the sign-in page: starts with the logo's closed eyes, opens them, then keeps blinking.
+    case waking
 
     /// How long a reaction stays before the face returns to the live state.
     var reactionSeconds: Double {
@@ -66,7 +99,8 @@ struct GuDuuFacePose: Equatable {
     /// Quadratic curve: start x, y, control x, y, end x, y.
     var leftBrow = [0.0, 0, 0, 0, 0, 0], rightBrow = [0.0, 0, 0, 0, 0, 0]
     var x = 0.0, y = 0.0, tilt = 0.0, stretch = 1.0
-    var zoom = 1.0, drop = 17.0
+    /// Fills the frame, since there is no disc around the face.
+    var zoom = 1.15, drop = 17.0
     var rays = 0.0, confetti = 0.0, snore = 0.0
 
     static func mirrored(_ b: [Double]) -> [Double] { [-b[4], b[5], -b[2], b[3], -b[0], b[1]] }
@@ -76,7 +110,7 @@ struct GuDuuFacePose: Equatable {
         func brows(_ left: [Double], _ right: [Double]? = nil) { p.leftBrow = left; p.rightBrow = right ?? mirrored(left) }
         func eyes(_ top: Double, _ bottom: Double) { p.leftEye = Eye(top: top, bottom: bottom); p.rightEye = p.leftEye }
         switch expression {
-        case .listening: brows([-32, -33, -22, -36, -13, -34], [13, -37, 24, -41, 34, -37])
+        case .listening, .waking: brows([-32, -33, -22, -36, -13, -34], [13, -37, 24, -41, 34, -37])
         case .thinking: brows([-34, -40, -22, -46, -10, -41], [10, -33, 22, -29, 34, -32])
         case .working: brows([-40, -29, -34, -39, -19, -41], [18, -41, 26, -31, 39, -29])
         case .asking: brows([-32, -37, -20, -51, -8, -35], [10, -28, 21.5, -31, 33, -34])
@@ -141,6 +175,13 @@ struct GuDuuFacePose: Equatable {
         case .sorry:
             p.y = 3 + sin(t * .pi / 1.5); p.x = 3 * sin(t * 9) * exp(-t * 2)
             blink(beat(every: 2.6, at: 1.8, lasting: 0.26))
+        case .waking:
+            // Launches are short, so the first blink comes early.
+            let lids = max(0, 1 - t / 0.35)
+            blink(max(lids * lids, beat(every: 1.7, at: 1.0, lasting: 0.28)))
+            // On the sign-in page the face stays longer, so it also looks around now and then.
+            let glance = beat(every: 11, at: 4, lasting: 1.6) - beat(every: 11, at: 8.5, lasting: 1.6)
+            p.x = 5 * glance; lift(2 * abs(glance) - 3 * lids, 4 * abs(glance) - 3 * lids)
         case .sleeping:
             let breath = sin(t * .pi / 2)
             p.stretch = 1 + 0.05 * breath; p.y = -1.2 * breath; lift(1.2 * breath, 1.2 * breath)
@@ -161,7 +202,7 @@ struct GuDuuFacePose: Equatable {
     }
 }
 
-/// GuDuu's face on a white disc. Changing `expression` morphs from whatever is on screen.
+/// GuDuu's face with no background of its own (owner decision 2026-12-24). Changing `expression` morphs from whatever is on screen.
 struct GuDuuFaceView: View {
     var expression: GuDuuExpression = .listening
     var diameter: CGFloat = 72
@@ -169,6 +210,7 @@ struct GuDuuFaceView: View {
     var muted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @State private var started = Date()
     @State private var from: GuDuuFacePose?
 
@@ -189,10 +231,9 @@ struct GuDuuFaceView: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { timeline in
             let shown = still ? GuDuuFacePose.resting(expression, detailed: detailed) : pose(expression, at: timeline.date)
             let clock = still ? 0.6 : max(0, timeline.date.timeIntervalSince(started))
-            Canvas { context, size in Self.draw(shown, clock: clock, muted: muted, in: &context, size: size) }
+            Canvas { context, size in Self.draw(shown, clock: clock, muted: muted, dark: colorScheme == .dark, in: &context, size: size) }
         }
         .frame(width: diameter, height: diameter)
-        .background(.white, in: Circle()).clipShape(Circle())
         .onChange(of: expression) { old, _ in
             let now = Date()
             from = still ? nil : pose(old, at: now)
@@ -201,9 +242,9 @@ struct GuDuuFaceView: View {
         .accessibilityHidden(true)
     }
 
-    private static func draw(_ p: GuDuuFacePose, clock: Double, muted: Bool, in context: inout GraphicsContext, size: CGSize) {
+    private static func draw(_ p: GuDuuFacePose, clock: Double, muted: Bool, dark: Bool, in context: inout GraphicsContext, size: CGSize) {
         let unit = min(size.width, size.height) / 125 * p.zoom
-        let blue = muted ? GuDuuBrand.asleep : GuDuuBrand.blue
+        let blue = muted ? GuDuuBrand.asleep : dark ? GuDuuBrand.blueOnDark : GuDuuBrand.blue
         let orange = muted ? GuDuuBrand.asleep : GuDuuBrand.orange
         let style = StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round)
         context.translateBy(x: size.width / 2, y: size.height / 2)

@@ -26,15 +26,18 @@ enum Dawn {
     static let tick: Pair = (0x4D463D, 0xC9C2B8)
     static let read: Pair = (0xC9774A, 0xF2A77A)
     static let shade: Pair = (0x000000, 0x5A4632)
-    static let ember = solid(0xF07A3B)
+    /// The logo's brow orange marks what matters; actions and links use its blue. Pairs are (dark, light).
+    static let ember = GuDuuBrand.orange
+    static let brandBlue: Pair = (0x5AA5FF, 0x005EC8)
+    static let onBrandBlue: Pair = (0x06162B, 0xFFFFFF)
     static func solid(_ hex: UInt32) -> Color { Color(uiColor: TerminalTheme.rgb(hex)) }
     static func color(_ value: Pair) -> Color {
         Color(uiColor: UIColor { TerminalTheme.rgb($0.userInterfaceStyle == .dark ? value.0 : value.1) })
     }
     static let palette = SkinPalette(
         background: canvas, sidebar: canvas, rail: chip, panel: cream, composer: cream,
-        border: hairline, ink: ink, secondary: secondary, accent: ink, selection: tint,
-        success: body, warning: body, error: (0xF2A77A, 0x93401D), button: ink, buttonInk: onInk,
+        border: hairline, ink: ink, secondary: secondary, accent: brandBlue, selection: tint,
+        success: body, warning: body, error: (0xF2A77A, 0x93401D), button: brandBlue, buttonInk: onBrandBlue,
         ansiDark: SkinPalette.clearBlue.ansiDark, ansiLight: SkinPalette.clearBlue.ansiLight)
 
     static let gutter: CGFloat = 20, readingMargin: CGFloat = 22, inset: CGFloat = 18
@@ -85,11 +88,11 @@ enum Duet {
     static let line: SkinPalette.Pair = (0x41413F, 0xDFDFDB)
     static let palette = SkinPalette(
         background: canvas, sidebar: canvas, rail: canvas, panel: surface, composer: canvas,
-        border: line, ink: text, secondary: (0xB8B8B4, 0x686863), accent: text, selection: bubble,
+        border: line, ink: text, secondary: (0xB8B8B4, 0x686863), accent: Dawn.brandBlue, selection: bubble,
         success: (0x94CAA8, 0x255E40), warning: (0xE7B793, 0x8C472B), error: (0xFFAB96, 0xAC3420),
-        button: text, buttonInk: canvas, ansiDark: SkinPalette.clearBlue.ansiDark, ansiLight: SkinPalette.clearBlue.ansiLight)
+        button: Dawn.brandBlue, buttonInk: Dawn.onBrandBlue, ansiDark: SkinPalette.clearBlue.ansiDark, ansiLight: SkinPalette.clearBlue.ansiLight)
     static var body: Font { .system(size: TerminalTypography.readingSize(Dawn.desktop ? 19 : 17)) }
-    static let accent = Dawn.solid(0xD97757)
+    static let accent = GuDuuBrand.orange
     static let radius: CGFloat = 18
     static let maxWidth: CGFloat = 840
     static let linkColor = Dawn.color((0x8FB4F0, 0x2A5A9E))

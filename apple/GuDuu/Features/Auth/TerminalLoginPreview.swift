@@ -57,10 +57,9 @@ struct TerminalLoginView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         Spacer(minLength: pad ? 48 : 24)
-                        // The brand, title and promise sit in the middle; a moving mark replaces this later.
+                        // The brand, title and promise sit in the middle. The face carries on from the launch screen.
                         VStack(spacing: pad ? 20 : 16) {
-                            GuDuuAppCoin()
-                                .frame(width: pad ? 112 : 84, height: pad ? 112 : 84)
+                            GuDuuFaceView(expression: .waking, diameter: pad ? 136 : 108)
                                 .padding(.bottom, pad ? 12 : 8)
                             Text(AuthScreenCopy.text("greeting", language))
                                 .font(.system(size: pad ? 36 : 30, weight: .semibold, design: .serif))
@@ -192,7 +191,7 @@ struct TerminalLoginView: View {
 #Preview("Terminal · 暗色登入") { TerminalLoginView(isDark: true) }
 
 /// The App icon itself, drawn with the system icon's rounded corners.
-/// Used where the brand greets people: the sign-in page and the launch screen.
+/// The sign-in page shows the animated face instead; this is for the design gallery.
 struct GuDuuAppCoin: View {
     var body: some View {
         GeometryReader { proxy in
@@ -200,7 +199,7 @@ struct GuDuuAppCoin: View {
             Image("AppCoin").resizable().interpolation(.high).scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius: side * 0.2237, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: side * 0.2237, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+                    .strokeBorder(Color.black.opacity(0.1), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.16), radius: side * 0.08, y: side * 0.04)
                 .frame(width: side, height: side)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

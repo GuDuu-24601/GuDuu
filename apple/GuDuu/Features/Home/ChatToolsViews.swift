@@ -123,6 +123,8 @@ struct AIChatTools: View {
         case "app.idea_edit": return AuthCopy.interface("Edit idea", language: language)
         case "app.channel_leave": return AuthCopy.interface("Leave channel", language: language)
         case "app.channel_delete": return AuthCopy.interface("Delete channel", language: language)
+        case "app.external_start": return AuthCopy.interface("Chat with another server", language: language)
+        case "app.external_block": return AuthCopy.interface("Block and leave", language: language)
         case "app.idea_add": return AuthCopy.interface("Save idea", language: language)
         case "app.goal_update": return AuthCopy.interface("Update goal progress", language: language)
         case "app.open": return AuthCopy.interface("Open app page", language: language)

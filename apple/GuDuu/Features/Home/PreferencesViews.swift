@@ -427,9 +427,9 @@ struct NativeAIPreferences: View {
                                     if isMain {
                                         Text(AuthCopy.interface("MAIN", language: language))
                                             .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                            .foregroundStyle(TerminalTheme.accent)
+                                            .foregroundStyle(TerminalTheme.ink)
                                             .padding(.horizontal, 6).padding(.vertical, 2)
-                                            .background(TerminalTheme.accent.opacity(0.12), in: Capsule())
+                                            .background(TerminalTheme.highlight.opacity(0.2), in: Capsule())
                                     }
                                 }
                             }

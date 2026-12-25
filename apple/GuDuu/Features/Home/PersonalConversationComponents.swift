@@ -17,7 +17,7 @@ struct PersonalConversationRow<Leading: View>: View {
                 if Dawn.desktop && !Duet.active && selected {
                     Capsule().fill(Dawn.ember).frame(width: 4, height: 22)
                 }
-                leading()
+                if selected && Duet.active { leading().foregroundStyle(TerminalTheme.highlight) } else { leading() }
                 Text(title).font(Dawn.desktop ? Dawn.desktopUI : .system(size: TerminalTypography.readingSize(15))).lineLimit(Dawn.desktop ? 2 : 1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 if selected && !Dawn.active { Text(">").font(.system(size: TerminalTypography.readingSize(14), design: .monospaced)) }
@@ -398,7 +398,7 @@ struct ConversationMarkdown: View {
                 }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(bullet ? "•" : block.marker).foregroundStyle(TerminalTheme.accent)
+                Text(bullet ? "•" : block.marker).foregroundStyle(bullet ? TerminalTheme.highlight : TerminalTheme.accent)
                 inline(block.text).frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.leading, CGFloat(block.level) * 18)
         }
@@ -525,9 +525,9 @@ struct PersonalAIWelcome: View {
                             .buttonStyle(TerminalControlStyle()).accessibilityLabel(text("New conversation"))
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(">").foregroundStyle(TerminalTheme.accent)
+                        Text(">").foregroundStyle(TerminalTheme.highlight)
                         Text("hello").fontWeight(.semibold)
-                        TerminalCursor(active: !composing).foregroundStyle(TerminalTheme.accent)
+                        TerminalCursor(active: !composing).foregroundStyle(TerminalTheme.highlight)
                     }.font(.system(size: 46, design: .monospaced)).padding(.top, 12)
                     Text(text("Where shall we start today?")).font(.system(size: 30, weight: .semibold)).padding(.top, 22)
                     Text(text("Bring an idea. We will find the next step together."))
@@ -639,9 +639,11 @@ struct ChannelActionsMenu: ViewModifier {
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     @State private var confirmingLeave = false
     @State private var confirmingDelete = false
+    @State private var confirmingBlock = false
     private func t(_ key: String) -> String { AuthCopy.interface(key, language: language) }
     func body(content: Content) -> some View {
         let canLeave = room.canLeaveChannel(me: model.userID)
+        let canBlock = room.external && canLeave
         let canDelete = room.canDeleteChannel(me: model.userID)
         content
             .guduuContextMenu {
@@ -658,6 +660,18 @@ struct ChannelActionsMenu: ViewModifier {
                         Label(t("Delete channel"), systemImage: "trash")
                     }.disabled(model.socialBusy).accessibilityIdentifier("channel.delete")
                 }
+                if canBlock {
+                    Button(role: .destructive) { confirmingBlock = true } label: {
+                        Label(t("Block and leave"), systemImage: "hand.raised")
+                    }.disabled(model.socialBusy).accessibilityIdentifier("external.block")
+                }
+            }
+            .guduuDialog(t("Block this person?"), isPresented: $confirmingBlock, titleVisibility: .visible) {
+                Button(t("Block and leave"), role: .destructive) { Task { _ = await model.blockExternal(room.id) } }
+                Button(t("Cancel"), role: .cancel) {}
+            } message: {
+                Text(room.externalPeers(me: model.userID).joined(separator: ", ") + "\n\n"
+                     + t("You leave this conversation and no longer see their messages or invitations. Messages already sent stay on their server."))
             }
             .guduuDialog(t("Leave channel?"), isPresented: $confirmingLeave, titleVisibility: .visible) {
                 Button(t("Leave channel"), role: .destructive) { Task { _ = await model.leaveChannel(room.id) } }

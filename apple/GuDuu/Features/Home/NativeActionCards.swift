@@ -120,6 +120,8 @@ struct NativeHarnessActionCard: View {
         case "app.idea_add": return AuthCopy.interface("Save private idea", language: language)
         case "app.channel_leave": return AuthCopy.interface("Leave channel", language: language)
         case "app.channel_delete": return AuthCopy.interface("Delete channel", language: language)
+        case "app.external_start": return AuthCopy.interface("Chat with another server", language: language)
+        case "app.external_block": return AuthCopy.interface("Block and leave", language: language)
         default: return AuthCopy.interface("Unsupported action", language: language)
         }
     }
@@ -183,6 +185,20 @@ struct NativeHarnessActionCard: View {
         return model.ideas.first { $0.id == command.id && $0.revision == command.revision && $0.goal == nil }
     }
     private var isChannelMutation: Bool { NativeChannelCommand.intents.contains(action.intent) }
+    private var isExternalAction: Bool { NativeExternalCommand.intents.contains(action.intent) }
+    /// What the card would act on, as this device sees it now; nil when it can no longer be confirmed.
+    private var externalForConfirmation: String? {
+        guard let command = try? NativeExternalCommand(intent: action.intent, params: action.params.filter { $0.key != "context" }),
+              let federation = model.federation else { return nil }
+        if let user = command.user {
+            guard HomeFederation.externalUser(user, me: model.userID) == user,
+                  federation.refusal(HomeFederation.server(of: user)) == nil else { return nil }
+            return user + "\n\n" + AuthCopy.interface("Messages here are kept on every server taking part and cannot be withdrawn from them. AI avatars and your personal AI do not take part.", language: language)
+        }
+        guard model.nativeExternalConversations().contains(where: { $0.room == command.room && $0.name == command.name && $0.peer == command.peer })
+        else { return nil }
+        return command.name + "\n" + command.peer + "\n\n" + AuthCopy.interface("You leave this conversation and no longer see their messages or invitations. Messages already sent stay on their server.", language: language)
+    }
     /// The channel as this device sees it now: still joined, same name and, for deletion, still a
     /// personal channel this account created. Otherwise the card cannot be confirmed.
     private var channelForConfirmation: (room: String, name: String, delete: Bool)? {
@@ -192,6 +208,9 @@ struct NativeHarnessActionCard: View {
         return channel
     }
     private var nativeParameters: String {
+        if isExternalAction {
+            return externalForConfirmation ?? AuthCopy.interface("This conversation or this server's settings changed. Ask again in the conversation.", language: language)
+        }
         if isChannelMutation {
             guard let channel = channelForConfirmation else {
                 return AuthCopy.interface("This channel changed or you are no longer in it. Ask again in the conversation.", language: language)
@@ -285,8 +304,8 @@ struct NativeHarnessActionCard: View {
                         .background(TerminalTheme.accent.opacity(0.14), in: Capsule())
                         .foregroundStyle(TerminalTheme.accent)
                 }
-                if completedSummary == nil || !(isIdeaMutation || isChannelMutation || action.intent == "app.goal_update") {
-                    if action.intent == "app.goal_update" || isIdeaMutation || isChannelMutation || ["app.feature_update", "app.feature_manage"].contains(action.intent) {
+                if completedSummary == nil || !(isIdeaMutation || isChannelMutation || isExternalAction || action.intent == "app.goal_update") {
+                    if action.intent == "app.goal_update" || isIdeaMutation || isChannelMutation || isExternalAction || ["app.feature_update", "app.feature_manage"].contains(action.intent) {
                         Text(nativeParameters).font(.system(size: TerminalTypography.readingSize(13)))
                             .foregroundStyle(TerminalTheme.ink).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -369,7 +388,7 @@ struct NativeHarnessActionCard: View {
                                 Text(busy ? AuthCopy.interface("Running…", language: language) : AuthCopy.interface("Confirm & Run", language: language))
                             }
                             .buttonStyle(TerminalActionStyle(primary: true))
-                            .disabled(busy || model.busy || model.controlBusy || staleNativeAction || serverActionUnavailable || (needsProposal && (!proposalReady || proposalLoading)) || (["app.feature_update", "app.feature_manage"].contains(action.intent) && !featureReady) || (isIdeaMutation && (ideaForConfirmation == nil || model.ideasBusy || !model.nativeIdeaActions.contains(action.intent))) || (action.intent == "app.goal_update" && (goalForConfirmation == nil || model.ideasBusy)) || (isChannelMutation && (channelForConfirmation == nil || model.socialBusy)) || (action.intent == NativeAppCapabilities.preferenceIntent && (try? NativeAppCapabilities.validate(action.params)) == nil))
+                            .disabled(busy || model.busy || model.controlBusy || staleNativeAction || serverActionUnavailable || (needsProposal && (!proposalReady || proposalLoading)) || (["app.feature_update", "app.feature_manage"].contains(action.intent) && !featureReady) || (isIdeaMutation && (ideaForConfirmation == nil || model.ideasBusy || !model.nativeIdeaActions.contains(action.intent))) || (action.intent == "app.goal_update" && (goalForConfirmation == nil || model.ideasBusy)) || (isChannelMutation && (channelForConfirmation == nil || model.socialBusy)) || (isExternalAction && (externalForConfirmation == nil || model.socialBusy)) || (action.intent == NativeAppCapabilities.preferenceIntent && (try? NativeAppCapabilities.validate(action.params)) == nil))
                         }
                         Button {
                             dismissed = true

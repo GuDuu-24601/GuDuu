@@ -105,17 +105,6 @@ extension View {
     }
 }
 
-struct DawnPearl: View {
-    var body: some View {
-        Circle().fill(RadialGradient(colors: [Dawn.color(Dawn.cream), Dawn.color(Dawn.peach),
-            Dawn.color(Dawn.mist), Dawn.color(Dawn.mint)], center: UnitPoint(x: 0.28, y: 0.27),
-            startRadius: 1, endRadius: 42))
-            .overlay(Circle().strokeBorder(Dawn.color(Dawn.cream), lineWidth: 1))
-            .shadow(color: Dawn.color(Dawn.peach).opacity(0.55), radius: 12, y: 4)
-            .accessibilityHidden(true)
-    }
-}
-
 /// A small sunrise and a ruled horizon, used for chapter headings only.
 struct DawnHorizon: View {
     var body: some View {

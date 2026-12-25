@@ -70,6 +70,7 @@ struct LiveConversationPane: View {
                     if let room = model.currentRoom {
                         if room.encrypted { Text(t("Encrypted conversations are not supported on this device yet.")).font(.footnote) }
                         else {
+                            if room.external { ExternalConversationNotice(language: language) }
                             if !room.previous.isEmpty { Button(t("Load earlier messages")) { loadEarlierKeepingPosition(proxy) }.disabled(model.busy) }
                             ConversationRows(rows: (roomMessages ?? []).filter { messageSearch.isEmpty || $0["content"]["body"].text.localizedCaseInsensitiveContains(messageSearch) },
                                              id: \.eventID, newest: 20, spacing: rowSpacing, measureAllRows: openingSource) { event in

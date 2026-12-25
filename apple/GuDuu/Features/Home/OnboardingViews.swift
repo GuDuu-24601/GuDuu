@@ -87,7 +87,7 @@ struct OnboardingPageIndicator: View {
     var body: some View {
         HStack(spacing: 4) {
             ForEach(0..<count, id: \.self) { index in
-                Capsule().fill(index == current ? TerminalTheme.ink : TerminalTheme.ink.opacity(0.13))
+                Capsule().fill(index == current ? TerminalTheme.highlight : TerminalTheme.ink.opacity(0.13))
                     .frame(width: 20, height: 3)
             }
         }.accessibilityElement(children: .ignore)
@@ -217,10 +217,8 @@ struct OnboardingPrimaryLabel: ViewModifier {
 
 /// A 24-hour dial: midnight (moon) at the top, noon (sun) at the bottom. Apps sit on the rim.
 struct OnboardingClock: View {
-    /// Palette J blue, so the moving hand stands out on the monochrome page.
-    static let hand = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-        ? UIColor(red: 0x4F / 255, green: 0xA8 / 255, blue: 0xEF / 255, alpha: 1)
-        : UIColor(red: 0x1A / 255, green: 0x73 / 255, blue: 0xC2 / 255, alpha: 1) })
+    /// Brand blue, so the moving hand stands out on the monochrome page.
+    static let hand = Dawn.color(Dawn.brandBlue)
     var sweep: Double
     let stops: [OnboardingAllDayPage.Stop]
     let reached: Int
@@ -929,6 +927,7 @@ struct OnboardingFeedPage: View {
         HStack(alignment: .top, spacing: 12) {
             Image("AppCoin").resizable().scaledToFit().frame(width: 40, height: 40)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.black.opacity(0.1), lineWidth: 0.5))
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text("GuDuu").font(.system(size: 15, weight: .semibold))

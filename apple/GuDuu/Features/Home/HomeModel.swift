@@ -1029,6 +1029,10 @@ final class HomeModel {
     }
     func conversationTitle(_ room: HomeRoom) -> String {
         let title = room.title(me: userID)
+        // Someone on another server: always show which server, so nobody mistakes them for a local account.
+        if room.external, let peer = room.externalPeers(me: userID).first, title != peer {
+            return title + " · " + HomeFederation.server(of: peer)
+        }
         guard room.direct, conversationRooms.contains(where: { $0.id != room.id && $0.direct && $0.title(me: userID) == title }),
               let identity = peerIdentityLabel(for: room) else { return title }
         return title + " · " + identity
@@ -1934,7 +1938,8 @@ final class HomeModel {
             }
             acknowledge(sent.destination,sent:sent); await sync()
             // Private chats stay between people: without a chosen avatar no AI request follows a private message.
-            if !room.direct, !sent.text.isEmpty, ai["runtime"]["room_memory"].flag, !needsAIDataNotice {
+            // External conversations never go to AI: messages from other servers are not ours to process.
+            if !room.direct, !room.external, !sent.text.isEmpty, ai["runtime"]["room_memory"].flag, !needsAIDataNotice {
                 Task { await captureRoomMemory(room: sent.destination, event: result["event_id"].text) }
             }
             // Only the explicit send triggers interpretation. Reads and reconnects never replay it.
@@ -1951,7 +1956,7 @@ final class HomeModel {
         }
     }
     func refreshRoomMemories(_ room: String) async {
-        guard rooms[room]?.direct != true, ai["runtime"]["room_memory"].flag else { return }
+        guard rooms[room]?.direct != true, rooms[room]?.external != true, ai["runtime"]["room_memory"].flag else { return }
         do {
             let result = try await api.ai(["action":.string("room_memory_list"),"revision":.string(""),"room":.string(room)])
             try check()

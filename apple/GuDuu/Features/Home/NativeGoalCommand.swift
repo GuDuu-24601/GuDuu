@@ -75,3 +75,30 @@ struct NativeChannelCommand {
         self.room = room; self.name = name; delete = intent == "app.channel_delete"
     }
 }
+
+/// Main AI's proposal to start an external conversation with a full ID on another server, or
+/// to block the other person of a reported external conversation and leave it.
+struct NativeExternalCommand {
+    /// In the order the server expects them, after the channel actions.
+    static let intents = ["app.external_start", "app.external_block"]
+    let user: String?
+    let room: String
+    let name: String
+    let peer: String
+    init(intent: String, params: [String: NodeJSON]) throws {
+        switch intent {
+        case "app.external_start":
+            guard Set(params.keys) == ["user"], case .string(let user) = params["user"], user.count <= 255
+            else { throw NativeAppCapabilities.Failure.invalid }
+            self.user = user; room = ""; name = ""; peer = user
+        case "app.external_block":
+            guard Set(params.keys) == ["room", "name", "peer"],
+                  case .string(let room) = params["room"], HomeModel.isNativeChannelID(room),
+                  case .string(let name) = params["name"], !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  name.unicodeScalars.count <= 80, case .string(let peer) = params["peer"], peer.hasPrefix("@"), peer.count <= 255
+            else { throw NativeAppCapabilities.Failure.invalid }
+            user = nil; self.room = room; self.name = name; self.peer = peer
+        default: throw NativeAppCapabilities.Failure.invalid
+        }
+    }
+}

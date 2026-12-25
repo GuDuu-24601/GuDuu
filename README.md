@@ -62,8 +62,7 @@ apps in mid-January 2027.
   <img alt="Main AI drafts an email and waits for confirmation before sending" src="docs/assets/app-email-draft.png" width="270">
 </p>
 
-*The iPhone app in beta, with made-up conversations. It is signed in to the hosted GuDuu
-service.*
+*The iPhone app in beta, with made-up conversations.*
 
 ## What is coming
 

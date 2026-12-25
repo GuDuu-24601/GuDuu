@@ -53,7 +53,7 @@ GuDuu 是一個會跟進你目標的個人 AI。它與你對話，把目標拆�
   <img alt="主 AI 草擬電子郵件，等你確認後才發送" src="docs/assets/app-email-draft.png" width="270">
 </p>
 
-*測試中的 iPhone App，對話內容為虛構。截圖中的 App 登入的是 GuDuu 官方服務。*
+*測試中的 iPhone App，對話內容為虛構。*
 
 ## 未來功能
 

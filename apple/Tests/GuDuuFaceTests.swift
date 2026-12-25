@@ -53,6 +53,26 @@ import XCTest
         XCTAssertEqual(GuDuuFacePose.resting(.waking, detailed: true).leftEye.top, 1)
     }
 
+    func testOrangeBrowHopsBigThenSettles() {
+        let rest = GuDuuFacePose.resting(.waking, detailed: true).rightBrow[1]
+        /// How far the brow travels between its highest and lowest point.
+        func travel(_ from: Double, _ to: Double) -> Double {
+            let heights = stride(from: from, to: to, by: 1.0 / 30).map { GuDuuFacePose.helloHop($0) }
+            return heights.max()! - heights.min()!
+        }
+        XCTAssertEqual(GuDuuFacePose.helloHop(0), 0)
+        XCTAssertGreaterThan(travel(0, 1.5), 15)
+        XCTAssertLessThan(travel(12, 16), 5)
+        XCTAssertGreaterThan(travel(12, 16), 2)
+        for step in 0..<600 {
+            let p = GuDuuFacePose.moving(.waking, time: Double(step) / 30, detailed: true)
+            // The frame ends about 71 above the eyes; the brow is 9 thick.
+            let middle = (p.rightBrow[1] + 2 * p.rightBrow[3] + p.rightBrow[5]) / 4
+            XCTAssertGreaterThan(middle * p.stretch + p.y - 4.5, -62.5 / p.zoom - p.drop)
+            XCTAssertLessThan(p.rightBrow[1], rest + 8)
+        }
+    }
+
     func testMotionStaysInsideTheAvatar() {
         for face in GuDuuExpression.allCases {
             for step in 0..<600 {

@@ -182,11 +182,24 @@ struct GuDuuFacePose: Equatable {
             // On the sign-in page the face stays longer, so it also looks around now and then.
             let glance = beat(every: 11, at: 4, lasting: 1.6) - beat(every: 11, at: 8.5, lasting: 1.6)
             p.x = 5 * glance; lift(2 * abs(glance) - 3 * lids, 4 * abs(glance) - 3 * lids)
+            // The orange brow says hello: big quick hops at first, settling into a small slow one.
+            let hop = helloHop(t)
+            for (i, share) in [(1, 0.85), (3, 1.3), (5, 1.1)] { p.rightBrow[i] -= hop * share }
+            lift(0.2 * hop, 0)
+            p.y = -0.12 * hop; p.stretch = 1 + 0.002 * hop
         case .sleeping:
             let breath = sin(t * .pi / 2)
             p.stretch = 1 + 0.05 * breath; p.y = -1.2 * breath; lift(1.2 * breath, 1.2 * breath)
         }
         return p
+    }
+
+    /// How far the orange brow is raised `t` seconds after the face appears. It dips a little below its resting place.
+    static func helloHop(_ t: Double) -> Double {
+        let size = 3 + 19 * exp(-t / 2.4)
+        let turns = 0.45 * t + 1.7 * (1 - exp(-t / 2.4))
+        let wave = (1 - cos(turns * 2 * .pi)) / 2
+        return size * (wave - 0.2 * (1 - wave) * min(1, t / 0.4))
     }
 
     func mixed(with other: Self, _ f: Double) -> Self {

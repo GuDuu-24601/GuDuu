@@ -15,6 +15,8 @@ struct GuDuuApp: App {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--preview-files") {
                 FilePreviewAcceptance()
+            } else if ProcessInfo.processInfo.arguments.contains("--preview-faces") {
+                GuDuuFaceGallery()
             } else if ProcessInfo.processInfo.arguments.contains("--preview-loading") {
                 TerminalLoadingPreview()
             } else if ProcessInfo.processInfo.arguments.contains("--preview-daily-entry") {
@@ -265,7 +267,7 @@ private struct TaskStatusPreviewScreen: View {
             Button { showNotice = true } label: { Image(systemName: "line.3.horizontal").frame(width: 44, height: 44) }.accessibilityLabel("會話菜單")
             Spacer()
             VStack(spacing: 4) {
-                Image("GuDuuMascot").resizable().scaledToFit().padding(5).frame(width: 46, height: 46)
+                GuDuuFaceView(diameter: 46)
                     .overlay(Circle().stroke(TerminalTheme.accent, lineWidth: 1.5))
                 Text("GuDuu").font(.system(size: 11, design: .monospaced))
             }.padding(.leading, 44)

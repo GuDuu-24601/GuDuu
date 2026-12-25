@@ -24,10 +24,12 @@
 		261565A0D01790AB8F0C6169 /* OwnServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B8DCD80B203CDF4A73C0BD /* OwnServerTests.swift */; };
 		2B5CF31A2AC15EE818DB26A0 /* GoalControlCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24C7D7C0E45E52AD378C028A /* GoalControlCards.swift */; };
 		2BB42111B13A17C0E53E3500 /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49B6077E31E6724406B3170 /* OnboardingViews.swift */; };
+		2CF5FE918DFAE63B4F02289B /* GuDuuFaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3005659A7AC61FBD75C34F6 /* GuDuuFaceTests.swift */; };
 		2EC4C76C178A1A75026983FB /* SettingsPagePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33AE37806B559F07A7AE5A2B /* SettingsPagePresentation.swift */; };
 		329EF2171E646B8FAA64053B /* GoalWorkbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF5276F6E28387F0F1AD8035 /* GoalWorkbench.swift */; };
 		3403AA86CC6C95918077D9C2 /* DouyinRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31EAF843713DD36BC49650E5 /* DouyinRuntime.swift */; };
 		350A17D82C8FD53166016A9B /* GeminiTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B37C11F8080262480DFBE47 /* GeminiTerminal.swift */; };
+		358451FA543B58597EF7B3B4 /* GuDuuFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42008561226BD0BE1788B1BC /* GuDuuFace.swift */; };
 		35AB8314EC7AE4AD2141D562 /* TerminalLAN.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15A3D8362BBF5456E0C17D8 /* TerminalLAN.swift */; };
 		3619C38C2F52D8D23A6C71D7 /* LegacyDesktopWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3EF719FB8FA92746D588B8A /* LegacyDesktopWorkspaceView.swift */; };
 		37EFAE60740A025565998C46 /* ChatToolsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AF04063F7FBD4FAADCA8A5 /* ChatToolsViews.swift */; };
@@ -200,6 +202,7 @@
 		403774038BC6E5D013EF385C /* MacOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOperations.swift; sourceTree = "<group>"; };
 		40845CA8C9F02CB361922DE1 /* ServiceConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceConnection.swift; sourceTree = "<group>"; };
 		4097A1D584DA70D6C2AA82E5 /* HomeGoalData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeGoalData.swift; sourceTree = "<group>"; };
+		42008561226BD0BE1788B1BC /* GuDuuFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuDuuFace.swift; sourceTree = "<group>"; };
 		4205A74B23AC075047B87FF3 /* FeedRadioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedRadioPlayer.swift; sourceTree = "<group>"; };
 		49B881794ECA080B71E9A0D2 /* VoiceInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInputTests.swift; sourceTree = "<group>"; };
 		4B37C11F8080262480DFBE47 /* GeminiTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiTerminal.swift; sourceTree = "<group>"; };
@@ -268,6 +271,7 @@
 		CECF511CA18ED1A734635451 /* AIDataNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIDataNotice.swift; sourceTree = "<group>"; };
 		CF5276F6E28387F0F1AD8035 /* GoalWorkbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalWorkbench.swift; sourceTree = "<group>"; };
 		D119E98112F385FAA3DBBC2C /* BinaryBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinaryBackground.swift; sourceTree = "<group>"; };
+		D3005659A7AC61FBD75C34F6 /* GuDuuFaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuDuuFaceTests.swift; sourceTree = "<group>"; };
 		D44728A560950DD6252D06BB /* AuthPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthPresentation.swift; sourceTree = "<group>"; };
 		D92A21802966B7A0B88CD5A9 /* FeedLearning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedLearning.swift; sourceTree = "<group>"; };
 		DE37362A934DE7B807B6D3DB /* NodeErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeErrorTests.swift; sourceTree = "<group>"; };
@@ -321,6 +325,7 @@
 				1AF5310A9D640BBE39AFD191 /* AuthAPITests.swift */,
 				2697D635191E9B85B4EDA6EE /* AuthProtocolTests.swift */,
 				EE4B9DA26129D1F635EB657C /* CompleteLoginTests.swift */,
+				D3005659A7AC61FBD75C34F6 /* GuDuuFaceTests.swift */,
 				F3EA968D924014C06D796803 /* HomeTests.swift */,
 				B3BD099FD23D611450C4514C /* MainAIControlTests.swift */,
 				B1DECB4DB03F068A23E9D5A7 /* NativeEmailTests.swift */,
@@ -418,6 +423,7 @@
 				EF60104DE44659C2CE425FDA /* GuDuuControls.swift */,
 				C96A5EE6CF4309C95BAE718E /* GuDuuDatePicker.swift */,
 				6F96A563194D04D7226B1C3E /* GuDuuDisclosure.swift */,
+				42008561226BD0BE1788B1BC /* GuDuuFace.swift */,
 				583A7C4DCE33FF79BA3233A2 /* GuDuuPopups.swift */,
 				E56B8955DE5FFF26658B113D /* GuDuuSheetBar.swift */,
 				1853F6869C6AA5AC5B220CCF /* GuDuuTooltip.swift */,
@@ -673,6 +679,7 @@
 				5F815AE8CB3E0B28CF4B3364 /* AuthAPITests.swift in Sources */,
 				47B509687D8C4634D4631B4E /* AuthProtocolTests.swift in Sources */,
 				E80C4EF87A29139C2308A029 /* CompleteLoginTests.swift in Sources */,
+				2CF5FE918DFAE63B4F02289B /* GuDuuFaceTests.swift in Sources */,
 				C134F17D7A23817A2349B900 /* HomeTests.swift in Sources */,
 				04CEDCAB4E858931F094413D /* MainAIControlTests.swift in Sources */,
 				C9F09DEBE7691EC8696EF0AE /* NativeEmailTests.swift in Sources */,
@@ -742,6 +749,7 @@
 				E703F035F9E6A5671BB60C97 /* GuDuuControls.swift in Sources */,
 				F2D2EF6282A1372780E31341 /* GuDuuDatePicker.swift in Sources */,
 				68CBB38D32858FC8F961536B /* GuDuuDisclosure.swift in Sources */,
+				358451FA543B58597EF7B3B4 /* GuDuuFace.swift in Sources */,
 				E104E6998725AA06A69AA97E /* GuDuuPopups.swift in Sources */,
 				7849F34480EFE4B48DE04559 /* GuDuuSheetBar.swift in Sources */,
 				C692C06994B5CD53451231D9 /* GuDuuTooltip.swift in Sources */,

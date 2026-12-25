@@ -218,7 +218,7 @@ struct TerminalAuthHeader: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 if !minimal { HStack(spacing: 8) {
-                    GuDuuTerminalMark(ink: TerminalTheme.ink, accent: TerminalTheme.accent)
+                    GuDuuMark()
                         .frame(width: sizeClass == .compact ? 36 : 56, height: sizeClass == .compact ? 36 : 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("GuDuu OS").font(Dawn.active ? Dawn.section : .system(size: sizeClass == .compact ? 22 : 32, weight: .semibold))

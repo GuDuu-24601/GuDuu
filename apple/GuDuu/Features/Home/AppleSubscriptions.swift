@@ -272,7 +272,7 @@ struct AppleSubscriptionView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         HStack(alignment: .center, spacing: 16) {
-                            GuDuuTerminalMark(ink: TerminalTheme.ink, accent: TerminalTheme.accent)
+                            GuDuuMark()
                                 .frame(width: 44, height: 44).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("GuDuu OS").font(.system(size: 24, weight: .medium))
@@ -453,7 +453,7 @@ struct AppleTopUpView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     HStack(spacing: 16) {
-                        GuDuuTerminalMark(ink: TerminalTheme.ink, accent: TerminalTheme.accent).frame(width: 44, height: 44)
+                        GuDuuMark().frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(AuthCopy.interface("More credits for GuDuu", language: language)).font(.system(size: 24, weight: .medium))
                             Text(AuthCopy.interface("Buy what you need. Credits do not expire.", language: language)).font(.system(size: 14)).foregroundStyle(.secondary)

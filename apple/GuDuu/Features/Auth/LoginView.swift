@@ -59,9 +59,7 @@ struct LoginView: View {
 
     private var brandHeader: some View {
         HStack(spacing: 10) {
-            Image("BrandMark")
-                .resizable()
-                .scaledToFit()
+            GuDuuMark()
                 .frame(width: 36, height: 36)
                 .accessibilityHidden(true)
             Text(verbatim: "GuDuu OS")

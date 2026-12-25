@@ -57,8 +57,7 @@ Mac、iPhone、iPad のアプリを収録しています。Windows と Android �
   <img alt="メイン AI がメールを下書きし、送信前に確認を待つ画面" src="docs/assets/app-email-draft.png" width="270">
 </p>
 
-*ベータ版の iPhone アプリです。会話は架空のものです。画面では GuDuu の公式サービスに
-ログインしています。*
+*ベータ版の iPhone アプリです。会話は架空のものです。*
 
 ## 今後の機能
 

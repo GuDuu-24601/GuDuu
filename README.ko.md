@@ -57,8 +57,7 @@ Mac, iPhone, iPad 앱이 들어 있습니다. Windows와 Android 앱은 2027년 
   <img alt="메인 AI가 이메일 초안을 쓰고 보내기 전에 확인을 기다리는 화면" src="docs/assets/app-email-draft.png" width="270">
 </p>
 
-*베타 버전 iPhone 앱이며 대화 내용은 가상입니다. 화면 속 앱은 GuDuu 공식 서비스에
-로그인한 상태입니다.*
+*베타 버전 iPhone 앱이며 대화 내용은 가상입니다.*
 
 ## 예정된 기능
 

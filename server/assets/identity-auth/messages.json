@@ -2230,7 +2230,7 @@
     "passkey.login": "Sign in with a passkey",
     "passkey.remove": "Remove this passkey",
     "passkey.title": "Passkeys",
-    "region.unavailable": "GuDuu OS is not available in your region."
+    "region.unavailable": "GuDuu is not available in your region."
   },
   "ja": {
     "6 位驗證碼": "6桁の認証コード",
@@ -4463,7 +4463,7 @@
     "passkey.login": "パスキーでログイン",
     "passkey.remove": "このパスキーを削除",
     "passkey.title": "パスキー",
-    "region.unavailable": "GuDuu OS is not available in your region."
+    "region.unavailable": "お住まいの地域では現在 GuDuu をご利用いただけません。"
   },
   "ko": {
     "6 位驗證碼": "6자리 인증 코드",
@@ -6696,7 +6696,7 @@
     "passkey.login": "패스키로 로그인",
     "passkey.remove": "이 패스키 삭제",
     "passkey.title": "패스키",
-    "region.unavailable": "현재 지역에서는 GuDuu OS를 이용할 수 없습니다."
+    "region.unavailable": "현재 지역에서는 GuDuu를 이용할 수 없습니다."
   },
   "zh-TW": {
     "6 位驗證碼": "6 位數驗證碼",
@@ -8929,6 +8929,6 @@
     "passkey.login": "使用通行密鑰登入",
     "passkey.remove": "移除此通行密鑰",
     "passkey.title": "通行密鑰",
-    "region.unavailable": "GuDuu OS is not available in your region."
+    "region.unavailable": "你所在的地區目前無法使用 GuDuu。"
   }
 }

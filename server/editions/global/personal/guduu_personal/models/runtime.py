@@ -574,6 +574,8 @@ async def _generate(settings, history, text, thread, cancelled=None, name='GuDuu
             # historical exchanges can be evicted before the one-shot run.
             rows=context_budget.assemble(agent.build_system_prompt(text),agent_loop.conversation(history),model_text)
             agent.messages=[Message(**row) for row in rows[1:-1]]
+            # Send the prompt that was fitted above; run() would otherwise rebuild the full one.
+            agent.build_system_prompt=lambda *_args,**_kwargs:rows[0]['content']
             if saved_mail:
                 # Pass the final prose and delivery receipt through unchanged, without an agent tool step.
                 task=asyncio.create_task(llm.ask([Message(**row) for row in rows]))

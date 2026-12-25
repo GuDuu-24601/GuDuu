@@ -2230,7 +2230,7 @@
     "nodeSetup.reportHelp": "The agent sends your activation receipt automatically. Cloud records it separately from live heartbeat status; a manual receipt remains available.",
     "nodeSetup.receipt": "Download activation receipt",
     "nodeSetup.manage": "Open organization management",
-    "region.unavailable": "GuDuu OS is not available in your region."
+    "region.unavailable": "GuDuu is not available in your region."
   },
   "ja": {
     "6 位驗證碼": "6桁の認証コード",
@@ -4463,7 +4463,7 @@
     "nodeSetup.reportHelp": "エージェントが有効化受領書を自動送信します。報告と稼働状態は別に記録されます。受領書も取得できます。",
     "nodeSetup.receipt": "有効化受領書を取得",
     "nodeSetup.manage": "組織管理を開く",
-    "region.unavailable": "GuDuu OS is not available in your region."
+    "region.unavailable": "お住まいの地域では現在 GuDuu をご利用いただけません。"
   },
   "ko": {
     "6 位驗證碼": "6자리 인증 코드",
@@ -6696,7 +6696,7 @@
     "nodeSetup.reportHelp": "에이전트가 활성화 확인서를 자동으로 전송합니다. 보고와 실시간 상태는 별도로 기록되며 확인서를 다운로드할 수 있습니다.",
     "nodeSetup.receipt": "활성화 확인서 다운로드",
     "nodeSetup.manage": "조직 관리 열기",
-    "region.unavailable": "현재 지역에서는 GuDuu OS를 이용할 수 없습니다."
+    "region.unavailable": "현재 지역에서는 GuDuu를 이용할 수 없습니다."
   },
   "zh-TW": {
     "6 位驗證碼": "6 位數驗證碼",
@@ -8929,6 +8929,6 @@
     "nodeSetup.reportHelp": "節點代理會自動提交啟用回執。平台分別記錄啟用回報與即時心跳；亦可下載回執備查。",
     "nodeSetup.receipt": "下載啟用回執",
     "nodeSetup.manage": "進入組織管理",
-    "region.unavailable": "GuDuu OS is not available in your region."
+    "region.unavailable": "你所在的地區目前無法使用 GuDuu。"
   }
 }

@@ -214,7 +214,12 @@ def build_app(config: dict, *, message_delivery: Optional[Any] = None, engine: O
         region_setting = region_configuration(config.get('region_gate'))
     except ValueError as error:
         raise SettingsError(str(error)) from None
-    if region_setting:
+    if region_setting and region_setting['country_database'] is None:
+        if settings.trusted_proxy_count < 1:
+            # Without a proxy the visitor could choose the header.
+            raise SettingsError('region_gate.country_from_proxy needs trusted_proxy_count')
+        region = RegionGate(None, region_setting['blocked_countries'])
+    elif region_setting:
         from guduu_edition_global.geolite_country import open_country_lookup
         try:
             region = RegionGate(open_country_lookup(region_setting['country_database']), region_setting['blocked_countries'])

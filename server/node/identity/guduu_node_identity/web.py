@@ -28,7 +28,7 @@ from .localization import LANGUAGES, normalize_locale, translate
 from .settings import IdentitySettings
 from .store import IdentityStore
 from .login_flow import LoginFlows
-from .region_gate import ENDPOINTS as REGION_ENDPOINTS
+from .region_gate import COUNTRY_HEADER, ENDPOINTS as REGION_ENDPOINTS
 
 SESSION_LIFETIME = timedelta(hours=12)
 # Absolute limit from the last fresh sign-in, independent of cookie refresh.
@@ -313,7 +313,7 @@ def create_app(
             # Sign-in, registration and new authorizations only; signed-in pages are unaffected.
             if request.endpoint not in REGION_ENDPOINTS or (request.method != 'POST' and request.endpoint != 'authorize'):
                 return None
-            country = region_gate.refused(client_ip())
+            country = region_gate.refused(client_ip(), request.headers.get(COUNTRY_HEADER))
             if country is None:
                 return None
             # The country code is the evidence for the decision; nothing else is kept.

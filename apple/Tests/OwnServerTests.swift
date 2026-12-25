@@ -54,6 +54,24 @@ final class OwnServerTests: XCTestCase {
         XCTAssertEqual(OwnServerView.grouped(text).split(separator: "\n").count, 4)
     }
 
+    @MainActor func testGoogleIsOfferedOnAnOwnServerOnlyOnceConfirmed() {
+        XCTAssertTrue(TerminalLoginView.showsGoogle(available: nil, ownServer: false))
+        XCTAssertTrue(TerminalLoginView.showsGoogle(available: false, ownServer: false))
+        XCTAssertFalse(TerminalLoginView.showsGoogle(available: nil, ownServer: true))
+        XCTAssertFalse(TerminalLoginView.showsGoogle(available: false, ownServer: true))
+        XCTAssertTrue(TerminalLoginView.showsGoogle(available: true, ownServer: true))
+    }
+
+    func testOwnServerTextIsTranslatedAndNamesNoHostedProvider() {
+        for key in ["This server's administrator chose the AI model. Your data is processed by that model's provider under its own rules.",
+                    "This server's administrator chose the AI model. GuDuu plans and credits do not apply here."] {
+            XCTAssertFalse(key.contains("Google") || key.contains("Anthropic"))
+            for language in ["zh-Hant", "ja", "ko"] {
+                XCTAssertNotEqual(AuthCopy.interface(key, language: language), key, "\(language): \(key)")
+            }
+        }
+    }
+
     @MainActor func testChoiceIsSavedAndClearedWithItsOwnKeychainEntries() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "own-server-tests"))
         defaults.removePersistentDomain(forName: "own-server-tests")

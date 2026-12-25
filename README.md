@@ -77,7 +77,8 @@ Our main direction. Sovereign AI is planned to keep your private life on hardwar
 - **You decide what is shared.** See exactly what would be sent, to whom and why, then
   approve or refuse.
 
-It is an early experiment and is not part of this release.
+The first version is planned for January 2027. It is in development and is not part of this
+release.
 
 ### Open-source apps
 
@@ -87,7 +88,7 @@ It is an early experiment and is not part of this release.
 ### Also planned
 
 - Sign in to Google, Notion, Slack and other services from a self-hosted server
-- One-command installation for Mac and Linux
+- One-command installation for Mac and Linux, in January 2027
 
 These are plans, and dates may change. See the [roadmap](#roadmap) for the order.
 
@@ -100,7 +101,7 @@ These are plans, and dates may change. See the [roadmap](#roadmap) for the order
 | Mac, iPhone and iPad app, built from source | Source available |
 | Connecting the app to your own server | Available; choose it on the sign-in page |
 | [Installer for your own server](server/distro/private-node/README.md) | Preview; needs Docker, Python 3.12 and an email account for sign-in codes |
-| One-command installer | Not yet |
+| One-command installer | Not yet; planned for January 2027 |
 
 ## Quick start
 
@@ -135,8 +136,8 @@ Do not expose this development setup to the internet: it writes sign-in codes to
 1. Server source and local development setup (this release)
 2. Mac, iPhone and iPad app source (this release)
 3. Windows and Android source (planned for mid-January 2027)
-4. Sovereign AI: a private AI that runs on your own computer
-5. One-command installer for Mac and Linux
+4. Sovereign AI: a private AI that runs on your own computer (first version planned for January 2027)
+5. One-command installer for Mac and Linux (planned for January 2027)
 
 ## Open source and the hosted service
 

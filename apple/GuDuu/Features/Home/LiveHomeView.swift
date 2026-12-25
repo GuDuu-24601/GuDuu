@@ -364,7 +364,7 @@ struct HomeRoomDirectory: View {
                         Button { guard !GuDuuContextDispatcher.swallowsTap else { return }; model.openRoom(room.id); finishSelection() } label: {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    Image(systemName: isPinned(room) ? "pin.fill" : "number")
+                                    Image(systemName: isPinned(room) ? "pin.fill" : room.external ? "globe" : "number")
                                         .frame(width: 38, height: 38).background(Duet.active ? TerminalTheme.selection : Dawn.color(Dawn.tint), in: Circle())
                                     Spacer()
                                     GuDuuUnreadBadgeView(badge: room.badge)
@@ -542,7 +542,7 @@ struct HomeRoomDirectory: View {
                     ForEach(joined) { room in
                         Button { guard !GuDuuContextDispatcher.swallowsTap else { return }; model.openRoom(room.id); finishSelection() } label: {
                             HStack(alignment:.center,spacing:12) {
-                                if direct { HomePeerAvatar(model: model, room: room, size: 44) } else { Image(systemName:"number").frame(width:24).foregroundStyle(TerminalTheme.accent) }
+                                if direct { HomePeerAvatar(model: model, room: room, size: 44) } else { Image(systemName:room.external ? "globe" : "number").frame(width:24).foregroundStyle(TerminalTheme.accent) }
                                 VStack(alignment:.leading,spacing:6) {
                                     Text(model.conversationTitle(room)).font(.system(size:16,weight:room.badge.isUnread ? .semibold : .medium)).lineLimit(1)
                                     Text(room.encrypted ? t("Encrypted conversation") : (room.messages().last?["content"]["body"].text.nonempty ?? t("No messages yet."))).font(.system(size:13)).lineLimit((showsWorkspaces || direct) ? 1 : 2)

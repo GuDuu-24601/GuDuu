@@ -139,7 +139,7 @@ struct CompanionActivity: Equatable {
     }
 }
 
-/// The AI's avatar: the GuDuu face on white, whose expression follows what the AI is doing.
+/// The AI's avatar: the GuDuu face, whose expression follows what the AI is doing.
 struct GuDuuCompanion: View {
     var thinking = false
     var working = false

@@ -411,7 +411,7 @@ struct HomeRoom: Identifiable, Codable, Sendable {
 
     var visible: Bool {
         !content("m.room.create").dictionary.isEmpty && content("m.room.create")["type"].text != "m.space" &&
-        !["friend.v1", "group.v1"].contains(kind) && (kind.isEmpty || ["direct.v1", "personal", "channel"].contains(kind))
+        !["friend.v1", "group.v1"].contains(kind) && (kind.isEmpty || ["direct.v1", "personal", "channel"].contains(kind) || external)
     }
     /// Same owner/bound-identity gate as web personalTaskDispatch. No synthetic AI identity.
     func personalDispatch(me: String, text: String, identities: [NodeJSON]) -> NodeJSON? {
@@ -441,6 +441,9 @@ struct HomeRoom: Identifiable, Codable, Sendable {
         let pair = content("m.room.create")["co.guduu.direct.participants"].items.map(\.text)
         if direct, let peer = pair.first(where: { $0 != me && !$0.isEmpty }) {
             return content("m.room.member",key:peer)["displayname"].text.nonempty ?? "Direct messages"
+        }
+        if external, let peer = externalPeers(me: me).first {
+            return content("m.room.member", key: peer)["displayname"].text.nonempty ?? peer
         }
         let members = state.values.filter { $0["type"].text == "m.room.member" && $0["state_key"].text != me && $0["content"]["membership"].text == "join" }
         return members.first?["content"]["displayname"].text.nonempty ?? (direct ? "Direct messages" : "Channel")

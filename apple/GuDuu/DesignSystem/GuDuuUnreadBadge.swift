@@ -6,7 +6,7 @@ import UIKit
 /// How loudly something unread asks for attention (owner-approved design B, 2026-12-15).
 enum GuDuuUnreadBadge: Equatable, Sendable {
     case none
-    /// Unread activity nobody is waiting on, such as GuDuu's own notices: an accent dot.
+    /// Unread activity nobody is waiting on, such as GuDuu's own notices: a highlight dot.
     case quiet
     /// Something to answer without a count, such as an invitation: a red dot.
     case alert
@@ -43,7 +43,7 @@ struct GuDuuUnreadBadgeView: View {
             case .none:
                 EmptyView()
             case .quiet:
-                dot(TerminalTheme.accent, size: 8)
+                dot(TerminalTheme.highlight, size: 8)
             case .alert:
                 dot(GuDuuBadgeColors.alert, size: 9)
             case .count:

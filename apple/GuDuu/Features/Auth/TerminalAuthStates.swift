@@ -34,19 +34,15 @@ struct TerminalRestoreView: View {
     }
 }
 
-/// Shown while the app opens and restores the saved session: the mark breathes in the middle,
+/// Shown while the app opens and restores the saved session: the face opens its eyes and blinks,
 /// the company name sits at the bottom. The system launch screen before it is the same plain colour.
 struct GuDuuLaunchView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
-    @State private var breathing = false
     var body: some View {
         GeometryReader { geometry in
-            let side: CGFloat = geometry.size.width >= 600 ? 104 : 84
+            let side: CGFloat = geometry.size.width >= 600 ? 168 : 136
             ZStack {
-                GuDuuAppCoin()
-                    .frame(width: side, height: side)
-                    .scaleEffect(breathing ? 1.06 : 0.96)
+                GuDuuFaceView(expression: .waking, diameter: side)
                     .opacity(shown ? 1 : 0)
                 VStack {
                     Spacer()
@@ -59,9 +55,7 @@ struct GuDuuLaunchView: View {
         .background(TerminalTheme.background.ignoresSafeArea())
         .accessibilityElement(children: .ignore).accessibilityLabel("GuDuu")
         .onAppear {
-            withAnimation(.easeOut(duration: 0.35)) { shown = true }
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { breathing = true }
+            withAnimation(.easeOut(duration: 0.2)) { shown = true }
         }
     }
 }

@@ -43,6 +43,16 @@ import XCTest
         XCTAssertEqual(a.mixed(with: b, 1).rightBrow, b.rightBrow)
     }
 
+    func testLaunchStartsClosedThenOpensAndBlinksEarly() {
+        func lid(_ time: Double) -> Double { GuDuuFacePose.moving(.waking, time: time, detailed: true).leftEye.top }
+        XCTAssertEqual(lid(0), -1)
+        XCTAssertEqual(lid(0.5), 1)
+        XCTAssertLessThan(lid(1.14), -0.9)
+        XCTAssertEqual(lid(1.5), 1)
+        // Reduce Motion shows the resting face: eyes open.
+        XCTAssertEqual(GuDuuFacePose.resting(.waking, detailed: true).leftEye.top, 1)
+    }
+
     func testMotionStaysInsideTheAvatar() {
         for face in GuDuuExpression.allCases {
             for step in 0..<600 {

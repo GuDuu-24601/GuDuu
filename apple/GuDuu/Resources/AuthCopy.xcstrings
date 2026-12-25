@@ -80040,6 +80040,528 @@
           }
         }
       }
+    },
+    "Chat with another server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat with another server"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他のサーバーの人とチャット"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 서버 사람과 채팅"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與其他伺服器的人聊天"
+          }
+        }
+      }
+    },
+    "Start a conversation with someone on another GuDuu or Matrix server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a conversation with someone on another GuDuu or Matrix server"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他の GuDuu または Matrix サーバーの人と会話を始めます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 GuDuu 또는 Matrix 서버의 사람과 대화를 시작합니다"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "和其他 GuDuu 或 Matrix 伺服器上的人開始對話"
+          }
+        }
+      }
+    },
+    "Enter the full ID of someone on another GuDuu or Matrix server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the full ID of someone on another GuDuu or Matrix server."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他の GuDuu または Matrix サーバーにいる相手の完全な ID を入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 GuDuu 또는 Matrix 서버에 있는 상대의 전체 ID를 입력하세요."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入對方在其他 GuDuu 或 Matrix 伺服器上的完整 ID。"
+          }
+        }
+      }
+    },
+    "This server only connects to: ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server only connects to: "
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーの接続先："
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버의 연결 대상: "
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台伺服器只連接："
+          }
+        }
+      }
+    },
+    "Start conversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start conversation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を始める"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 시작"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始對話"
+          }
+        }
+      }
+    },
+    "Messages here are kept on every server taking part and cannot be withdrawn from them. AI avatars and your personal AI do not take part.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages here are kept on every server taking part and cannot be withdrawn from them. AI avatars and your personal AI do not take part."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここでのメッセージは参加しているすべてのサーバーに保存され、取り消すことはできません。AI アバターと個人 AI は参加しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이곳의 메시지는 참여하는 모든 서버에 저장되며 취소할 수 없습니다. AI 아바타와 개인 AI는 참여하지 않습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這裡的訊息會保存在所有參與的伺服器上，無法從它們那裡收回。AI 分身和你的個人 AI 不會參與。"
+          }
+        }
+      }
+    },
+    "Block and leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block and leave"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロックして退出"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "차단하고 나가기"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封鎖並離開"
+          }
+        }
+      }
+    },
+    "Block this person?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block this person?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この人をブロックしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사람을 차단할까요?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封鎖這個人？"
+          }
+        }
+      }
+    },
+    "You leave this conversation and no longer see their messages or invitations. Messages already sent stay on their server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You leave this conversation and no longer see their messages or invitations. Messages already sent stay on their server."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話から退出し、相手のメッセージや招待は表示されなくなります。送信済みのメッセージは相手のサーバーに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 대화에서 나가며 상대의 메시지와 초대가 더 이상 보이지 않습니다. 이미 보낸 메시지는 상대 서버에 남습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你會離開這個對話，之後不再看到對方的訊息和邀請。已經送出的訊息仍保存在對方的伺服器上。"
+          }
+        }
+      }
+    },
+    "This conversation or this server's settings changed. Ask again in the conversation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This conversation or this server's settings changed. Ask again in the conversation."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話またはサーバーの設定が変わりました。会話でもう一度依頼してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 대화나 서버 설정이 바뀌었습니다. 대화에서 다시 요청하세요."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個對話或伺服器設定已經變更，請在對話中重新提出。"
+          }
+        }
+      }
+    },
+    "Enter a full ID on another server, such as @name:example.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a full ID on another server, such as @name:example.com."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他のサーバーの完全な ID を入力してください（例：@name:example.com）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 서버의 전체 ID를 입력하세요. 예: @name:example.com."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請輸入其他伺服器上的完整 ID，例如 @name:example.com。"
+          }
+        }
+      }
+    },
+    "This server does not connect to other servers. Its administrator can turn this on in the setup page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server does not connect to other servers. Its administrator can turn this on in the setup page."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーは他のサーバーと接続していません。管理者が設定ページで有効にできます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 다른 서버와 연결되어 있지 않습니다. 관리자가 설정 페이지에서 켤 수 있습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台伺服器沒有開啟與其他伺服器互聯，管理員可以在設定頁開啟。"
+          }
+        }
+      }
+    },
+    "This server's administrator has blocked that server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server's administrator has blocked that server."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーの管理者が相手のサーバーをブロックしています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버 관리자가 상대 서버를 차단했습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台伺服器的管理員已封鎖對方的伺服器。"
+          }
+        }
+      }
+    },
+    "This server only connects to servers its administrator chose, and that server is not one of them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server only connects to servers its administrator chose, and that server is not one of them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーは管理者が選んだサーバーにのみ接続し、相手のサーバーは含まれていません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 관리자가 지정한 서버에만 연결되며 상대 서버는 포함되어 있지 않습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台伺服器只連接管理員指定的伺服器，對方的伺服器不在其中。"
+          }
+        }
+      }
+    },
+    "The other server refused the conversation, or does not connect to this server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The other server refused the conversation, or does not connect to this server."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手のサーバーが会話を拒否したか、このサーバーと接続していません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상대 서버가 대화를 거부했거나 이 서버와 연결되어 있지 않습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對方的伺服器拒絕了對話，或不和這台伺服器互聯。"
+          }
+        }
+      }
+    },
+    "No account with that ID was found on the other server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No account with that ID was found on the other server."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手のサーバーにその ID のアカウントが見つかりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상대 서버에서 해당 ID의 계정을 찾을 수 없습니다."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對方的伺服器上找不到這個 ID 的帳號。"
+          }
+        }
+      }
+    },
+    "Couldn't reach the other server. Check the ID, or try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach the other server. Check the ID, or try again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手のサーバーに接続できません。ID を確認するか、しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상대 서버에 연결할 수 없습니다. ID를 확인하거나 나중에 다시 시도하세요."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連不上對方的伺服器。請檢查 ID，或稍後再試。"
+          }
+        }
+      }
+    },
+    "e.g. @name:example.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. @name:example.com"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例：@name:example.com"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: @name:example.com"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 @name:example.com"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

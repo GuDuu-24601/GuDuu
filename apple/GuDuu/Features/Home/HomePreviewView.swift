@@ -484,9 +484,9 @@ struct HomePreviewView: View {
                         iconButton("square.and.pencil", label: "New conversation") { if let model { Task { await model.openAI(new:true) } } else { draft = "" }; composing = false }
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(">").foregroundStyle(TerminalTheme.accent)
+                        Text(">").foregroundStyle(TerminalTheme.highlight)
                         Text("hello").fontWeight(.semibold)
-                        TerminalCursor(active: !composing).foregroundStyle(TerminalTheme.accent)
+                        TerminalCursor(active: !composing).foregroundStyle(TerminalTheme.highlight)
                     }.font(.system(size: 38, design: .monospaced)).padding(.top, 8)
                     AuthText("Where shall we start today?")
                         .font(.system(size: 23, weight: .medium)).padding(.top, 18)
@@ -803,18 +803,12 @@ struct HomePreviewView: View {
             working: model?.sendingBatch == true || model?.attachmentBusy == true,
             activity: companionActivity,
             stageWidth: Dawn.active ? 72 : width,
-            size: Dawn.active ? 48 : 72,
+            size: Dawn.active ? 60 : 72,
             onOpen: model?.selectedRoom == nil && (model == nil || model?.selectedTab == "Main chat") ? {
                 composing = false
                 dismissQuickMenu()
                 showGoalWorkbench = true
             } : nil)
-            .background {
-                if Duet.active {
-                    Circle().fill(TerminalTheme.background).frame(width: 66, height: 66)
-                        .overlay(Circle().strokeBorder(TerminalTheme.border, lineWidth: 0.8))
-                        .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-                } else if Dawn.active { DawnPearl().frame(width: Dawn.dock, height: Dawn.dock) } }
     }
 
     @ViewBuilder private var header: some View {
@@ -1075,7 +1069,7 @@ struct HomePreviewView: View {
                         HStack(spacing: 10) {
                             Image(systemName: item.isAI ? "sparkles" : "person.crop.circle")
                                 .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(item.isAI ? TerminalTheme.accent : muted)
+                                .foregroundStyle(item.isAI ? TerminalTheme.highlight : muted)
                                 .frame(width: 22)
                             Text("@" + item.displayName)
                                 .font(.system(size: TerminalTypography.readingSize(14), weight: item.isOwnAI ? .semibold : .regular))
@@ -1084,9 +1078,9 @@ struct HomePreviewView: View {
                             if item.isAI {
                                 Text(item.isOwnAI ? (AuthCopy.text("MY AI", language: language)) : "AI")
                                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(TerminalTheme.accent)
+                                    .foregroundStyle(TerminalTheme.ink)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(TerminalTheme.accent.opacity(0.12), in: Capsule())
+                                    .background(TerminalTheme.highlight.opacity(0.2), in: Capsule())
                             }
                             Spacer()
                         }
@@ -1452,8 +1446,7 @@ struct HomePreviewView: View {
     private var conversationPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                GuDuuMark().frame(width: 24, height: 24)
-                Text(Dawn.active ? "GuDuu" : "guduu / spaces").font(Dawn.active ? Dawn.section : .system(size: TerminalTypography.readingSize(13), design: .monospaced))
+                GuDuuWordmark().frame(width: 105, height: 28)
                 Spacer()
                 if wideLayout { sidebarToggle } else { iconButton("xmark", label: "Close menu") { togglePanel(false) } }
             }.padding(.leading, 20).padding(.trailing, 16).padding(.top, 8)

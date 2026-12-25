@@ -111,6 +111,7 @@ struct DuetNavigation: View {
                     let item = vertical ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 3))
                     item {
                         Image(systemName: symbols[index]).font(.system(size: 18)).frame(width: 24, height: 22)
+                            .foregroundStyle(selected == index ? TerminalTheme.highlight : vertical ? TerminalTheme.ink : TerminalTheme.secondary)
                         Text(Duet.labels(language)[index]).font(vertical ? Dawn.desktopUI : .caption.weight(.medium))
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }.padding(.horizontal, vertical ? 14 : 2)

@@ -32,6 +32,10 @@ struct HomeSocialHub: View {
                     row("number", AuthCopy.interface("Join channel", language: language), AuthCopy.interface("Review invitations or enter an invitation code", language: language), "join")
                     Divider().padding(.leading, 58)
                     row("plus.square", AuthCopy.interface("Create channel", language: language), AuthCopy.interface("Create a private space, then invite friends", language: language), "channel")
+                    if model.federation?.on == true {
+                        Divider().padding(.leading, 58)
+                        row("globe", AuthCopy.interface("Chat with another server", language: language), AuthCopy.interface("Start a conversation with someone on another GuDuu or Matrix server", language: language), "external")
+                    }
                 }.background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 18))
                 Button { Task { await model.openAI(new: true); onOpen() } } label: { Label(AuthCopy.interface("New conversation with AI", language: language), systemImage: "square.and.pencil") }.buttonStyle(TerminalActionStyle())
                 row("person.2", AuthCopy.interface("Friends and requests", language: language), AuthCopy.interface("Accept requests and start a direct conversation", language: language), "friends")
@@ -41,6 +45,7 @@ struct HomeSocialHub: View {
             .modifier(TerminalSheetNavigation(title: AuthCopy.interface("inline.SocialViews.Add", language: language)))
             .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) {
                 if page == "join" { HomeJoinChannel(model: model, onOpen: onOpen) }
+                else if page == "external" { HomeExternalStart(model: model, onOpen: onOpen) }
                 else { HomeSocialView(model: model, mode: page ?? "search", onOpen: onOpen) }
             }
             .onAppear { if let initial { page = initial } }
@@ -112,7 +117,8 @@ struct HomeJoinChannel: View {
                 }
                 ForEach(model.roomInvitations.filter { !$0.direct }) { room in
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(room.title(me: model.userID), systemImage: "number").font(.headline)
+                        Label(model.conversationTitle(room), systemImage: room.external ? "globe" : "number").font(.headline)
+                        if room.external { ExternalConversationNotice(language: language) }
                         let inviter = room.state["m.room.member|" + model.userID]?["sender"].text ?? ""
                         if !inviter.isEmpty { Text(AuthCopy.interface("Invited by: ", language: language) + (room.content("m.room.member", key: inviter)["displayname"].text.nonempty ?? inviter)).font(.footnote).foregroundStyle(.secondary) }
                         if room.encrypted { Text(HomeCopy.text("Encrypted conversations are not supported on this device yet.", language: language)).font(.footnote) }

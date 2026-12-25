@@ -143,6 +143,8 @@ enum TerminalTheme {
     static var ink: Color { adaptive(palette.ink) }
     static var secondary: Color { adaptive(palette.secondary) }
     static var accent: Color { adaptive(palette.accent) }
+    /// Unread, current and AI marks. Orange is too light for small text, so labels stay in ink.
+    static var highlight: Color { Dawn.active ? GuDuuBrand.orange : accent }
     static var selection: Color { adaptive(palette.selection) }
     static var success: Color { adaptive(palette.success) }
     static var warning: Color { adaptive(palette.warning) }

@@ -29,7 +29,7 @@ func save(_ svg: String, _ name: String) throws {
 }
 let ns = "xmlns=\"http://www.w3.org/2000/svg\""
 try save("<svg \(ns) viewBox=\"0 0 104 72\">\(mark(blue, brow: orange, transform: "translate(52 43)"))</svg>", "guduu-mark.svg")
-try save("<svg \(ns) viewBox=\"0 0 142 142\"><rect width=\"142\" height=\"142\" rx=\"32\" fill=\"\(blue)\"/>\(mark("#fff", brow: orange, transform: "translate(71 78)"))</svg>", "guduu-icon.svg")
+try save("<svg \(ns) viewBox=\"0 0 142 142\"><rect width=\"142\" height=\"142\" rx=\"32\" fill=\"#fff\"/>\(mark(blue, brow: orange, transform: "translate(71 78)"))</svg>", "guduu-icon.svg")
 let letters = "M43 -23.5A25.5 25.5 0 1 0 50.5 -5.5H31M70.5 -9V3a17 17 0 0 0 34 0V-9M124.5 -31V20H134.5A25.5 25.5 0 0 0 134.5 -31ZM180 -9V3a17 17 0 0 0 34 0V-9M234 -9V3a17 17 0 0 0 34 0V-9M188 -31h18"
 for (name, ink) in [("guduu-wordmark.svg", blue), ("guduu-wordmark-dark.svg", "#fff")] {
     try save("<svg \(ns) viewBox=\"0 0 284 76\"><g transform=\"translate(8 44)\" fill=\"none\" stroke-width=\"12\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke=\"\(ink)\" d=\"\(letters)\"/><path stroke=\"\(orange)\" d=\"M239 -32Q252 -25 264 -34\"/></g></svg>", name)
@@ -62,7 +62,7 @@ func icon(_ size: Int, background: String, body: String, brow: String, to path: 
     CGImageDestinationAddImage(destination, ctx.makeImage()!, nil)
     precondition(CGImageDestinationFinalize(destination))
 }
-icon(1024, background: blue, body: "#fff", brow: orange, to: "AppIcon.appiconset/app-icon.png")
+icon(1024, background: "#fff", body: blue, brow: orange, to: "AppIcon.appiconset/app-icon.png")
 icon(1024, background: night, body: "#fff", brow: orange, to: "AppIcon.appiconset/app-icon-dark.png")
 icon(1024, background: "#000", body: "#fff", brow: "#B8B8B8", to: "AppIcon.appiconset/app-icon-tinted.png")
-icon(512, background: blue, body: "#fff", brow: orange, to: "AppCoin.imageset/app-coin.png")
+icon(512, background: "#fff", body: blue, brow: orange, to: "AppCoin.imageset/app-coin.png")

@@ -4859,8 +4859,8 @@ final class DawnChapterTests: XCTestCase {
         XCTAssertEqual(Dawn.coverWidth(1024), 184)
         XCTAssertEqual(Dawn.palette.background.1, 0xFAF8F5)
         XCTAssertEqual(Dawn.palette.background.0, 0x15130F)
-        XCTAssertEqual(Dawn.palette.button.0, 0xF3EEE6)
-        XCTAssertEqual(Dawn.palette.buttonInk.1, 0xFAF8F5)
+        XCTAssertEqual(Dawn.palette.button.0, 0x5AA5FF)
+        XCTAssertEqual(Dawn.palette.buttonInk.1, 0xFFFFFF)
     }
 
     @MainActor func testRulerUsesRealDayLength() throws {
@@ -4914,6 +4914,7 @@ final class DuetLayoutTests: XCTestCase {
             XCTAssertEqual(Set(Duet.labels(locale)).count, 3)
         }
         XCTAssertEqual(Duet.palette.background.1, 0xF9F9F7)
+        XCTAssertEqual(Duet.palette.button.1, 0x005EC8)
         XCTAssertNotEqual(Duet.palette.ink.0, Duet.palette.selection.0)
         XCTAssertNotEqual(Duet.palette.ink.1, Duet.palette.selection.1)
     }

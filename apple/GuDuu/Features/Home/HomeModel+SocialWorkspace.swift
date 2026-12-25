@@ -88,6 +88,17 @@ extension HomeModel {
         } catch { socialError = describe(error) }
     }
     private func saveCreations() throws { try store.save(creationReceipts,account:scope + "|creations") }
+    /// An external conversation, created at most once per person (see HomeModel+External).
+    func createExternalRoom(user: String, body: [String: NodeJSON]) async throws -> String {
+        try await createOnce(key: "external:" + user,
+                             content: ["m.federate": .bool(true), "co.guduu.kind": .string("external.v1"),
+                                       "co.guduu.external.participants": .array([.string(userID), .string(user)])],
+                             body: body, requestKey: "co.guduu.external.request")
+    }
+    /// Drop the creation receipt of a room that was removed again.
+    func forgetCreation(_ key: String) throws {
+        creationReceipts.removeValue(forKey: key); try saveCreations()
+    }
     private func createOnce(key:String,content:[String:NodeJSON],body:[String:NodeJSON],requestKey:String) async throws -> String {
         // Matrix createRoom has no idempotency key. Keep a durable receipt across ambiguous failures.
         if let receipt = creationReceipts[key] {
@@ -1460,6 +1471,15 @@ extension HomeModel {
                     .object(["room": .string($0.room), "name": .string($0.name), "delete": .bool($0.delete)])
                 })])
             }
+            // After the channel actions: external conversations with people on other servers, so Main AI
+            // can list them and propose starting one or blocking someone, each confirmed on this device.
+            if ai["runtime"]["external_conversations_version"].number >= 1, federation != nil,
+               fields["actions", default: .null].items.suffix(NativeChannelCommand.intents.count).map(\.text) == NativeChannelCommand.intents {
+                fields["actions"] = .array(fields["actions", default: .null].items + NativeExternalCommand.intents.map(NodeJSON.string))
+                fields["external"] = .object(["version": .number(1), "items": .array(nativeExternalConversations().map {
+                    .object(["room": .string($0.room), "name": .string($0.name), "peer": .string($0.peer)])
+                })])
+            }
             let allowed = ["status", "target", "action", "setting", "value"]
             if case .object(let receipt) = nativeLastReceipt {
                 fields["last_receipt"] = .object(receipt.filter { allowed.contains($0.key) })
@@ -1593,6 +1613,37 @@ extension HomeModel {
                 guard done, rooms[command.room] == nil else { throw NativeAppCapabilities.Failure.verificationFailed }
                 guard selectedRoom == nil, ai["thread"].text == expectedThread else { throw NativeAppCapabilities.Failure.stale }
                 result = .object(["status": .string("verified"), "summary": .string(command.delete ? "Channel deleted and verified." : "Left the channel and verified.")])
+            case "app.external_start":
+                guard federation != nil else { throw NativeAppCapabilities.Failure.invalid }
+                let command = try NativeExternalCommand(intent: intent, params: p)
+                await sync(force: true)
+                try check()
+                guard selectedRoom == nil, ai["thread"].text == expectedThread, params["context"]?.text == nativeActionContext,
+                      !socialBusy, let user = command.user, HomeFederation.externalUser(user, me: userID) == user
+                else { throw NativeAppCapabilities.Failure.stale }
+                // Consume before the write. A lost response must never leave a replayable card.
+                nativeActionContext = UUID().uuidString
+                let opened = await startExternal(user)
+                try check()
+                guard let id = opened, let room = rooms[id], room.external,
+                      ["invite", "join"].contains(room.content("m.room.member", key: user)["membership"].text)
+                else { throw NativeAppCapabilities.Failure.verificationFailed }
+                result = .object(["status": .string("verified"), "summary": .string("External conversation started and the invitation verified.")])
+            case "app.external_block":
+                guard federation != nil else { throw NativeAppCapabilities.Failure.invalid }
+                let command = try NativeExternalCommand(intent: intent, params: p)
+                await sync(force: true)
+                try check()
+                // Still joined, same name and same person as Main AI saw.
+                guard selectedRoom == nil, ai["thread"].text == expectedThread, params["context"]?.text == nativeActionContext,
+                      !socialBusy, let current = nativeExternalConversations().first(where: { $0.room == command.room }),
+                      current.name == command.name, current.peer == command.peer else { throw NativeAppCapabilities.Failure.stale }
+                nativeActionContext = UUID().uuidString
+                let done = await blockExternal(current.room)
+                try check()
+                guard done, rooms[current.room] == nil else { throw NativeAppCapabilities.Failure.verificationFailed }
+                guard selectedRoom == nil, ai["thread"].text == expectedThread else { throw NativeAppCapabilities.Failure.stale }
+                result = .object(["status": .string("verified"), "summary": .string("Blocked, left the conversation and verified.")])
             case "app.idea_add":
                 guard Set(p.keys) == ["text"], case .string(let text) = p["text"], !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       text.count <= 4000 else { throw NativeAppCapabilities.Failure.invalid }
@@ -1704,7 +1755,8 @@ extension HomeModel {
     /// created and may delete. Workspace channels can only be left.
     func nativeChannels() -> [(room: String, name: String, delete: Bool)] {
         rooms.values.compactMap { room -> (room: String, name: String, delete: Bool)? in
-            guard room.canLeaveChannel(me: userID), Self.isNativeChannelID(room.id) else { return nil }
+            // External conversations are reported on their own list, with their own actions.
+            guard room.canLeaveChannel(me: userID), !room.external, Self.isNativeChannelID(room.id) else { return nil }
             let title = room.title(me: userID).trimmingCharacters(in: .whitespacesAndNewlines)
             let name = String(String.UnicodeScalarView(title.unicodeScalars.prefix(80))).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }

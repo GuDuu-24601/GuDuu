@@ -164,14 +164,18 @@ struct HomeJoinChannel: View {
 
 #if targetEnvironment(macCatalyst)
 struct SocialCodeScanner: View {
+    /// What to do instead when the camera cannot be used.
+    var unavailable: String? = nil
     let found: (String) -> Void
     var body: some View {
-        ContentUnavailableView(AuthCopy.text("掃描二維碼", language: AuthCopy.language), systemImage: "qrcode.viewfinder", description: Text(AuthCopy.text("目前無法使用相機。請返回輸入 GuDuu 號或貼上邀請連結。", language: AuthCopy.language)))
+        ContentUnavailableView(AuthCopy.text("掃描二維碼", language: AuthCopy.language), systemImage: "qrcode.viewfinder", description: Text(unavailable ?? AuthCopy.text("目前無法使用相機。請返回輸入 GuDuu 號或貼上邀請連結。", language: AuthCopy.language)))
             .modifier(TerminalSheetNavigation(title: AuthCopy.text("掃描二維碼", language: AuthCopy.language)))
     }
 }
 #else
 struct SocialCodeScanner: View {
+    /// What to do instead when the camera cannot be used.
+    var unavailable: String? = nil
     let found: (String) -> Void
     @State private var permitted = false
     @State private var checked = false
@@ -180,7 +184,7 @@ struct SocialCodeScanner: View {
             if permitted && DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                 SocialScannerCamera(found: found).ignoresSafeArea(edges: .bottom)
             } else {
-                ContentUnavailableView(AuthCopy.text("掃描二維碼", language: AuthCopy.language), systemImage: "qrcode.viewfinder", description: Text(checked ? AuthCopy.text("目前無法使用相機。請返回輸入 GuDuu 號或貼上邀請連結。", language: AuthCopy.language) : AuthCopy.text("正在檢查相機權限…", language: AuthCopy.language)))
+                ContentUnavailableView(AuthCopy.text("掃描二維碼", language: AuthCopy.language), systemImage: "qrcode.viewfinder", description: Text(checked ? unavailable ?? AuthCopy.text("目前無法使用相機。請返回輸入 GuDuu 號或貼上邀請連結。", language: AuthCopy.language) : AuthCopy.text("正在檢查相機權限…", language: AuthCopy.language)))
             }
         }.modifier(TerminalSheetNavigation(title: AuthCopy.text("掃描二維碼", language: AuthCopy.language)))
             .task {

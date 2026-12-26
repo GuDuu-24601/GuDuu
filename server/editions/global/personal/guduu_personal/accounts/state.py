@@ -6,6 +6,7 @@ import time
 from guduu_personal.search import cloud_browser_live
 from guduu_personal.execution import evidence_guard
 from guduu_personal.chat import contract
+from guduu_personal.accounts import federation_state
 
 
 def bind_snapshot(host):
@@ -464,6 +465,7 @@ def bind_snapshot(host):
                 "terminal_local_version": 1,
                 "skins_version": 1,
                 "channel_actions_version": 1,
+                **federation_state.runtime(),
                 "current_conversation_send": host.privacy_tasks.enabled(),
                 "private_context_send": host.privacy_tasks.enabled(),
                 "room_memory": host.ROOM_MEMORY_SUPPORTED,

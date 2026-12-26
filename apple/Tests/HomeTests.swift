@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import CryptoKit
 import XCTest
+import WebKit
 import AVFoundation
 import UIKit
 import SwiftUI
@@ -1638,6 +1639,70 @@ private final class DevicePairFixtureProtocol: URLProtocol, @unchecked Sendable 
         XCTAssertNil(first); XCTAssertNil(retry)
         XCTAssertEqual(recorder.created().count,1)
         XCTAssertEqual(recorder.snapshot().filter { $0.url?.path == "/_matrix/media/v3/upload" }.count,1)
+    }
+    @MainActor func testLongPressOnAMessageLeavesThePetalMenuToOpen() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        func owner(_ view: some View) throws -> GuDuuAnchorView {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 390, height: 300)
+            window.rootViewController = UIHostingController(rootView: view.frame(width: 390, height: 300))
+            window.isHidden = false
+            window.layoutIfNeeded()
+            defer { window.isHidden = true }
+            return try XCTUnwrap(GuDuuAnchorView.owner(at: CGPoint(x: 195, y: 150), in: window))
+        }
+        let reply = ConversationMessage(value: String(repeating: "A reply long enough to cover the middle. ", count: 4),
+                                        own: false, label: "GuDuu", language: "en", richText: true)
+        XCTAssertFalse(try owner(reply).opensByTouch, "Right click still offers copy; a finger's hold opens the petals")
+        XCTAssertTrue(try owner(Color.red.guduuContextMenu { Button("Rename") {} }).opensByTouch, "Other rows keep their menu")
+    }
+
+    func testOnlyLongCardTextScrolls() {
+        XCTAssertFalse(ChatCardText.scrolls("To: ann@example.invalid\nThanks"))
+        XCTAssertTrue(ChatCardText.scrolls(String(repeating: "line\n", count: 12)))
+        XCTAssertTrue(ChatCardText.scrolls(String(repeating: "確認內容", count: 60)))
+        XCTAssertFalse(ChatCardText.scrolls(String(repeating: "確認內容", count: 20)))
+    }
+
+    func testShortRepliesHugTheirTextAndStructuredOnesFillTheColumn() {
+        XCTAssertTrue(ConversationMarkdown.hugs("Sent. Anything else?"))
+        XCTAssertTrue(ConversationMarkdown.hugs("Two things:\n- One\n- Two"))
+        XCTAssertFalse(ConversationMarkdown.hugs("| A | B |\n|---|---|\n| 1 | 2 |"))
+        XCTAssertFalse(ConversationMarkdown.hugs("```\nmake build\n```"))
+        XCTAssertFalse(ConversationMarkdown.hugs(String(repeating: "A long answer. ", count: 120)))
+    }
+
+    func testSidebarClosesOnlyForASidewaysSwipeToTheLeft() {
+        XCTAssertEqual(HomeDrawer.axis(CGSize(width: -6, height: 2)), .undecided)
+        XCTAssertEqual(HomeDrawer.axis(CGSize(width: -14, height: 5)), .closing)
+        XCTAssertEqual(HomeDrawer.axis(CGSize(width: -12, height: 14)), .ignored, "Scrolling the list never closes it")
+        XCTAssertEqual(HomeDrawer.axis(CGSize(width: 14, height: 2)), .ignored)
+
+        XCTAssertFalse(HomeDrawer.closes(width: 330, translation: -40, velocity: 0), "A small slow pull springs back")
+        XCTAssertTrue(HomeDrawer.closes(width: 330, translation: -120, velocity: 0))
+        XCTAssertTrue(HomeDrawer.closes(width: 330, translation: -30, velocity: -900), "A short quick flick closes")
+        XCTAssertFalse(HomeDrawer.closes(width: 330, translation: -200, velocity: 900), "Moving back before letting go keeps it open")
+    }
+
+    func testSidebarHeadingShowsUnreadConversationsBelowTheLimit() {
+        XCTAssertEqual(SidebarRooms.badge(hidden: [], invited: false), .none)
+        XCTAssertEqual(SidebarRooms.badge(hidden: [.none, .quiet], invited: false), .quiet)
+        XCTAssertEqual(SidebarRooms.badge(hidden: [.quiet], invited: true), .alert)
+        XCTAssertEqual(SidebarRooms.badge(hidden: [.count(2), .quiet, .count(3)], invited: true), .count(5))
+    }
+
+    func testDecliningAWorkspaceOnlyLeavesThatInvitation() async throws {
+        recorder.clear()
+        let model = HomeModel(userID:"@me:test",deviceID:UUID().uuidString,api:api(),store:CredentialStore(service:UUID().uuidString))
+        var joined = try editableWorkspace(); joined.invited = false
+        var invited = try editableWorkspace(); invited.invited = true
+        model.rooms["!editable:test"] = joined
+        _ = await model.declineWorkspace("!editable:test")
+        XCTAssertFalse(recorder.snapshot().contains { $0.url?.path.hasSuffix("/leave") == true }, "A joined workspace is never left from an invitation")
+        model.rooms["!editable:test"] = invited
+        XCTAssertEqual(model.workspaceInvitations.map(\.id), ["!editable:test"])
+        _ = await model.declineWorkspace("!editable:test")
+        XCTAssertEqual(recorder.snapshot().filter { $0.url?.path == "/_matrix/client/v3/rooms/!editable:test/leave" }.count, 1)
     }
     func testWorkspaceUnknownCreationDoesNotReplay() async {
         recorder.clear()
@@ -3987,6 +4052,75 @@ private final class IdeasFixtureProtocol: URLProtocol, @unchecked Sendable {
         let second = model(); await second.refreshIdeas()
         XCTAssertEqual(second.ideas[0].goal?.id,goal); XCTAssertEqual(second.ideas[0].state,"converted")
     }
+    func testIdeaSearchLooksThroughEveryListAndGoalTitles() {
+        let goal = HomeIdeaGoal(id: UUID(), title: "Read every week", milestones: [])
+        let inbox = HomeIdea(id: UUID(), text: "Pottery class", created: Date())
+        var aside = HomeIdea(id: UUID(), text: "Share pottery tools", created: Date()); aside.stage = "aside"
+        var converted = HomeIdea(id: UUID(), text: "Notes for friends", created: Date()); converted.stage = "converted"; converted.goal = goal
+        let all = [inbox, aside, converted]
+        XCTAssertEqual(HomeIdea.matching(all, stage: "inbox", query: "  ").map(\.id), [inbox.id])
+        XCTAssertEqual(HomeIdea.matching(all, stage: "converted", query: "").map(\.id), [converted.id])
+        XCTAssertEqual(HomeIdea.matching(all, stage: "inbox", query: " POTTERY ").map(\.id), [inbox.id, aside.id])
+        XCTAssertEqual(HomeIdea.matching(all, stage: "inbox", query: "every week").map(\.id), [converted.id])
+        XCTAssertTrue(HomeIdea.matching(all, stage: "inbox", query: "garden").isEmpty)
+    }
+    func testGoalSummaryNamesTheNextStepAndWhoMustAct() {
+        let first = HomeGoalMilestone(id: UUID(), title: "Pick", completed: true, owner: "user")
+        let second = HomeGoalMilestone(id: UUID(), title: "Write", completed: false, owner: "user", dependencies: [first.id])
+        let third = HomeGoalMilestone(id: UUID(), title: "Format", completed: false, owner: "ai", dependencies: [second.id])
+        var goal = HomeIdeaGoal(id: UUID(), title: "Notes", milestones: [first, third, second], status: "active")
+        XCTAssertEqual(goal.nextStep?.id, second.id); XCTAssertTrue(goal.needsUser); XCTAssertFalse(goal.awaitsConfirmation)
+        XCTAssertEqual(GoalStatusText.label(goal, language: "en"), "Needs your action")
+        goal.status = "paused"
+        XCTAssertFalse(goal.needsUser); XCTAssertEqual(GoalStatusText.toggle(goal, language: "en"), "Resume goal")
+        goal.status = "active"; goal.milestones = [first]
+        XCTAssertNil(goal.nextStep); XCTAssertTrue(goal.awaitsConfirmation); XCTAssertFalse(goal.needsUser)
+        goal.milestones = [HomeGoalMilestone(id: UUID(), title: "Read", completed: false, owner: "ai")]
+        XCTAssertFalse(goal.needsUser); XCTAssertEqual(GoalStatusText.label(goal, language: "en"), "In progress")
+        goal.milestones = []; XCTAssertFalse(goal.awaitsConfirmation)
+    }
+    func testGoalBlockerNeverShowsABareCode() {
+        for language in ["en", "zh-Hant", "ja", "ko"] {
+            XCTAssertFalse(GoalStatusText.blocker("CAPABILITY_NOT_RELEASED", language: language).contains("_"))
+        }
+        XCTAssertEqual(GoalStatusText.blocker("Waiting for Lin's reply", language: "en"), "Waiting for Lin's reply")
+    }
+    func testReopeningAStepSavesItOnceAndRefusesAnUnfinishedStep() async throws {
+        ideasFixture.reset(); let m = model(); defer { m.shutdown() }
+        m.addIdea("Read more"); await m.refreshIdeas()
+        let converted = await m.updateIdea(m.ideas[0], goalTitle: "Read every week"); XCTAssertTrue(converted)
+        let step = HomeGoalMilestone(id: UUID(), title: "Pick a book", completed: false)
+        let added = await m.saveMilestone(m.ideas[0], milestone: step); XCTAssertTrue(added)
+        do { try await m.reopenManualGoalStep(m.ideas[0], step: m.ideas[0].goal!.steps[0]); XCTFail("Not finished") } catch {}
+        try await m.goalAction(m.ideas[0], fields: ["action": .string("personal_ideas"), "mode": .string("milestone"), "milestone_id": .string(step.id.uuidString.lowercased()), "title": .string(step.title), "completed": .bool(true)])
+        XCTAssertEqual(m.ideas[0].goal?.steps.first?.completed, true)
+        let before = ideasFixture.counts().1
+        try await m.reopenManualGoalStep(m.ideas[0], step: m.ideas[0].goal!.steps[0])
+        XCTAssertEqual(m.ideas[0].goal?.steps.first?.completed, false)
+        XCTAssertEqual(ideasFixture.counts().1, before + 1)
+    }
+    func testOnlyUserReportedStepsWithoutFinishedFollowersCanBeReopened() {
+        let first = HomeGoalMilestone(id: UUID(), title: "Pick", completed: true, owner: "user")
+        let second = HomeGoalMilestone(id: UUID(), title: "Write", completed: true, dependencies: [first.id])
+        let verified = HomeGoalMilestone(id: UUID(), title: "Read", completed: true, owner: "ai")
+        let open = HomeGoalMilestone(id: UUID(), title: "Send", completed: false, owner: "user")
+        let goal = HomeIdeaGoal(id: UUID(), title: "Notes", milestones: [first, second, verified, open], status: "completed")
+        XCTAssertFalse(HomeModel.canReopenManually(first, in: goal))
+        XCTAssertTrue(HomeModel.canReopenManually(second, in: goal))
+        XCTAssertFalse(HomeModel.canReopenManually(verified, in: goal))
+        XCTAssertFalse(HomeModel.canReopenManually(open, in: goal))
+        XCTAssertFalse(HomeModel.canReopenManually(second, in: nil))
+    }
+    func testIdeaConversationReportsWhenMainAIIsBusyAndKeepsTheDraft() async {
+        ideasFixture.reset(); let m = model(); defer { m.shutdown() }
+        m.selectedTab = "Ideas"; m.writeDraft("Unsent"); m.busy = true
+        let refused = await m.prepareConversationIntent("Discuss this idea")
+        XCTAssertFalse(refused); XCTAssertEqual(m.draft, "Unsent"); XCTAssertEqual(m.selectedTab, "Ideas")
+        m.busy = false
+        let opened = await m.prepareConversationIntent("Discuss this idea")
+        XCTAssertTrue(opened); XCTAssertEqual(m.draft, "Unsent\n\nDiscuss this idea"); XCTAssertEqual(m.selectedTab, "Main chat")
+        XCTAssertEqual(ideasFixture.counts().1, 0)
+    }
     func testLostConversionReadsBackWithoutReplay() async {
         ideasFixture.reset("lost"); let m = model(); m.addIdea("Draft"); await m.refreshIdeas()
         let success = await m.updateIdea(m.ideas[0],goalTitle:"My goal")
@@ -4390,6 +4524,29 @@ final class FilePreviewTests: XCTestCase {
         XCTAssertEqual(PreviewContent.text("中文".data(using: .utf16)!), "中文")
         XCTAssertNil(PreviewContent.text(Data([0xff,0x00,0x81])))
     }
+    func testThumbnailsForPicturesAndTextButNotForDamagedOrAudioFiles() async throws {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 400)).pngData { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 800, height: 400)) }
+        let rendered = try await FileThumbnail.render(png, ext: "PNG")
+        let picture = try XCTUnwrap(rendered.flatMap { UIImage(data: $0) })
+        XCTAssertEqual(picture.size.width / picture.size.height, 2, accuracy: 0.02)
+        XCTAssertLessThanOrEqual(picture.size.width, FileThumbnail.side * 6)
+        let note = try await FileThumbnail.render(Data("# Plan\n- one".utf8), ext: "md")
+        XCTAssertNotNil(note)
+        for (bytes, ext) in [(Data("broken".utf8), "png"), (Data("broken".utf8), "pdf"), (Data("broken".utf8), "mp4"), (Data(" \n".utf8), "txt"), (png, "wav"), (png, "zip")] {
+            let none = try await FileThumbnail.render(bytes, ext: ext)
+            XCTAssertNil(none, ext)
+        }
+    }
+    func testFileTypesHaveDistinctIcons() {
+        let symbols = ["png", "mp4", "wav", "pdf", "docx", "xlsx", "pptx", "md", "json", "txt", "zip", "unknown"].map(FileThumbnail.symbol)
+        XCTAssertEqual(Set(symbols).count, symbols.count)
+        for symbol in symbols { XCTAssertNotNil(UIImage(systemName: symbol), symbol) }
+        XCTAssertEqual(FileThumbnail.symbol("JPG"), "photo")
+    }
+    @MainActor func testOfficePreviewNetworkBlockCompiles() async throws {
+        let list = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "test-office-offline", encodedContentRuleList: OfficePreviewRules.offline)
+        XCTAssertNotNil(list)
+    }
     func testLibraryBytesRejectWrongScopeNameAndCorruption() throws {
         var item: [String: NodeJSON] = ["thread":.string("thread"),"turn":.string("turn"),"kind":.string("files"),"index":.number(0),"name":.string("note.md"),"original_name":.string("note.md"),"rendition":.string("original"),"size":.number(5),"encoding":.string("base64"),"content":.string("aGVsbG8="),"digest":.string("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")]
         func read() throws -> Data { try PreviewContent.libraryBytes(.object(["library_download":.object(item)]), thread:"thread",turn:"turn",kind:"files",index:0,name:"note.md").1 }
@@ -4625,6 +4782,25 @@ final class ReviewLowPriorityTests: XCTestCase {
         let b: NodeJSON = .object(["id": .string("1"), "source_id": .string("youtube")])
         XCTAssertNotEqual(HomeModel.feedIdentity(a), HomeModel.feedIdentity(b))
         XCTAssertEqual(HomeModel.orderFeed([a, b], mode: "latest").count, 2)
+    }
+
+    func testLibraryNeverClaimsNothingWhileOlderConversationsRemain() {
+        for filter in ["all", "generated", "uploads", "saved"] {
+            XCTAssertEqual(HomeModel.libraryEmpty(filter: filter, searching: false, hasMore: true).title, "Nothing in your recent conversations")
+        }
+        XCTAssertEqual(HomeModel.libraryEmpty(filter: "all", searching: true, hasMore: true).title, "Nothing in your recent conversations")
+        XCTAssertEqual(HomeModel.libraryEmpty(filter: "all", searching: true, hasMore: false).title, "No matching resources")
+        let endings = ["all", "generated", "uploads", "saved", String(repeating: "a", count: 32)].map { HomeModel.libraryEmpty(filter: $0, searching: false, hasMore: false).title }
+        XCTAssertEqual(Set(endings).count, 5, "Each filter explains its own empty list")
+    }
+    func testLibraryFoldersSortByNameAndHeadingIsNotRepeated() {
+        let folders: [NodeJSON] = [("1", "Travel"), ("2", "invoices"), ("3", "Work")].map { .object(["id": .string($0.0), "name": .string($0.1)]) }
+        XCTAssertEqual(HomeModel.libraryFolders(folders).map { $0["name"].text }, ["invoices", "Travel", "Work"])
+        let cut = HomeModel.libraryHeading(title: "Return only the deadline weekday fr", excerpt: "Return only the deadline weekday from the file.")
+        XCTAssertEqual(cut.title, "Return only the deadline weekday from the file."); XCTAssertEqual(cut.excerpt, "")
+        let named = HomeModel.libraryHeading(title: "Kyoto", excerpt: "Plan three days.")
+        XCTAssertEqual(named.title, "Kyoto"); XCTAssertEqual(named.excerpt, "Plan three days.")
+        XCTAssertEqual(HomeModel.libraryHeading(title: "", excerpt: "Draw a poster").title, "Draw a poster")
     }
 
     func testLibraryRowsKeyByTurnNotPosition() {

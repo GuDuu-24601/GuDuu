@@ -13,12 +13,25 @@ from .number_registry import NumberRegistry
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['initialize','legacy','issue','import'])
+    parser.add_argument('action', choices=['initialize','legacy','issue','import','give','rebind'])
     parser.add_argument('--registry'); parser.add_argument('--key'); parser.add_argument('--node')
     parser.add_argument('--input'); parser.add_argument('--output'); parser.add_argument('--batch')
     parser.add_argument('--count',type=int,default=1000)
+    parser.add_argument('--numbers', help='give: comma-separated numbers kept in the ledger')
+    parser.add_argument('--address'); parser.add_argument('--number'); parser.add_argument('--reason')
     args = parser.parse_args()
-    if args.action == 'import':
+    if args.action == 'rebind':
+        # Run on the node: optionally install the signed batch that holds the number, then
+        # move the account to it. The old number is frozen for 90 days.
+        from .serve import load_config,engine_from_config
+        from .number_pool import install_pool,rebind
+        config = load_config(os.environ['GUDUU_IDENTITY_CONFIG'])
+        engine = engine_from_config(config)
+        if args.input:
+            install_pool(engine, json.loads(Path(args.input).read_text()), config['server_name'], bytes.fromhex(Path(args.key).read_text().strip()))
+        old = rebind(engine, args.address, args.number, args.reason or '')
+        print('Number changed from %s to %s' % (old, args.number))
+    elif args.action == 'import':
         from .serve import load_config,engine_from_config
         from .number_pool import install_pool
         config = load_config(os.environ['GUDUU_IDENTITY_CONFIG'])
@@ -40,6 +53,10 @@ def main():
             data=json.loads(Path(args.input).read_text())
             if data['node'] != args.node: raise ValueError('NODE_MISMATCH')
             registry.register_legacy(args.node,data['rows'])
+        elif args.action == 'give':
+            numbers = [n.strip() for n in (args.numbers or '').split(',') if n.strip()]
+            envelope=registry.give_kept(args.node,args.batch,numbers,Path(args.key).read_bytes())
+            Path(args.output).write_text(json.dumps(envelope))
         elif args.action == 'issue':
             envelope=registry.issue(args.node,args.batch,args.count,Path(args.key).read_bytes())
             Path(args.output).write_text(json.dumps(envelope))

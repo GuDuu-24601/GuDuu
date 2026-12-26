@@ -535,7 +535,10 @@ struct VoiceHistoryCard: View {
                 }.buttonStyle(.plain).disabled(loading)
                     .accessibilityLabel(playing ? "Pause voice message" : "Play voice message")
                 if !content["co.guduu.transcript"].text.isEmpty {
-                    Text(content["co.guduu.transcript"].text).textSelection(.enabled)
+                    HStack(alignment: .bottom, spacing: 0) {
+                        Text(content["co.guduu.transcript"].text).conversationText().frame(maxWidth: .infinity, alignment: .leading)
+                        CopyButton(value: content["co.guduu.transcript"].text, size: 14).padding(.vertical, -12).padding(.trailing, -14)
+                    }
                 }
                 if failure { Text(AuthCopy.text("無法播放，請稍後重試。", language: AuthCopy.language)).font(.caption).foregroundStyle(TerminalTheme.error) }
             }.padding(14).frame(maxWidth:280).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Duet.active ? Duet.radius : 12))

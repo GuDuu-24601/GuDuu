@@ -40,9 +40,10 @@ final class OwnServerTests: XCTestCase {
     }
 
     func testCopyComesFromTheStringCatalogInEveryLanguage() {
-        XCTAssertEqual(OwnServerCopy.text("entry", "zh-Hant"), "連接自己的伺服器")
-        XCTAssertEqual(OwnServerCopy.text("entry", "en"), "Connect to your own server")
-        XCTAssertEqual(OwnServerCopy.text("entry", "ja"), "自分のサーバーに接続")
+        XCTAssertEqual(OwnServerCopy.text("officialShort", "zh-Hant"), "GuDuu 官方")
+        XCTAssertEqual(OwnServerCopy.text("chooseServer", "en"), "Choose server")
+        XCTAssertEqual(OwnServerCopy.text("switch", "ja"), "切り替え")
+        XCTAssertEqual(OwnServerCopy.text("emailOnly", "zh-Hant"), "此伺服器只能用電子郵件或 GuDuu 號碼登入。")
         XCTAssertEqual(OwnServerCopy.text("error.notGuDuu", "ko"), "이 주소는 GuDuu 자체 호스팅 서버가 아니거나 설치 버전이 너무 오래되었습니다.")
     }
 
@@ -52,6 +53,11 @@ final class OwnServerTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("00:01:02:"))
         XCTAssertEqual(text.count, 32 * 3 - 1)
         XCTAssertEqual(OwnServerView.grouped(text).split(separator: "\n").count, 4)
+    }
+
+    @MainActor func testAppleIsHiddenOnAnOwnServer() {
+        XCTAssertTrue(TerminalLoginView.showsApple(ownServer: false))
+        XCTAssertFalse(TerminalLoginView.showsApple(ownServer: true))
     }
 
     @MainActor func testGoogleIsOfferedOnAnOwnServerOnlyOnceConfirmed() {

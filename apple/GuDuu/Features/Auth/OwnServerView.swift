@@ -2,23 +2,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import SwiftUI
 
-/// Sign-in page entry for people who installed GuDuu on their own server. GuDuu's own
-/// service stays the default; nothing here changes until the user confirms a server.
-struct OwnServerEntry: View {
+/// The sign-in page's server button, top left: GuDuu's own service by default, or the
+/// person's own server, highlighted. It opens the choice; nothing changes until confirmed.
+struct ServerPill: View {
     let language: String
     @State private var open = false
     private var choice: ServerChoice { ServerChoice.shared }
 
     var body: some View {
+        let own = choice.server
         Button { open = true } label: {
-            if let server = choice.server {
-                Label(OwnServerCopy.text("using", language) + " " + server.name, systemImage: "server.rack")
-            } else {
-                Text(OwnServerCopy.text("entry", language))
+            HStack(spacing: 6) {
+                Image(systemName: own == nil ? "cloud" : "server.rack").font(.system(size: 13, weight: .medium))
+                Text(own?.name ?? OwnServerCopy.text("officialShort", language))
+                    .font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
             }
+            .padding(.horizontal, 14).frame(height: 32)
+            .foregroundStyle(own == nil ? TerminalTheme.ink : TerminalTheme.accent)
+            .background(own == nil ? TerminalTheme.panel : TerminalTheme.accent.opacity(0.12), in: Capsule())
+            .overlay(Capsule().stroke(own == nil ? TerminalTheme.border : TerminalTheme.accent.opacity(0.45)))
+            .frame(maxWidth: 220, alignment: .leading)
         }
-        .buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
-        .frame(minHeight: 44).accessibilityIdentifier("login.ownServer")
+        .buttonStyle(.plain).frame(minHeight: 44)
+        .accessibilityLabel(OwnServerCopy.text("chooseServer", language) + ", "
+                            + (own?.name ?? OwnServerCopy.text("officialShort", language)))
+        .accessibilityIdentifier("login.ownServer")
         .sheet(isPresented: $open) { OwnServerView(language: language) }
     }
 }
@@ -43,7 +52,7 @@ struct OwnServerView: View {
                 }.padding(24).frame(maxWidth: 520).frame(maxWidth: .infinity)
             }
             .background(TerminalTheme.background)
-            .guduuSheetBar(t("title")) {
+            .guduuSheetBar(t("chooseServer")) {
                 Button(t("cancel")) { dismiss() }.buttonStyle(GuDuuBarButtonStyle(role: .cancel))
             }
         }
@@ -51,18 +60,17 @@ struct OwnServerView: View {
     }
 
     @ViewBuilder private var entry: some View {
-        Text(t("lead")).font(.system(size: 15)).foregroundStyle(TerminalTheme.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        if let server = choice.server {
-            card {
-                Label(server.name, systemImage: "server.rack").font(.system(size: 15, weight: .semibold))
-                Text(server.origin.absoluteString).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
-                Button(t("official")) { choice.useOfficial(); dismiss() }
+        // GuDuu's own service first: the default most people keep.
+        option(selected: choice.server == nil, symbol: "cloud", title: t("officialNode"), detail: t("officialDetail")) {
+            if choice.server != nil {
+                Button(t("switch")) { choice.useOfficial(); dismiss() }
                     .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("ownServer.official")
             }
         }
+        option(selected: choice.server != nil, symbol: "server.rack", title: t("title"),
+               detail: choice.server.map { t("inUse") + " · " + $0.name } ?? t("ownDetail")) { EmptyView() }
         VStack(alignment: .leading, spacing: 8) {
-            Text(t("address")).font(.system(size: 13, weight: .medium))
+            Text(t(choice.server == nil ? "address" : "otherAddress")).font(.system(size: 13, weight: .medium))
             TextField("192.168.1.20", text: $address)
                 .font(.system(size: 17)).keyboardType(.URL).textContentType(.URL)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -123,6 +131,27 @@ struct OwnServerView: View {
         }
     }
 
+    /// One server choice: the current one is outlined and checked.
+    private func option<Trailing: View>(selected: Bool, symbol: String, title: String, detail: String,
+                                        @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .medium))
+                .foregroundStyle(selected ? TerminalTheme.accent : TerminalTheme.ink).frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                Text(detail).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            trailing()
+            if selected { Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(TerminalTheme.accent) }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? TerminalTheme.accent : TerminalTheme.border, lineWidth: selected ? 1.5 : 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8, content: content)
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -151,11 +180,17 @@ struct OwnServerView: View {
 enum OwnServerCopy {
     /// English keys of AuthCopy.xcstrings, which carries zh-Hant, en, ja and ko.
     private static let keys: [String: String] = [
-        "entry": "Connect to your own server",
-        "using": "Using:",
+        "officialShort": "GuDuu official",
+        "chooseServer": "Choose server",
+        "officialNode": "GuDuu's own service",
+        "officialDetail": "Recommended · no setup",
+        "ownDetail": "Installed GuDuu yourself? Enter its address below.",
+        "inUse": "In use",
+        "switch": "Switch",
+        "otherAddress": "Use a different server",
+        "emailOnly": "This server signs in by email or GuDuu ID only.",
         "title": "Your own server",
         "cancel": "Cancel",
-        "lead": "If you installed GuDuu on your own computer or server, enter its address here. Most people don't need this; GuDuu's own service is the default.",
         "official": "Use GuDuu's own service",
         "address": "Server address",
         "addressHelp": "An IP address or domain, such as 192.168.1.20 or node.example.com.",

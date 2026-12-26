@@ -11,7 +11,7 @@ English · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한�
   <img alt="GuDuu, personal AI on your own server" src="docs/assets/banner-light.png" width="760">
 </picture>
 
-![status: ready for developers](https://img.shields.io/badge/status-ready%20for%20developers-7EDC9A?labelColor=2B2F36)
+![status: public beta](https://img.shields.io/badge/status-public%20beta-7EDC9A?labelColor=2B2F36)
 [![macOS: open source](https://img.shields.io/badge/macOS-open%20source-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#roadmap)
 [![iOS: open source](https://img.shields.io/badge/iOS-open%20source-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#roadmap)
 [![Windows: January 2027](https://img.shields.io/badge/Windows-January%202027-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#roadmap)
@@ -39,8 +39,9 @@ This repository is the open-source **personal edition**. It includes the server 
 can run yourself and the Mac, iPhone and iPad apps. We plan to open the Windows and Android
 apps in mid-January 2027.
 
-> **Developer preview.** The server runs locally for development, and there is an early
-> [installer for your own server](server/distro/private-node/README.md). See
+> **Public beta.** You can try GuDuu on your own server with the
+> [installer](server/distro/private-node/README.md). Setup needs some command-line experience,
+> and features can still change, so keep a backup. See
 > [what works today](#what-works-today).
 
 ## What it does
@@ -100,7 +101,7 @@ These are plans, and dates may change. See the [roadmap](#roadmap) for the order
 | Personal AI API in self-host mode with your own model key | Available through the setup page or the API; no app screen yet |
 | Mac, iPhone and iPad app, built from source | Source available |
 | Connecting the app to your own server | Available; choose it on the sign-in page |
-| [Installer for your own server](server/distro/private-node/README.md) | Preview; needs Docker, Python 3.12 and an email account for sign-in codes |
+| [Installer for your own server](server/distro/private-node/README.md) | Public beta; needs Docker, Python 3.12 and an email account for sign-in codes |
 | One-command installer | Not yet; planned for January 2027 |
 
 ## Quick start

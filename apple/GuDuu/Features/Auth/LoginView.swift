@@ -257,7 +257,7 @@ struct LoginView: View {
     private func submit() {
         guard !isSubmitting, !externallyBusy else { return }
         let value = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isNumber = value.count == 12 && value.utf8.allSatisfy { (48...57).contains($0) }
+        let isNumber = TerminalLoginView.isGuDuuNumber(value)
         let isEmail = value.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil
         guard value.count <= 254, isNumber || isEmail else {
             validationKey = "auth.invalidIdentifier"

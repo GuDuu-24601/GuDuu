@@ -93,7 +93,7 @@ struct GoalDeliveryControls: View {
                 }
                 Button(AuthCopy.interface("Check notification permission", language: language)) { Task { await PhoneNotifications.shared.enable() } }
                 Text(PhoneNotifications.shared.status).font(.caption).foregroundStyle(.secondary)
-                if let error = model.goalWorkflowError { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+                if let error = model.goalWorkflowError { Text(HomeCopy.text(error, language: language)).font(.caption).foregroundStyle(TerminalTheme.error) }
             }.padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:12))
                 .onAppear { selectedRoom = delivery["room"].text }
         }
@@ -160,7 +160,7 @@ struct GoalReasoningSettingsView: View {
                     })).disabled(model.goalWorkflowBusy || model.aiError != nil)
                 }
                 Text(AuthCopy.interface("Enabling allows at most one background model attempt per account per UTC day under existing usage and spending limits. Paid credits may be used when free funds are insufficient. New plans require review before execution.", language: language)).font(.caption).foregroundStyle(.secondary)
-                if let error=model.goalWorkflowError { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+                if let error=model.goalWorkflowError { Text(HomeCopy.text(error, language: language)).font(.caption).foregroundStyle(TerminalTheme.error) }
             }.padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:12))
         }
     }

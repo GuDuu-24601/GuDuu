@@ -128,25 +128,31 @@ struct GmailDraftCard: View {
         guard size.isFinite, size >= 0, size <= 8 * 1024 * 1024 else { return "—" }
         return ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
     }
+    private func field(_ key: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Text(t(key) + ": " + value).foregroundStyle(TerminalTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider().overlay(TerminalTheme.border)
+        }
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(t("draft")).font(.headline)
-            if !model.ai["gmail"]["email"].text.isEmpty { Text(t("from") + ": " + model.ai["gmail"]["email"].text) }
-            Text(t("to") + ": " + draft["to"].text)
-            ForEach(["cc", "bcc"], id: \.self) { field in
-                if !draft[field].items.isEmpty {
-                    Text(t(field) + ": " + draft[field].items.map(\.text).joined(separator: ", "))
-                        .textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 14) {
+            ChatCardHeader(title: t("draft"), symbol: "envelope", copy: draft["body"].text)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(draft["subject"].text).font(ChatCardFont.title(17)).fixedSize(horizontal: false, vertical: true)
+                if !model.ai["gmail"]["email"].text.isEmpty {
+                    Text(t("from") + ": " + model.ai["gmail"]["email"].text).font(ChatCardFont.body(14)).foregroundStyle(TerminalTheme.secondary)
                 }
             }
-            Text(t("subject") + ": " + draft["subject"].text)
-            Text(draft["body"].text).textSelection(.enabled)
-            if !draft["attachments"].items.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(t("attachments")).font(.subheadline.weight(.semibold))
+            ChatCardInset {
+                field("to", draft["to"].text)
+                ForEach(["cc", "bcc"], id: \.self) { key in
+                    if !draft[key].items.isEmpty { field(key, draft[key].items.map(\.text).joined(separator: ", ")) }
+                }
+                Text(draft["body"].text).lineSpacing(3).fixedSize(horizontal: false, vertical: true).conversationText()
+                if !draft["attachments"].items.isEmpty {
+                    Divider().overlay(TerminalTheme.border)
                     ForEach(Array(draft["attachments"].items.enumerated()), id: \.offset) { _, item in
-                        Label(item["name"].text + " · " + attachmentSize(item), systemImage: "paperclip")
-                            .font(.subheadline).textSelection(.enabled)
+                        Label(item["name"].text + " · " + attachmentSize(item), systemImage: "paperclip").font(.subheadline)
                     }
                 }
             }
@@ -156,21 +162,23 @@ struct GmailDraftCard: View {
             if model.ai["gmail"]["schedule_version"].number >= 1 && (scheduleMode || !draft["schedule"]["revision"].text.isEmpty) {
                 ScheduledMailControls(model: model, turn: turn, language: language)
             } else if draft["state"].text == "draft" {
-                HStack { Spacer(); Button(t("review")) {
-                        review = GmailSendReview(turn: turn, ai: model.ai)
-                    }.buttonStyle(TerminalActionStyle(primary: true))
-                    .disabled(!GmailSendReview.hasCompleteDraft(turn)) }
-                if !model.ai["gmail"]["sendable"].flag {
-                    HStack { Spacer(); Button(t("connect")) { Task { do { try await model.authorizeGmailSending(); notice = nil } catch { notice = t("authError") } } }.buttonStyle(TerminalActionStyle(primary: true)) }
+                let sendable = model.ai["gmail"]["sendable"].flag
+                ChatCardActions {
+                    if !sendable {
+                        Button(t("connect")) { Task { do { try await model.authorizeGmailSending(); notice = nil } catch { notice = t("authError") } } }
+                            .buttonStyle(TerminalActionStyle(primary: true, card: true))
+                    }
+                    Button(t("review")) { review = GmailSendReview(turn: turn, ai: model.ai) }
+                        .buttonStyle(TerminalActionStyle(primary: sendable, card: true))
+                        .disabled(!GmailSendReview.hasCompleteDraft(turn))
                 }
             } else if draft["state"].text == "sent" { Text(t("sent")).font(.footnote) }
             else { Text(t("unknown")).font(.footnote) }
             if ["uncertain", "dispatching", "sent"].contains(draft["state"].text) {
-                HStack {
-                    Spacer()
+                ChatCardActions {
                     Button(t(model.ai["gmail"]["readable"].flag ? "check" : "authorizeRead")) {
                         Task { do { try await model.recoverGmailResult(turn: turn); notice = nil } catch { notice = t("recoveryError") } }
-                    }.buttonStyle(TerminalActionStyle(primary: true))
+                    }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                 }
             }
             if let notice { Text(notice).font(.footnote).foregroundStyle(TerminalTheme.error) }
@@ -291,16 +299,14 @@ struct ScheduledMailControls: View {
                 GuDuuDatePicker(t("time"), selection: $date, in: dateRange)
                 Text(TimeZone.current.identifier).font(ChatCardFont.caption).foregroundStyle(.secondary)
                 Text(t("rules")).font(.footnote)
-                HStack {
-                    Spacer()
-                    Button(t("confirm")) { capture(); confirm = true }.buttonStyle(TerminalActionStyle(primary: true))
+                ChatCardActions {
+                    Button(t("confirm")) { capture(); confirm = true }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                 }
             } else {
-                HStack {
-                    Spacer()
+                ChatCardActions {
                     Button(t("connect")) {
                         Task { do { try await model.authorizeGmailSending() } catch { hasError = true } }
-                    }.buttonStyle(TerminalActionStyle(primary: true))
+                    }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                 }
             }
         }
@@ -334,9 +340,8 @@ struct ScheduledMailControls: View {
             }
             schedulingControls
             if ["scheduled", "preparing", "blocked"].contains(draft["state"].text) {
-                HStack {
-                    Spacer()
-                    Button(t("cancel")) { capture(); cancel = true }.buttonStyle(TerminalActionStyle(primary: false))
+                ChatCardActions {
+                    Button(t("cancel")) { capture(); cancel = true }.buttonStyle(TerminalActionStyle(card: true))
                 }
             }
             history

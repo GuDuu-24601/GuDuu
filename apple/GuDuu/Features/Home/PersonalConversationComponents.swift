@@ -8,6 +8,8 @@ struct PersonalConversationRow<Leading: View>: View {
     let title: String
     var selected = false
     var available = true
+    var badge = GuDuuUnreadBadge.none
+    var badgeLabel = ""
     @ViewBuilder var leading: () -> Leading
     let action: () -> Void
 
@@ -20,12 +22,15 @@ struct PersonalConversationRow<Leading: View>: View {
                 if selected && Duet.active { leading().foregroundStyle(TerminalTheme.highlight) } else { leading() }
                 Text(title).font(Dawn.desktop ? Dawn.desktopUI : .system(size: TerminalTypography.readingSize(15))).lineLimit(Dawn.desktop ? 2 : 1).truncationMode(.tail)
                 Spacer(minLength: 0)
+                GuDuuUnreadBadgeView(badge: badge)
                 if selected && !Dawn.active { Text(">").font(.system(size: TerminalTypography.readingSize(14), design: .monospaced)) }
             }.foregroundStyle(selected ? (Dawn.active ? Dawn.desktop || Duet.active ? TerminalTheme.ink : TerminalTheme.buttonInk : TerminalTheme.accent) : TerminalTheme.ink)
                 .padding(.horizontal, 12).padding(.vertical, Dawn.desktop ? 10 : 0).frame(minHeight: Duet.active ? 44 : Dawn.desktop ? 54 : 46)
                 .background(selected ? (Dawn.active && !Duet.active && !Dawn.desktop ? TerminalTheme.button : TerminalTheme.selection) : .clear, in: RoundedRectangle(cornerRadius: Dawn.desktop ? 16 : Dawn.active ? 24 : 8))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(!available)
+            .accessibilityValue(badgeLabel)
+            .accessibilityAddTraits(selected ? [.isSelected] : [])
             .saturation(available ? 1 : 0).opacity(available ? 1 : 0.35)
     }
 }
@@ -111,66 +116,81 @@ struct ConversationMessage: View {
     let language: String
     let richText: Bool
     var reaction = ""
-    @State private var copied = false
-    /// Formatted replies use the whole column, like a page; plain messages keep hugging their text.
-    private var fillsWidth: Bool { Duet.active && !own && richText }
+    /// Tables, code and long structure use the whole column; everything else hugs its text.
+    private var fillsWidth: Bool { Duet.active && !own && richText && !ConversationMarkdown.hugs(value) }
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            if own { Spacer(minLength: 44) }
-            VStack(alignment: .leading, spacing: 10) {
-                if !own && !Duet.active {
-                    if Dawn.active {
-                        HStack(spacing: 5) {
-                            if richText { Image(systemName: "sparkles").foregroundStyle(Dawn.ember) }
-                            Text(label)
-                        }.font(Dawn.label).foregroundStyle(TerminalTheme.ink)
-                    } else {
-                        Text("> " + label).font(.system(size: TerminalTypography.readingSize(12), weight: .medium, design: .monospaced)).foregroundStyle(TerminalTheme.accent)
-                    }
+        let fills = fillsWidth
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 0) {
+                if own {
+                    Spacer(minLength: 0)
+                    CopyButton(value: value, size: 14).blocksQuickMenu()
                 }
-                if !own && richText {
-                    ConversationMarkdown(value: value, language: language)
-                }
-                else {
-                    Text(value).font(Duet.active ? Duet.body : Dawn.desktop ? Dawn.serif(max(19, TerminalTypography.readingSize(16))) : .system(size: TerminalTypography.readingSize(16))).lineSpacing(Duet.active ? 2 : 5).textSelection(.enabled).frame(maxWidth: Duet.active ? nil : .infinity, alignment: .leading)
-                }
-                if !own && richText {
-                    HStack(spacing: 4) {
-                        Button { UIPasteboard.general.string = value; copied = true } label: {
-                            Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 44, height: 40)
-                        }.accessibilityLabel(copied ? ConversationCopy.text("Copied", language: language) : SocialCopy.text("Copy message", language: language))
-                        ShareLink(item: value) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 40) }
-                            .accessibilityLabel(SocialCopy.text("Share message", language: language))
-                    }.font(.system(size: 13)).foregroundStyle(.secondary).padding(.leading, -12)
-                }
-            }.frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
-                .padding(Duet.active ? 13 : Dawn.desktop ? (own ? 18 : 24) : (own ? 14 : 0))
-                .background {
-                    if Duet.active && !own {
-                        RoundedRectangle(cornerRadius: Duet.radius).fill(TerminalTheme.selection)
-                    } else if Dawn.desktop && !own {
-                        RoundedRectangle(cornerRadius: Dawn.radius).fill(TerminalTheme.panel)
-                            .shadow(color: Dawn.color(Dawn.shade).opacity(0.06), radius: 18, y: 6)
-                    }
-                }
-                .background(own ? TerminalTheme.selection : .clear, in: RoundedRectangle(cornerRadius: Dawn.active ? Dawn.quoteRadius : 12))
-                .overlay(alignment: .bottomTrailing) {
-                    if own && reaction == "👍" {
-                        Text("👍").font(.system(size: TerminalTypography.readingSize(14))).padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.regularMaterial, in: Capsule())
-                            .overlay(Capsule().stroke(TerminalTheme.ink.opacity(0.1)))
-                            .offset(x: 4, y: 14)
-                            .accessibilityLabel("GuDuu · 👍")
-                            .accessibilityIdentifier("chat.reaction")
-                    }
-                }
-                .padding(.bottom, own && reaction == "👍" ? 12 : 0)
-                .blocksQuickMenu()
-            if Duet.active && !own && !fillsWidth { Spacer(minLength: 42) }
-        }.guduuContextMenu {
+                bubble(fills)
+                if Duet.active && !own && !fills { Spacer(minLength: 42) }
+            }
+            if !own { replyActions }
+        }
+        // A finger's long press belongs to the petal menu; a right click still offers these.
+        .guduuContextMenu(touch: false) {
             Button(SocialCopy.text("Copy message",language:language)) { UIPasteboard.general.string = value }
             Button(SocialCopy.text("Share message",language:language)) { GuDuuShare.present([value]) }
-        }.task(id: copied) { if copied { try? await Task.sleep(for: .seconds(2)); copied = false } }
+        }
+    }
+
+    private var replyActions: some View {
+        HStack(spacing: 0) {
+            CopyButton(value: value)
+            ShareLink(item: value) {
+                Image(systemName: "square.and.arrow.up").font(.system(size: 15)).offset(y: -1)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }.buttonStyle(TerminalControlStyle()).foregroundStyle(TerminalTheme.secondary)
+                .accessibilityLabel(SocialCopy.text("Share message", language: language))
+        }.padding(.leading, Duet.active ? -1 : -14).padding(.bottom, -12).blocksQuickMenu()
+    }
+
+    private func bubble(_ fillsWidth: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !own && !Duet.active {
+                if Dawn.active {
+                    HStack(spacing: 5) {
+                        if richText { Image(systemName: "sparkles").foregroundStyle(Dawn.ember) }
+                        Text(label)
+                    }.font(Dawn.label).foregroundStyle(TerminalTheme.ink)
+                } else {
+                    Text("> " + label).font(.system(size: TerminalTypography.readingSize(12), weight: .medium, design: .monospaced)).foregroundStyle(TerminalTheme.accent)
+                }
+            }
+            if !own && richText {
+                ConversationMarkdown(value: value, language: language, fills: !Duet.active || fillsWidth).conversationText()
+            } else {
+                Text(value).font(Duet.active ? Duet.body : Dawn.desktop ? Dawn.serif(max(19, TerminalTypography.readingSize(16))) : .system(size: TerminalTypography.readingSize(16)))
+                    .lineSpacing(Duet.active ? 3 : 5).conversationText()
+                    .frame(maxWidth: Duet.active ? nil : .infinity, alignment: .leading)
+            }
+        }.frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
+            .padding(.horizontal, Duet.active ? 14 : Dawn.desktop ? (own ? 18 : 24) : (own ? 14 : 0))
+            .padding(.vertical, Duet.active ? 12 : Dawn.desktop ? (own ? 18 : 24) : (own ? 14 : 0))
+            .background {
+                if Duet.active && !own {
+                    RoundedRectangle(cornerRadius: Duet.radius).fill(TerminalTheme.selection)
+                } else if Dawn.desktop && !own {
+                    RoundedRectangle(cornerRadius: Dawn.radius).fill(TerminalTheme.panel)
+                        .shadow(color: Dawn.color(Dawn.shade).opacity(0.06), radius: 18, y: 6)
+                }
+            }
+            .background(own ? TerminalTheme.selection : .clear, in: RoundedRectangle(cornerRadius: Duet.active ? Duet.radius : Dawn.active ? Dawn.quoteRadius : 12))
+            .overlay(alignment: .bottomTrailing) {
+                if own && reaction == "👍" {
+                    Text("👍").font(.system(size: TerminalTypography.readingSize(14))).padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay(Capsule().stroke(TerminalTheme.ink.opacity(0.1)))
+                        .offset(x: 4, y: 14)
+                        .accessibilityLabel("GuDuu · 👍")
+                        .accessibilityIdentifier("chat.reaction")
+                }
+            }
+            .padding(.bottom, own && reaction == "👍" ? 12 : 0)
     }
 }
 
@@ -374,6 +394,14 @@ struct ConversationMarkdown: View {
     @ScaledMetric(relativeTo: .body) private var readingSize: CGFloat = 20
     let value: String
     let language: String
+    /// False lets a short reply be only as wide as its text.
+    var fills = true
+
+    /// Long answers read like a page, so they are not parsed just to find out.
+    static func hugs(_ value: String) -> Bool {
+        value.utf8.count <= 1200 && ConversationBlock.parse(value).allSatisfy { $0.kind == "paragraph" || $0.kind == "list" }
+    }
+    private var width: CGFloat? { fills ? .infinity : nil }
 
     private func inline(_ value: String) -> Text { Text(ConversationInline.styled(value)) }
 
@@ -391,7 +419,7 @@ struct ConversationMarkdown: View {
             let width = TerminalTypography.readingSize(bullet ? 18 : CGFloat(12 + 10 * max(1, block.marker.count - 1)))
             let inset = CGFloat(block.level) * TerminalTypography.readingSize(18)
             // An overlay is much cheaper to lay out than a baseline-aligned stack in long replies.
-            inline(block.text).frame(maxWidth: .infinity, alignment: .leading)
+            inline(block.text).frame(maxWidth: self.width, alignment: .leading)
                 .padding(.leading, inset + width)
                 .overlay(alignment: .topLeading) {
                     Text(bullet ? "•" : block.marker).foregroundStyle(TerminalTheme.secondary).padding(.leading, inset)
@@ -431,7 +459,7 @@ struct ConversationMarkdown: View {
                 }.padding(12).background(TerminalTheme.accent.opacity(0.045), in: RoundedRectangle(cornerRadius: 6))
                     .fixedSize(horizontal: false, vertical: true)
             }
-        default: inline(block.text).frame(maxWidth: .infinity, alignment: .leading)
+        default: inline(block.text).frame(maxWidth: width, alignment: .leading)
         }
     }
 
@@ -442,7 +470,7 @@ struct ConversationMarkdown: View {
                 standalone(block).padding(.top, Self.gap(index > 0 ? blocks[index - 1] : nil, block))
             }
         }.font(Duet.active ? Duet.body : Dawn.active ? Dawn.serif(min(26, max(Dawn.desktop ? Dawn.desktopReading : 18, readingSize))) : .system(size: TerminalTypography.readingSize(16)))
-            .lineSpacing(Duet.active ? 3 : Dawn.active ? 7 : 5).textSelection(.enabled).tint(Duet.linkColor)
+            .lineSpacing(Duet.active ? 3 : Dawn.active ? 7 : 5).tint(Duet.linkColor)
     }
 }
 
@@ -460,33 +488,33 @@ private struct ConversationTable: View {
                     }
                     if index < rows.count - 1 { Divider().gridCellUnsizedAxes(.horizontal) }
                 }
-            }.font(.system(size: TerminalTypography.readingSize(15))).padding(12)
+            }.font(.system(size: TerminalTypography.readingSize(15))).padding(14)
         }.scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 8))
+            .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: Duet.active ? 14 : 8))
+            .overlay { if Duet.active { RoundedRectangle(cornerRadius: 14).strokeBorder(TerminalTheme.border, lineWidth: 0.6) } }
     }
 }
 
 private struct ConversationCode: View {
     let block: ConversationBlock
     let language: String
-    @State private var copied = false
+    private var radius: CGFloat { Duet.active ? 14 : 8 }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(block.marker.isEmpty ? "code" : block.marker).lineLimit(1)
+                    .font(.system(size: TerminalTypography.readingSize(13))).foregroundStyle(TerminalTheme.secondary)
                 Spacer()
-                Button { UIPasteboard.general.string = block.text; copied = true } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 44, height: 40)
-                }.accessibilityLabel(ConversationCopy.text(copied ? "Copied" : "Copy code", language: language))
-            }.font(.system(size: TerminalTypography.readingSize(12), design: .monospaced)).foregroundStyle(TerminalTheme.accent).padding(.leading, 14)
-            Divider()
+                CopyButton(value: block.text, label: ConversationCopy.text("Copy code", language: language), size: 14)
+                    .padding(.vertical, -3).blocksQuickMenu()
+            }.padding(.leading, 14)
+            Divider().overlay(TerminalTheme.border)
             ScrollView(.horizontal) {
                 Text(block.text).font(.system(size: TerminalTypography.readingSize(14), design: .monospaced)).lineSpacing(4)
-                    .fixedSize(horizontal: true, vertical: false).textSelection(.enabled).padding(14)
+                    .fixedSize(horizontal: true, vertical: false).padding(14)
             }
-        }.background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(TerminalTheme.accent.opacity(0.15)))
-            .task(id: copied) { if copied { try? await Task.sleep(for: .seconds(2)); copied = false } }
+        }.background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Duet.active ? TerminalTheme.border : TerminalTheme.accent.opacity(0.15), lineWidth: Duet.active ? 0.6 : 1))
     }
 }
 
@@ -589,7 +617,7 @@ struct PersonalConversationSearch: View {
                 Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(muted) }
                     .buttonStyle(.plain).accessibilityLabel(clearLabel)
             }
-        }.padding(Dawn.desktop ? 15 : 12).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: Dawn.active ? 26 : 10))
+        }.frame(minHeight: 22).padding(Dawn.desktop ? 15 : 12).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: Dawn.active ? 26 : 10))
             .overlay { if Dawn.desktop { Capsule().strokeBorder(TerminalTheme.border) } }
             .padding(.horizontal, 12).padding(.top, 4)
     }

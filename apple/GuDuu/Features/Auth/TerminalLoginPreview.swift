@@ -53,7 +53,12 @@ struct TerminalLoginView: View {
             let pad = geometry.size.width >= 600
             let column: CGFloat = pad ? 520 : .infinity
             VStack(spacing: 0) {
-                TerminalAuthHeader(minimal: true).padding(.horizontal, 24).padding(.top, 8)
+                // Which server this page signs in to, at the top where it is seen first.
+                TerminalAuthHeader(minimal: true)
+                    .overlay(alignment: .topLeading) {
+                        if onContinue != nil { ServerPill(language: language).padding(.top, 6) }
+                    }
+                    .padding(.horizontal, 24).padding(.top, 8)
                 ScrollView {
                     VStack(spacing: 0) {
                         Spacer(minLength: pad ? 48 : 24)
@@ -84,7 +89,14 @@ struct TerminalLoginView: View {
         } message: { Text(copy("", "This preview does not send codes or start third-party sign-in.")) }
     }
     /// A self-hosted server may have no Google sign-in; it is offered there only once confirmed.
+    /// A GuDuu number: 5–12 digits, no leading zero. Numbers are issued from five
+    /// digits and grow a digit when a length runs out.
+    static func isGuDuuNumber(_ value: String) -> Bool {
+        (5...12).contains(value.count) && value.utf8.allSatisfy { (48...57).contains($0) } && !value.hasPrefix("0")
+    }
     static func showsGoogle(available: Bool?, ownServer: Bool) -> Bool { !ownServer || available == true }
+    /// Apple sign-in is not offered by self-hosted servers yet.
+    static func showsApple(ownServer: Bool) -> Bool { !ownServer }
 
     /// Every way in, stacked at the bottom: Google, Apple, then email or GuDuu ID.
     @ViewBuilder private func signIn(pad: Bool) -> some View {
@@ -107,20 +119,22 @@ struct TerminalLoginView: View {
                     .opacity(googleAvailable == false ? 0.4 : 1).accessibilityIdentifier("login.google")
             }
             // Not available yet: grey and disabled until Apple sign-in ships.
+            if Self.showsApple(ownServer: ServerChoice.shared.server != nil) {
+                HStack(spacing: 8) {
+                    Image(systemName: "apple.logo")
+                    Text("Apple · " + copy("", "Coming soon")).font(font)
+                }.frame(maxWidth: .infinity, minHeight: height).foregroundStyle(.secondary)
+                    .background(TerminalTheme.ink.opacity(0.06), in: Capsule()).opacity(0.6)
+                    .accessibilityLabel("Apple · " + copy("", "Coming soon"))
+            }
             HStack(spacing: 8) {
-                Image(systemName: "apple.logo")
-                Text("Apple · " + copy("", "Coming soon")).font(font)
-            }.frame(maxWidth: .infinity, minHeight: height).foregroundStyle(.secondary)
-                .background(TerminalTheme.ink.opacity(0.06), in: Capsule()).opacity(0.6)
-                .accessibilityLabel("Apple · " + copy("", "Coming soon"))
-            HStack(spacing: 8) {
-                TextField(copy("", "Email / 12-digit GuDuu ID"), text: $identifier)
+                TextField(copy("", "Email / GuDuu number"), text: $identifier)
                     .font(.system(size: pad ? 18 : 17)).keyboardType(.emailAddress).textContentType(.username)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .multilineTextAlignment(identifier.isEmpty && !inputFocused ? .center : .leading)
                     .focused($inputFocused).submitLabel(.go).onSubmit { submit() }.disabled(busy)
                     .accessibilityIdentifier("login.identifier")
-                    .accessibilityLabel(copy("", "Email / 12-digit GuDuu ID"))
+                    .accessibilityLabel(copy("", "Email / GuDuu number"))
                 // Spins only for an email sign-in; Google shows its own progress on its button.
                 if !identifier.isEmpty || (busy && !googleSigningIn) {
                     Button { submit() } label: {
@@ -142,6 +156,10 @@ struct TerminalLoginView: View {
                 Label(AuthCopy.localized(key, language: language), systemImage: "exclamationmark.circle")
                     .font(.system(size: 14)).foregroundStyle(TerminalTheme.error).accessibilityIdentifier("login.error")
             }
+            if ServerChoice.shared.server != nil, !Self.showsGoogle(available: googleAvailable, ownServer: true) {
+                Text(OwnServerCopy.text("emailOnly", language)).font(.system(size: 13)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).accessibilityIdentifier("login.emailOnly")
+            }
             if let noticeKey { Text(AuthCopy.localized(noticeKey, language: language)).font(.system(size: 14)).foregroundStyle(.secondary) }
             // The row keeps its place while the service check runs, so the page does not
             // jump when passkeys turn out to be available; it only fades in.
@@ -158,8 +176,6 @@ struct TerminalLoginView: View {
                 .font(.system(size: 13)).foregroundStyle(.secondary).tint(TerminalTheme.ink)
                 .multilineTextAlignment(.center).lineSpacing(3).padding(.top, 4)
                 .accessibilityIdentifier("login.legal")
-            // Only for people who installed GuDuu themselves; GuDuu's own service is the default.
-            if onContinue != nil { OwnServerEntry(language: language) }
             Text("© GUDUUOS INC.").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 8)
         }
     }
@@ -168,7 +184,7 @@ struct TerminalLoginView: View {
         guard !busy, connection?.phase != .offline else { return }
         validationKey = nil
         let value = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        let isNumber = value.count == 12 && value.utf8.allSatisfy { (48...57).contains($0) }
+        let isNumber = TerminalLoginView.isGuDuuNumber(value)
         let isEmail = value.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil
         guard value.count <= 254, isNumber || isEmail else {
             validationKey = "auth.invalidIdentifier"

@@ -309,7 +309,7 @@ struct HomeRoomDirectory: View {
         let references = (model.conversationRooms + model.roomInvitations).filter { !$0.direct }.reduce(into: Set<String>()) { $0.formUnion($1.workspaceIDs(in: rooms)) }
         let ids = references.union(spaces.map(\.id)).sorted()
         return [("personal", AuthCopy.text("Personal workspace", language: language))] + ids.map { id in
-            (id, model.rooms[id]?.content("m.room.name")["name"].text.nonempty ?? id)
+            (id, model.rooms[id]?.content("m.room.name")["name"].text.nonempty ?? AuthCopy.interface("Unnamed workspace", language: language))
         }
     }
     private var activeWorkspaceID: String { workspaces.contains { $0.id == selectedWorkspace } ? selectedWorkspace : "personal" }
@@ -319,13 +319,34 @@ struct HomeRoomDirectory: View {
         return activeWorkspaceID == "personal" ? ids.isEmpty : ids.contains(activeWorkspaceID)
     }
     private var joined: [HomeRoom] { model.conversationRooms.filter { $0.direct == direct && belongsToWorkspace($0) && (query.isEmpty || $0.title(me:model.userID).localizedCaseInsensitiveContains(query)) } }
-    private var invitations: [HomeRoom] { model.roomInvitations.filter { $0.direct == direct && belongsToWorkspace($0) && (query.isEmpty || $0.title(me:model.userID).localizedCaseInsensitiveContains(query)) } }
+    /// Every invitation shows whichever workspace is open: the sidebar mark counts them all.
+    private var invitations: [HomeRoom] { ((showsWorkspaces ? model.workspaceInvitations : []) + model.roomInvitations.filter { $0.direct == direct }).filter { (query.isEmpty || $0.title(me:model.userID).localizedCaseInsensitiveContains(query)) } }
     private func pinKey(_ room: HomeRoom) -> String { model.commandPreferenceKey + "|" + room.id }
     private func isPinned(_ room: HomeRoom) -> Bool { pinnedRooms.components(separatedBy: "\n").contains(pinKey(room)) }
     private func togglePin(_ room: HomeRoom) {
         var keys = pinnedRooms.components(separatedBy: "\n").filter { !$0.isEmpty }
         if isPinned(room) { keys.removeAll { $0 == pinKey(room) } } else { keys.append(pinKey(room)) }
         pinnedRooms = keys.joined(separator: "\n")
+    }
+    /// The collapsed grid always keeps the open workspace in view.
+    private var shownWorkspaces: [(id: String, name: String)] {
+        guard !expandedWorkspaces, workspaces.count > workspacePreviewLimit else { return workspaces }
+        let first = Array(workspaces.prefix(workspacePreviewLimit))
+        guard !first.contains(where: { $0.id == activeWorkspaceID }), let active = workspaces.first(where: { $0.id == activeWorkspaceID }) else { return first }
+        return first.dropLast() + [active]
+    }
+    private var canCreateChannel: Bool { activeWorkspaceID == "personal" || model.rooms[activeWorkspaceID]?.canCreateWorkspaceChannel(me:model.userID) == true }
+    @ViewBuilder private var channelActions: some View {
+        Button { socialMode = "channel" } label: { Label(SocialCopy.text("Create channel",language:language),systemImage:"plus") }.disabled(!canCreateChannel)
+        Button { socialMode = "join" } label: { Label(AuthCopy.text("Join channel", language: language),systemImage:"arrow.down.right") }
+    }
+    private func accept(_ room: HomeRoom) async {
+        if room.isWorkspace {
+            if await model.acceptWorkspace(room.id) { selectedWorkspace = room.id }
+        } else {
+            await model.respondToInvitation(room.id, accept: true)
+            if model.selectedRoom == room.id { finishSelection() }
+        }
     }
     private func finishSelection() { if embedded { onOpen?() } else { dismiss() } }
     var body: some View {
@@ -385,15 +406,54 @@ struct HomeRoomDirectory: View {
             .foregroundStyle(TerminalTheme.ink)
     }
 
+    /// Names the list and holds its add actions. In a workspace it follows the invitations, which are not its channels.
+    private var listHeader: some View {
+        HStack {
+            if showsWorkspaces {
+                Text(t("Channels")).font(Dawn.active ? Dawn.reader : .system(size:17,weight:.semibold))
+                if model.roomError == nil || !joined.isEmpty { Text(String(joined.count)).font(Dawn.active ? Dawn.serif(18) : .system(size:13,design:.monospaced)).foregroundStyle(.secondary) }
+                Spacer()
+                if model.rooms[activeWorkspaceID]?.canEditWorkspace(me:model.userID) == true {
+                    Button { socialMode = "workspace-edit" } label: { TerminalControlIcon(symbol:"pencil") }
+                        .buttonStyle(TerminalControlStyle()).accessibilityLabel(AuthCopy.text("Edit workspace", language: language))
+                }
+                GuDuuMenu { channelActions } label: { TerminalControlIcon(symbol:"plus") }
+                    .buttonStyle(TerminalControlStyle()).accessibilityLabel(AuthCopy.interface("Add channel", language: language))
+                    .accessibilityIdentifier("workspace.channel.add")
+            } else if direct {
+                Text(AuthCopy.text("Recent chats", language: language))
+                    .font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
+                Text(String(joined.count)).font(.system(size:12)).monospacedDigit().foregroundStyle(.secondary)
+                Spacer()
+                GuDuuMenu {
+                    Button { socialMode = "friends" } label: {
+                        Label(SocialCopy.text("Start direct chat",language:language),systemImage:"square.and.pencil")
+                    }
+                    Button { socialMode = "search" } label: {
+                        Label(SocialCopy.text("Add friend",language:language),systemImage:"person.badge.plus")
+                    }
+                } label: { TerminalControlIcon(symbol:"plus") }
+                    .buttonStyle(TerminalControlStyle())
+                    .accessibilityLabel(AuthCopy.text("New chat or friend", language: language))
+            } else {
+            if direct || !showsWorkspaces || activeWorkspaceID == "personal" || model.rooms[activeWorkspaceID]?.canCreateWorkspaceChannel(me:model.userID) == true {
+                Button { socialMode = direct ? "friends" : "channel" } label: { Label(SocialCopy.text(direct ? "Start direct chat" : "Create channel",language:language),systemImage:"plus") }
+            }
+            Spacer()
+            if direct { Button(SocialCopy.text("Add friend",language:language)) { socialMode = "search" } }
+            else { Button(AuthCopy.text("Join channel", language: language)) { socialMode = "join" } }
+            }
+        }.font(.system(size:14)).frame(minHeight:44)
+    }
+
     private var directory: some View {
         VStack(alignment:.leading,spacing:16) {
             if !direct && showsWorkspaces {
                 ScrollView {
                     LazyVGrid(columns:Array(repeating:GridItem(.flexible(minimum:0),spacing:8),count:workspaceColumns),spacing:14) {
-                        ForEach(Array(expandedWorkspaces ? workspaces : Array(workspaces.prefix(workspacePreviewLimit))),id: \.id) { item in
+                        ForEach(shownWorkspaces,id: \.id) { item in
                             Button {
                                 selectedWorkspace = item.id; if searchQuery == nil { query = "" }
-                                if embedded && !Dawn.desktop, let room = joined.first { model.openRoom(room.id) }
                             } label: {
                                 VStack(spacing:7) {
                                     ZStack {
@@ -465,45 +525,7 @@ struct HomeRoomDirectory: View {
                 if !query.isEmpty { Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }.accessibilityLabel(t("Clear search")) }
             }.padding(14).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:8))
             }
-            HStack {
-                if showsWorkspaces {
-                    Text(t("Channels")).font(Dawn.active ? Dawn.reader : .system(size:17,weight:.semibold))
-                    Text(String(joined.count)).font(Dawn.active ? Dawn.serif(18) : .system(size:13,design:.monospaced)).foregroundStyle(.secondary)
-                    Spacer()
-                    if model.rooms[activeWorkspaceID]?.canEditWorkspace(me:model.userID) == true {
-                        Button { socialMode = "workspace-edit" } label: { TerminalControlIcon(symbol:"pencil") }
-                            .buttonStyle(TerminalControlStyle()).accessibilityLabel(AuthCopy.text("Edit workspace", language: language))
-                    }
-                    Button { socialMode = "join" } label: { TerminalControlIcon(symbol:"arrow.down.right") }
-                        .buttonStyle(TerminalControlStyle()).accessibilityLabel(AuthCopy.text("Join channel", language: language))
-                    if activeWorkspaceID == "personal" || model.rooms[activeWorkspaceID]?.canCreateWorkspaceChannel(me:model.userID) == true {
-                        Button { socialMode = "channel" } label: { TerminalControlIcon(symbol:"plus") }
-                            .buttonStyle(TerminalControlStyle()).accessibilityLabel(SocialCopy.text("Create channel",language:language))
-                    }
-                } else if direct {
-                    Text(AuthCopy.text("Recent chats", language: language))
-                        .font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
-                    Text(String(joined.count)).font(.system(size:12)).monospacedDigit().foregroundStyle(.secondary)
-                    Spacer()
-                    GuDuuMenu {
-                        Button { socialMode = "friends" } label: {
-                            Label(SocialCopy.text("Start direct chat",language:language),systemImage:"square.and.pencil")
-                        }
-                        Button { socialMode = "search" } label: {
-                            Label(SocialCopy.text("Add friend",language:language),systemImage:"person.badge.plus")
-                        }
-                    } label: { TerminalControlIcon(symbol:"plus") }
-                        .buttonStyle(TerminalControlStyle())
-                        .accessibilityLabel(AuthCopy.text("New chat or friend", language: language))
-                } else {
-                if direct || !showsWorkspaces || activeWorkspaceID == "personal" || model.rooms[activeWorkspaceID]?.canCreateWorkspaceChannel(me:model.userID) == true {
-                    Button { socialMode = direct ? "friends" : "channel" } label: { Label(SocialCopy.text(direct ? "Start direct chat" : "Create channel",language:language),systemImage:"plus") }
-                }
-                Spacer()
-                if direct { Button(SocialCopy.text("Add friend",language:language)) { socialMode = "search" } }
-                else { Button(AuthCopy.text("Join channel", language: language)) { socialMode = "join" } }
-                }
-            }.font(.system(size:14)).frame(minHeight:44)
+            if !showsWorkspaces { listHeader }
             if direct {
                 Button { socialMode = "friends" } label: {
                     HStack {
@@ -519,26 +541,28 @@ struct HomeRoomDirectory: View {
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:(showsWorkspaces || direct) ? 6 : 16) {
                     if model.loading && model.rooms.isEmpty { TerminalLoading(t("Loading…")) }
-                    if let error = model.roomError ?? model.roomActionError {
+                    if let error = model.roomError ?? model.roomActionError ?? (showsWorkspaces && socialMode == nil && !invitations.isEmpty ? model.socialError : nil) {
                         AuthComment { Text(t(error)).font(.footnote).foregroundStyle(TerminalTheme.error) }
-                        Button(t("Refresh")) { Task { await model.sync() } }
+                        Button(t("Refresh")) { Task { await model.sync() } }.buttonStyle(TerminalActionStyle())
                     }
                     if !invitations.isEmpty {
-                        Text("// invitations").font(.system(size:12,design:.monospaced)).foregroundStyle(TerminalTheme.accent)
+                        Text(AuthCopy.interface("Invitations", language: language)).font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
                         ForEach(invitations) { room in
                             VStack(alignment:.leading,spacing:12) {
-                                Text(room.title(me:model.userID)).fontWeight(.medium)
+                                Label(room.title(me:model.userID), systemImage: room.isWorkspace ? "rectangle.3.group" : direct ? "person" : "number").fontWeight(.medium)
+                                if room.isWorkspace { Text(AuthCopy.interface("Workspace invitation", language: language)).font(.footnote).foregroundStyle(.secondary) }
                                 if room.encrypted { Text(t("Encrypted conversations are not supported on this device yet.")).font(.footnote) }
                                 HStack {
-                                    Button(t("Join conversation")) { Task { await model.respondToInvitation(room.id,accept:true); if model.selectedRoom == room.id { finishSelection() } } }.disabled(model.roomActionBusy || room.encrypted)
+                                    Button(direct ? t("Join conversation") : AuthCopy.text(room.isWorkspace ? "Join workspace" : "Join channel", language: language)) { Task { await accept(room) } }.disabled(model.roomActionBusy || model.socialBusy || room.encrypted)
                                     Spacer()
-                                    Button(t("Decline"),role:.destructive) { decliningInvitation = room.id }.disabled(model.roomActionBusy)
+                                    Button(t("Decline"),role:.destructive) { decliningInvitation = room.id }.disabled(model.roomActionBusy || model.socialBusy)
                                 }.buttonStyle(TerminalActionStyle())
-                            }.padding(14).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:8))
+                            }.padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : 12))
                                 .id("invitation:" + room.id)
                         }
                     }
-                    if !showsWorkspaces && !direct { Text("// joined · \(joined.count)").font(.system(size:12,design:.monospaced)).foregroundStyle(TerminalTheme.accent) }
+                    if showsWorkspaces { listHeader }
+                    if !showsWorkspaces && !direct { Text(AuthCopy.interface("Joined", language: language) + " · \(joined.count)").font(.system(size:14,weight:.medium)).foregroundStyle(.secondary) }
                     ForEach(joined) { room in
                         Button { guard !GuDuuContextDispatcher.swallowsTap else { return }; model.openRoom(room.id); finishSelection() } label: {
                             HStack(alignment:.center,spacing:12) {
@@ -556,7 +580,13 @@ struct HomeRoomDirectory: View {
                             .accessibilityValue(room.badge.countText.map { AuthCopy.format("ui.HomePreviewView.4.yes", language: AuthCopy.languages.contains(language) ? language : "zh-Hant", $0) } ?? (room.badge.isUnread ? AuthCopy.text("ui.HomePreviewView.4.no", language: AuthCopy.languages.contains(language) ? language : "zh-Hant") : ""))
                             .modifier(ChannelActionsMenu(model: model, room: room, pinned: isPinned(room)) { togglePin(room) })
                     }
-                    if joined.isEmpty && invitations.isEmpty && model.roomError == nil && !model.loading {
+                    if joined.isEmpty && showsWorkspaces && query.isEmpty && model.roomError == nil && !model.loading {
+                        VStack(alignment:.leading,spacing:12) {
+                            Text(AuthCopy.interface("No channels in this workspace yet", language: language)).font(.system(size:16,weight:.medium))
+                            Text(AuthCopy.interface("A channel keeps one topic and its people together.", language: language)).font(.footnote).foregroundStyle(.secondary)
+                            if canCreateChannel { Button(SocialCopy.text("Create channel",language:language)) { socialMode = "channel" }.buttonStyle(TerminalActionStyle(primary:true)) }
+                        }.padding(18).frame(maxWidth:.infinity,alignment:.leading).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : 12))
+                    } else if joined.isEmpty && invitations.isEmpty && model.roomError == nil && !model.loading {
                         AuthComment {
                             VStack(alignment:.leading,spacing:10) {
                                 Text(t(query.isEmpty ? "No conversations yet." : "No matching conversations."))
@@ -564,7 +594,7 @@ struct HomeRoomDirectory: View {
                             }
                         }.padding(.vertical,20)
                     }
-                }.frame(maxWidth:.infinity,alignment:.leading).clipShape(RoundedRectangle(cornerRadius:showsWorkspaces ? 16 : 0))
+                }.frame(maxWidth:.infinity,alignment:.leading)
             }.terminalRefreshable {
                 await model.sync()
                 if direct { await model.refreshFriends() }
@@ -574,10 +604,10 @@ struct HomeRoomDirectory: View {
             }
         }.padding(Dawn.desktop && embedded ? 16 : 24).background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
             .modifier(AuthAppearance())
-            .actionConfirmation(.declineChannelInvitation, language: language, item: $decliningInvitation, busy: model.roomActionBusy) { id in
-                Task { await model.respondToInvitation(id, accept: false) }
+            .actionConfirmation(.declineChannelInvitation, language: language, item: $decliningInvitation, busy: model.roomActionBusy || model.socialBusy) { id in
+                Task { if model.rooms[id]?.isWorkspace == true { await model.declineWorkspace(id) } else { await model.respondToInvitation(id, accept: false) } }
             }
-            .modifier(TerminalSheetNavigation(hidden:embedded, title: direct ? "direct_" : showsWorkspaces ? (AuthCopy.text("Workspace", language: language)) : "channels_", quiet:showsWorkspaces))
+            .modifier(TerminalSheetNavigation(hidden:embedded, title: AuthCopy.text(direct ? "Direct messages" : showsWorkspaces ? "Workspace" : "Channels", language: language), quiet:true))
             .sheet(isPresented:Binding(get:{socialMode != nil},set:{if !$0 {socialMode = nil}})) {
                 if socialMode == "workspace-edit" {
                     HomeWorkspaceForm(model:model,joining:false,onComplete:{ _ in socialMode = nil },editingID:activeWorkspaceID)
@@ -635,14 +665,14 @@ struct HomeRoomDetails: View {
                     }
                     if !room.direct { NativeRoomMemorySection(model: model, roomID: id) }
                     let members = room.state.values.filter { $0["type"].text == "m.room.member" && ["join","invite"].contains($0["content"]["membership"].text) }.sorted { $0["state_key"].text < $1["state_key"].text }
-                    Text("// members · \(members.count)").font(.system(size:12,design:.monospaced)).foregroundStyle(TerminalTheme.accent)
+                    Text(AuthCopy.interface("Members", language: language) + " · \(members.count)").font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
                     ForEach(members,id:\.memberKey) { member in
                         HStack { Image(systemName:"person.crop.circle"); Text(member["content"]["displayname"].text.nonempty ?? "GuDuu"); Spacer(); if member.memberKey == model.userID { Text(t("You")).foregroundStyle(.secondary) } else if member["content"]["membership"].text == "invite" { Text(SocialCopy.text("Waiting for acceptance",language:language)).font(.caption).foregroundStyle(.secondary) } }.padding(.vertical,8)
                     }
                 } else { Text(t("This conversation is no longer available.")) }
             }.frame(maxWidth:.infinity,alignment:.leading).padding(24)
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).modifier(AuthAppearance())
-            .modifier(TerminalSheetNavigation(title: "conversation_"))
+            .modifier(TerminalSheetNavigation(title: t("Conversation details"), quiet: true))
             .sheet(isPresented:$showInvite) { HomeSocialView(model:model,mode:"invite",onOpen:{showInvite = false},channel:id) }
     }
 }

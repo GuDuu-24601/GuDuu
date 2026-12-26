@@ -146,6 +146,9 @@ DOUYIN_ACTIONS = ("app.douyin",)
 # Reported last, only together with the joined-channel list they act on.
 CHANNEL_ACTIONS = ("app.channel_leave", "app.channel_delete")
 CHANNEL_LIMIT = 100
+# After the channel actions, only on nodes that federate, together with the external list.
+EXTERNAL_ACTIONS = ("app.external_start", "app.external_block")
+EXTERNAL_LIMIT = 100
 V2_SETTINGS = {
     "appearance": ("light", "dark"),
     "language": LANGUAGES,
@@ -187,6 +190,8 @@ def clean(value):
         keys.add("terminal_local")
     if type(value) is dict and value.get("version") == 3 and "channels" in value:
         keys.add("channels")
+    if type(value) is dict and value.get("version") == 3 and "external" in value:
+        keys.add("external")
     if type(value) is not dict or set(value) != keys:
         raise ValueError("INVALID_CLIENT_SURFACE")
     if (
@@ -247,6 +252,15 @@ def clean(value):
     if type(value["actions"]) is not list:
         raise ValueError("INVALID_CLIENT_SURFACE")
     channels = None
+    external = None
+    actions = value["actions"]
+    if actions[-len(EXTERNAL_ACTIONS):] == list(EXTERNAL_ACTIONS):
+        if actions[-len(EXTERNAL_ACTIONS) - len(CHANNEL_ACTIONS):-len(EXTERNAL_ACTIONS)] != list(CHANNEL_ACTIONS):
+            raise ValueError("INVALID_CLIENT_SURFACE")
+        external = clean_external(value.get("external"))
+        value = {**value, "actions": actions[: -len(EXTERNAL_ACTIONS)]}
+    elif "external" in value:
+        raise ValueError("INVALID_CLIENT_SURFACE")
     if value["actions"][-len(CHANNEL_ACTIONS):] == list(CHANNEL_ACTIONS):
         if "app.idea_edit" not in value["actions"]:
             raise ValueError("INVALID_CLIENT_SURFACE")
@@ -441,7 +455,47 @@ def clean(value):
         report["terminal_local"] = dict(terminal)
     if channels is not None:
         report["channels"] = channels
+    if external is not None:
+        report["actions"] = list(report["actions"]) + list(EXTERNAL_ACTIONS)
+        report["external"] = external
     return report
+
+
+def clean_external(value):
+    """The device's external conversations: rooms with someone on another server.
+
+    Main AI may list them and propose blocking the person of one; the device rechecks the
+    room, the name and the person before any write."""
+    import re
+
+    if (
+        type(value) is not dict
+        or set(value) != {"version", "items"}
+        or type(value["version"]) is not int
+        or value["version"] != 1
+        or type(value["items"]) is not list
+        or len(value["items"]) > EXTERNAL_LIMIT
+    ):
+        raise ValueError("INVALID_CLIENT_SURFACE")
+    items, seen = [], set()
+    for item in value["items"]:
+        if (
+            type(item) is not dict
+            or set(item) != {"room", "name", "peer"}
+            or type(item["room"]) is not str
+            or not re.fullmatch(r"![^\s/?#\\]{1,254}", item["room"])
+            or item["room"] in seen
+            or type(item["name"]) is not str
+            or not item["name"].strip()
+            or len(item["name"]) > 80
+            or type(item["peer"]) is not str
+            or not re.fullmatch(r"@[a-z0-9._=\-/+]+:[^\s]{1,255}", item["peer"])
+            or len(item["peer"]) > 255
+        ):
+            raise ValueError("INVALID_CLIENT_SURFACE")
+        seen.add(item["room"])
+        items.append(dict(item))
+    return {"version": 1, "items": items}
 
 
 def clean_channels(value):
@@ -490,6 +544,8 @@ def prompt(value):
             value['actions'] = [v for v in value['actions'] if launch_policy.allowed('native_actions', v)]
             if not any(a in value['actions'] for a in CHANNEL_ACTIONS):
                 value.pop('channels', None)
+            if not any(a in value['actions'] for a in EXTERNAL_ACTIONS):
+                value.pop('external', None)
         for key in ('terminal_local', 'douyin_local', 'mac_operations'):
             value.pop(key, None)
     if not value or value.get("version") == 1:
@@ -512,7 +568,7 @@ def prompt(value):
         (("connections", "account", "unavailable"), feature_cards.prompt(value)),
         (("connections",), connector_write_prompt(value)),
         (("ideas-goals",), idea_action_prompt(value) + goal_action_prompt(value)),
-        (("conversations",), channel_action_prompt(value)),
+        (("conversations",), channel_action_prompt(value) + external_action_prompt(value)),
     )
     base = _base_protocol(value)
     context_budget.fixed(app_skill.overview(value))
@@ -657,6 +713,7 @@ def action_receipt(service, actor, body):
         + MAC_ACTIONS
         + DOUYIN_ACTIONS
         + CHANNEL_ACTIONS
+        + EXTERNAL_ACTIONS
         or body.get("status") not in ("verified", "opened", "dismissed")
         or body.get("platform") not in ("ios", "ipados", "mac_catalyst")
         or any(type(body.get(k)) is not str for k in ("thread", "turn", "context"))
@@ -775,7 +832,8 @@ def pending_idea_action(reply, surface):
         + WORKSPACE_ACTIONS
         + LOCAL_ACTIONS
         + MAC_ACTIONS
-        + CHANNEL_ACTIONS,
+        + CHANNEL_ACTIONS
+        + EXTERNAL_ACTIONS,
     )
 
 
@@ -893,6 +951,28 @@ def channel_action_prompt(value):
         "NOT callable tools, and params={context,room,name} come only from the list. A request naming no listed channel, or matching several, "
         "asks which one. Never propose more than one channel per card. The user confirms every leave or delete on the device each time; "
         "the device rechecks membership and the current name. No success claim until the device's verified receipt; never replay an uncertain leave or delete. "
+    )
+
+
+def external_action_prompt(value):
+    if not any(a in value.get("actions", []) for a in EXTERNAL_ACTIONS) or "external" not in value:
+        return ""
+    return (
+        "\nEXTERNAL CONVERSATIONS. This self-hosted server can talk to other Matrix servers. The report's external.items "
+        "lists the external conversations this account has joined: room, name, and peer (the full ID of the person on the "
+        "other server). Messages there are kept on every server taking part and cannot be withdrawn; AI avatars and the "
+        "personal AI never join them, and you never read or summarize their messages. "
+        "For a request to chat with someone on another server, call prepare_external_start with their full ID "
+        "(@name:server); it checks this server's federation setting, allowlist and blocked servers and either returns a "
+        "card or explains why that person cannot be reached; relay that explanation. A name without a server asks for "
+        "the full ID. For a request to block the person of a listed conversation, call prepare_external_block with its "
+        "exact room; blocking ignores that person on this account and leaves the conversation. "
+        "Changing which servers this server talks to is not something you can do: only its administrator can, in the "
+        "setup page (/personal-ai/setup) or with the federation command on the server; explain that and stop. "
+        "These preparation tools are read-only; copy the returned card exactly. app.external_start/app.external_block are "
+        "device card intents, NOT callable tools. Never send private context to an external conversation and never "
+        "propose more than one person per card. The user confirms each card on the device; no success claim until the "
+        "device's verified receipt, and never replay an uncertain one. "
     )
 
 

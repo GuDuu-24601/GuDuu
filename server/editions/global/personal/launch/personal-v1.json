@@ -251,7 +251,9 @@
     "app.feature_update",
     "app.feature_manage",
     "app.channel_leave",
-    "app.channel_delete"
+    "app.channel_delete",
+    "app.external_start",
+    "app.external_block"
   ],
   "finance_admin_routes": false,
   "options": {

@@ -13,7 +13,7 @@ credit you when a fix is published unless you ask us not to.
 
 ## Supported versions
 
-GuDuu is a developer preview. Security fixes go to the latest version on `main`.
+GuDuu is in public beta. Security fixes go to the latest version on `main`.
 
 ## Testing safely
 

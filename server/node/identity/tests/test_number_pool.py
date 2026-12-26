@@ -17,7 +17,7 @@ def registry(tmp_path):
     r=NumberRegistry(tmp_path/'global.sqlite');r.install()
     return r,Ed25519PrivateKey.generate()
 
-@pytest.mark.parametrize('number,reason',[('12','short'),('1234','short'),('12333','repeated_digit'),('11111','repeated_digit'),('121212','repeated_block'),('851226','birthday'),('930114','birthday'),('19851226','birthday'),('12332',''),('12345',''),('851332','')])
+@pytest.mark.parametrize('number,reason',[('12','short'),('1234','short'),('12333','repeated_digit'),('11111','repeated_digit'),('121212','repeated_block'),('851226','birthday'),('930114','birthday'),('19851226','birthday'),('12332',''),('12345','sequential'),('12346',''),('851332','')])
 def test_reserved_policy(number,reason): assert reserved_reason(number)==reason
 
 def test_concurrent_nodes_global_unique_replay_legacy_and_reserves(registry):
@@ -65,3 +65,21 @@ def test_unconfigured_pool_never_locally_allocates():
     with e.begin() as c:c.execute(insert(schema.account).values(address='a',kind='person',custody='node',issuer='test',display_name='a',status='active',created_at=1))
     with pytest.raises(RuntimeError,match='UNAVAILABLE'):
         with e.begin() as c:ensure_person(c,'a','a')
+
+
+def test_numbers_kept_by_hand_are_never_issued(tmp_path):
+    """A core or gift number kept in registry_reserved stays out of every block, even if no rule marks it."""
+    import json
+    import sqlite3
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from guduu_node_identity.number_policy import reserved_reason
+    from guduu_node_identity.number_registry import NumberRegistry
+    registry = NumberRegistry(tmp_path / 'registry.sqlite')
+    registry.install()
+    free = [str(n) for n in range(10000, 100000) if not reserved_reason(str(n))]
+    left = free[:25]
+    with sqlite3.connect(registry.path) as conn:
+        conn.executemany('INSERT INTO registry_reserved VALUES(?,?)', [(n, 'core') for n in free[25:]])
+    pool = registry.issue('home.example.com', 'b1', 20, Ed25519PrivateKey.generate().private_bytes_raw())
+    numbers = json.loads(json.dumps(pool))['payload']['numbers']
+    assert len(numbers) == 20 and set(numbers) <= set(left)

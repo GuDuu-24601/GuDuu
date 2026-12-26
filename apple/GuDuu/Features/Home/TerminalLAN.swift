@@ -16,6 +16,27 @@ struct TerminalReplayWindow {
     }
 }
 
+/// Why a pairing code was refused, so the page can say what to do next.
+enum TerminalPairFailure: String, Error {
+    case invalidCode = "code_invalid", expiredCode = "code_expired", macMissing = "mac_missing"
+}
+
+struct TerminalPairCode: Equatable {
+    static let prefix = "guduu-terminal:"
+    let host: String
+    let secret: Data
+    let expires: TimeInterval
+    init(_ text: String, now: TimeInterval = Date().timeIntervalSince1970) throws {
+        guard text.hasPrefix(Self.prefix), text.count < 2000,
+              let bytes = Data(base64Encoded: String(text.dropFirst(Self.prefix.count))),
+              let value = try? JSONDecoder().decode(NodeJSON.self, from: bytes),
+              value["v"].number == 1, !value["host"].text.isEmpty,
+              let secret = Data(base64Encoded: value["key"].text), secret.count == 32 else { throw TerminalPairFailure.invalidCode }
+        guard value["expires"].number > now else { throw TerminalPairFailure.expiredCode }
+        host = value["host"].text; self.secret = secret; expires = value["expires"].number
+    }
+}
+
 /// A session-scoped, out-of-band pairing secret protects every LAN message.
 /// No credentials or shell input are sent over the legacy plaintext CLI protocol.
 enum TerminalWire {
@@ -72,6 +93,10 @@ final class TerminalLAN {
     private var handler: ((String, [String: String]) async -> NodeJSON)?
     private var generation = UUID()
     private var requestBusy = false
+    private var lastContact = Date.distantPast
+    private var contactWatch: Task<Void, Never>?
+    /// The pairing still holds, so a dropped connection can continue without a new code.
+    var canReconnect: Bool { endpoint != nil && key != nil && Date().timeIntervalSince1970 < expires }
     private var context: String { "guduu-terminal-v1|" + account + "|" + hostID }
 
     func host(account: String, handler: @escaping (String, [String: String]) async -> NodeJSON) throws {
@@ -80,7 +105,7 @@ final class TerminalLAN {
         expires = Date().addingTimeInterval(8 * 3600).timeIntervalSince1970
         let secret = key!.withUnsafeBytes { Data($0).base64EncodedString() }
         let code: NodeJSON = .object(["v": .number(1), "host": .string(hostID), "key": .string(secret), "expires": .number(expires)])
-        pairingCode = "guduu-terminal:" + (try JSONEncoder().encode(code)).base64EncodedString()
+        pairingCode = TerminalPairCode.prefix + (try JSONEncoder().encode(code)).base64EncodedString()
         let parameters = NWParameters.tcp; parameters.includePeerToPeer = true
         let listener = try NWListener(using: parameters)
         listener.service = NWListener.Service(name: hostID, type: "_guduu-term2._tcp")
@@ -93,8 +118,9 @@ final class TerminalLAN {
         listener.stateUpdateHandler = { [weak self] state in
             Task { @MainActor in
                 guard self?.generation == expected else { return }
-                if case .ready = state { self?.sharing = true }
-                if case .failed = state { self?.notice = "network_failed"; self?.stop() }
+                if case .ready = state { self?.sharing = true; self?.notice = "" }
+                if case .waiting = state { self?.notice = "network_failed" }
+                if case .failed = state { self?.stop(); self?.notice = "network_failed" }
             }
         }
         self.listener = listener; listener.start(queue: .main)
@@ -117,6 +143,7 @@ final class TerminalLAN {
                       ["poll", "input"].contains(request["operation"].text),
                       request["parameters"].dictionary.values.allSatisfy({ if case .string = $0 { return true }; return false }) else { throw AuthFailure.invalidResponse }
                 guard replay.accept(id: request["id"].text, timestamp: request["time"].number, now: Date().timeIntervalSince1970) else { throw AuthFailure.invalidResponse }
+                noteContact()
                 let operation = request["operation"].text
                 let params = request["parameters"].dictionary.mapValues(\.text)
                 guard Set(params.keys) == (operation == "poll" ? ["cursor"] : ["data"]) else { throw AuthFailure.invalidResponse }
@@ -127,6 +154,20 @@ final class TerminalLAN {
             } catch { /* Fail closed without exposing a protocol or credential oracle. */ }
         }
     }
+    /// The Mac shows a phone as connected while its requests keep arriving.
+    private func noteContact() {
+        lastContact = Date()
+        guard !connected else { return }
+        connected = true
+        contactWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                if Date().timeIntervalSince(self.lastContact) > 8 { self.connected = false; return }
+            }
+        }
+    }
+    func stopBrowsing() { browser?.cancel(); browser = nil; hosts = [] }
     func browse(account: String) {
         guard browser == nil else { return }
         self.account = account
@@ -140,20 +181,34 @@ final class TerminalLAN {
                 }
             }
         }
+        browser.stateUpdateHandler = { [weak self, weak browser] state in
+            Task { @MainActor in
+                guard let self, let browser, self.browser === browser else { return }
+                switch state {
+                case .ready: if self.notice == "network_failed" { self.notice = "" }
+                case .waiting: self.notice = "network_failed" // Local network access is off, or there is no network.
+                case .failed: self.stopBrowsing(); self.notice = "network_failed"
+                default: break
+                }
+            }
+        }
         self.browser = browser; browser.start(queue: .main)
     }
     func pair(_ code: String) async throws {
-        let prefix = "guduu-terminal:"
-        guard code.hasPrefix(prefix), code.count < 2000,
-              let bytes = Data(base64Encoded: String(code.dropFirst(prefix.count))) else { throw AuthFailure.invalidResponse }
-        let value = try JSONDecoder().decode(NodeJSON.self, from: bytes)
-        guard value["v"].number == 1, let host = hosts.first(where: { $0.id == value["host"].text }),
-              let secret = Data(base64Encoded: value["key"].text), secret.count == 32,
-              value["expires"].number > Date().timeIntervalSince1970 else { throw AuthFailure.invalidResponse }
-        endpoint = host.endpoint; hostID = host.id; key = SymmetricKey(data: secret); expires = value["expires"].number
-        let response = try await request("poll", parameters: ["cursor": "0"])
-        guard ["running", "exited"].contains(response["status"].text) else { endpoint = nil; key = nil; throw AuthFailure.invalidResponse }
-        connected = true
+        let value = try TerminalPairCode(code)
+        // A code scanned right after opening the page can arrive before the Mac is discovered.
+        var host = hosts.first { $0.id == value.host }
+        for _ in 0..<32 where host == nil {
+            try await Task.sleep(for: .milliseconds(250))
+            host = hosts.first { $0.id == value.host }
+        }
+        guard let host else { throw TerminalPairFailure.macMissing }
+        endpoint = host.endpoint; hostID = host.id; key = SymmetricKey(data: value.secret); expires = value.expires
+        do {
+            let response = try await request("poll", parameters: ["cursor": "0"])
+            guard ["running", "exited"].contains(response["status"].text) else { throw AuthFailure.invalidResponse }
+        } catch { endpoint = nil; key = nil; throw error }
+        connected = true; notice = ""
     }
     func request(_ operation: String, parameters: [String: String]) async throws -> NodeJSON {
         guard let endpoint, let key, !requestBusy, Date().timeIntervalSince1970 < expires else { throw AuthFailure.invalidResponse }
@@ -173,11 +228,12 @@ final class TerminalLAN {
             guard generation == self.generation else { throw AuthFailure.cancelled }
             return try TerminalWire.decrypt(response, key: key, context: context + "|reply|" + id)
         } catch {
-            connected = false; notice = "connection_lost"; throw error
+            connected = false; throw error
         }
     }
     func stop() {
         generation = UUID(); listener?.cancel(); listener = nil; browser?.cancel(); browser = nil
+        contactWatch?.cancel(); contactWatch = nil; notice = ""
         connections.values.forEach { $0.cancel() }; connections.removeAll()
         key = nil; endpoint = nil; handler = nil; pairingCode = ""; sharing = false; connected = false
         hosts = []; replay = TerminalReplayWindow()

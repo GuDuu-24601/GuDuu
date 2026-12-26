@@ -23,6 +23,28 @@ class TransportTests(unittest.TestCase):
         self.payload={'model':'fixture','messages':[{'role':'system','content':'raw memory'},{'role':'user','content':'raw attachment'}]}
         self.safe={'model':'fixture','messages':[{'role':'system','content':'reviewed memory'},{'role':'user','content':'reviewed attachment'}]}
         self.sent=[]
+    def test_public_feed_reads_pass_without_scope_and_carry_nothing_private(self):
+        from guduu_personal.discovery import external_feed as feed
+        boundary._scope.set(None)
+        def reply(request):
+            self.sent.append(request)
+            return httpx.Response(200,content=b'<rss><channel/></rss>')
+        for source in feed.SOURCES:
+            with privacy_http.Client(transport=httpx.MockTransport(reply)) as client:
+                client.get(source[3],headers={'Authorization':'Bearer private','Cookie':'a=b','X-Actor':'@me:test'})
+            sent=self.sent.pop()
+            self.assertEqual(str(sent.url),source[3])
+            self.assertEqual({k:v for k,v in sent.headers.items() if k not in ('host',)},{k.lower():v for k,v in feed.HEADERS.items()})
+    def test_public_feed_exception_covers_only_exact_plain_reads(self):
+        from guduu_personal.discovery import external_feed as feed
+        boundary._scope.set(None)
+        url=feed.SOURCES[0][3]
+        def reply(request):self.sent.append(request);return httpx.Response(200)
+        for method,target,extra in [('POST',url,{}),('GET',url+'?q=private',{}),('GET',url+'/other',{}),('GET',url.replace('https','http'),{}),
+                ('GET','https://news.google.com/rss/search?q=private',{}),('GET',url,{'content':b'private'})]:
+            with self.subTest(method=method,target=target),privacy_http.Client(transport=httpx.MockTransport(reply)) as client:
+                with self.assertRaises(RuntimeError):client.request(method,target,**extra)
+        self.assertEqual(self.sent,[])
     def test_managed_policy_requires_pair_and_private_bridge(self):
         from guduu_personal.privacy import privacy_mode; from guduu_personal.privacy import privacy_pairing
         with patch.object(privacy_mode, 'MANAGED', True), patch.dict(os.environ, {

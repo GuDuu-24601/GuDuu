@@ -11,7 +11,7 @@
   <img alt="GuDuu，運行在你自己伺服器上的個人 AI" src="docs/assets/banner-light.png" width="760">
 </picture>
 
-![狀態: 開發者可用](https://img.shields.io/badge/%E7%8B%80%E6%85%8B-%E9%96%8B%E7%99%BC%E8%80%85%E5%8F%AF%E7%94%A8-7EDC9A?labelColor=2B2F36)
+![狀態: 公開測試版](https://img.shields.io/badge/%E7%8B%80%E6%85%8B-%E5%85%AC%E9%96%8B%E6%B8%AC%E8%A9%A6%E7%89%88-7EDC9A?labelColor=2B2F36)
 [![macOS: 已開源](https://img.shields.io/badge/macOS-%E5%B7%B2%E9%96%8B%E6%BA%90-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#路線圖)
 [![iOS: 已開源](https://img.shields.io/badge/iOS-%E5%B7%B2%E9%96%8B%E6%BA%90-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#路線圖)
 [![Windows: 2027 年 1 月](https://img.shields.io/badge/Windows-2027%20%E5%B9%B4%201%20%E6%9C%88-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#路線圖)
@@ -36,7 +36,8 @@ GuDuu 是一個會跟進你目標的個人 AI。它與你對話，把目標拆�
 本儲存庫是開放原始碼的**個人版**，包含可以自己執行的伺服器端，
 以及 Mac、iPhone 與 iPad App。Windows 與 Android 版預計於 2027 年 1 月中旬開放原始碼。
 
-> **開發者預覽。** 伺服器端目前可在本機執行，供開發使用；也有初步的[自建伺服器安裝程式](server/distro/private-node/README.md)。
+> **公開測試版。** 現在就能用[安裝程式](server/distro/private-node/README.md)在自己的伺服器上試用 GuDuu。
+> 安裝需要一些命令列經驗，功能仍可能調整，請記得備份。
 
 ## 主要功能
 
@@ -88,7 +89,7 @@ GuDuu 是一個會跟進你目標的個人 AI。它與你對話，把目標拆�
 | 自託管模式的個人 AI 介面（自備模型金鑰） | 可透過設定頁面或 API 使用，App 內暫無設定介面 |
 | 從原始碼建置的 Mac、iPhone 與 iPad App | 原始碼已開放 |
 | App 連接自建伺服器 | 可用，在登入頁選擇 |
-| [自建伺服器安裝程式](server/distro/private-node/README.md) | 預覽版；需要 Docker、Python 3.12，以及用來寄送登入驗證碼的電子郵件帳號 |
+| [自建伺服器安裝程式](server/distro/private-node/README.md) | 公開測試版；需要 Docker、Python 3.12，以及用來寄送登入驗證碼的電子郵件帳號 |
 | 一鍵安裝 | 尚未支援，預計 2027 年 1 月推出 |
 
 ## 快速開始

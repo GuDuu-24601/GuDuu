@@ -15,12 +15,13 @@ from .settings import SettingsError
 
 FIELDS = {'matrix_url', 'namespace', 'personal_origin'}
 NUMBERS = 10000  # One per account.
+NUMBER_SOURCES = ('local', 'guduu')  # Optional field number_source; local by default.
 
 
 def validate(value):
     if value is None:
         return None
-    if type(value) is not dict or set(value) != FIELDS or not all(type(v) is str and v for v in value.values()):
+    if type(value) is not dict or set(value) - {'number_source'} != FIELDS or value.get('number_source', 'local') not in NUMBER_SOURCES or not all(type(v) is str and v for v in value.values()):
         raise SettingsError('personal_workspace requires matrix_url, namespace and personal_origin')
     for name in ('matrix_url', 'personal_origin'):
         url = urlsplit(value[name])
@@ -49,13 +50,16 @@ def install_numbers(engine, server_name):
     install_pool(engine, envelope, server_name, key.public_key().public_bytes_raw())
 
 
-def install_schema(engine, server_name):
+def install_schema(engine, server_name, number_source='local'):
     from guduu_node_org import install_schema as install_workspace
     from guduu_node_org import channel_ai_agent_schema, channel_ai_schema, main_ai_control_schema, personal_ai_schema
     install_workspace(engine)
     for module in (channel_ai_schema, personal_ai_schema, channel_ai_agent_schema, main_ai_control_schema):
         module.metadata.create_all(engine)
     from .people import install as install_people
+    if number_source == 'guduu':
+        # number_refill installs GuDuu's signed blocks and the people directory with the first one.
+        return
     install_numbers(engine, server_name)
     install_people(engine)
 

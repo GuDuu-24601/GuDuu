@@ -178,15 +178,29 @@ struct TerminalControlStyle: ButtonStyle {
 /// Text actions use the same rhythm as icon controls, with semantic primary/destructive colors.
 struct TerminalActionStyle: ButtonStyle {
     var primary = false
+    /// Inside a conversation card: Duet buttons share the card's width, the quiet one is outlined.
+    var card = false
+    private var fills: Bool { card && Duet.active }
+    /// A main button that cannot be used yet is gray with readable text, not a faded blue.
+    private var resting: Bool { fills && primary && !enabled }
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         let destructive = configuration.role == .destructive
         if Dawn.active {
-            configuration.label.font(primary ? Dawn.pill : Dawn.label)
-                .padding(.horizontal, 14).frame(minHeight: 44)
-                .foregroundStyle(destructive ? TerminalTheme.error : primary ? TerminalTheme.buttonInk : TerminalTheme.ink)
-                .background(primary && !destructive ? TerminalTheme.button : Dawn.color(Dawn.chip), in: Capsule())
-                .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
+            configuration.label.font(fills ? .body.weight(.medium) : primary ? Dawn.pill : Dawn.label)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14).padding(.vertical, fills ? 4 : 0)
+                .frame(maxWidth: fills ? .infinity : nil, minHeight: 44)
+                .foregroundStyle(destructive ? TerminalTheme.error : resting ? TerminalTheme.secondary : primary ? TerminalTheme.buttonInk : TerminalTheme.ink)
+                .background(resting ? TerminalTheme.selection : primary && !destructive ? TerminalTheme.button : fills ? .clear : Dawn.color(Dawn.chip),
+                            in: RoundedRectangle(cornerRadius: 22))
+                .overlay {
+                    if fills && (!primary || destructive) {
+                        RoundedRectangle(cornerRadius: 22).strokeBorder(TerminalTheme.border, lineWidth: 1)
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 22))
+                .opacity(enabled || resting ? (configuration.isPressed ? 0.6 : 1) : 0.35)
         } else {
             configuration.label
                 .font(.system(size: 14, weight: .medium))
@@ -227,6 +241,102 @@ enum ChatCardFont {
         Duet.active ? .footnote : .system(size: legacy, design: mono ? .monospaced : .default)
     }
     static var caption: Font { Duet.active ? .footnote : .caption }
+    /// What the card is about, such as a letter's text: the same size as the conversation.
+    static var content: Font { Duet.active ? .body : .system(size: TerminalTypography.readingSize(15)) }
+}
+
+/// The top line of a conversation card: what kind of card this is, with copy in the corner.
+struct ChatCardHeader: View {
+    let title: String
+    let symbol: String
+    var copy: String?
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(TerminalTheme.ink).frame(width: 22, alignment: .leading).accessibilityHidden(true)
+            Text(title).font(.subheadline).foregroundStyle(TerminalTheme.secondary).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if let copy, !copy.isEmpty {
+                CopyButton(value: copy).padding(.vertical, -12).padding(.trailing, -13)
+            }
+        }.frame(minHeight: 22)
+    }
+}
+
+/// The gray well inside a card that holds the content being reviewed.
+struct ChatCardInset<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) { content }
+            .font(ChatCardFont.content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 15).padding(.vertical, 14)
+            .background(Duet.active ? TerminalTheme.selection.opacity(0.72) : TerminalTheme.ink.opacity(0.045),
+                        in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// Text to review inside a card. Only long text gets its own scrolling area, so short text leaves no gap.
+struct ChatCardText: View {
+    let text: String
+    static func scrolls(_ text: String) -> Bool {
+        // Wide characters fill about 20 to a line on a phone, Latin letters about 36.
+        text.split(separator: "\n", omittingEmptySubsequences: false)
+            .reduce(0) { $0 + 1 + $1.unicodeScalars.reduce(0) { $0 + ($1.value > 0x2E7F ? 9 : 5) } / 181 } > 10
+    }
+    var body: some View {
+        let content = Text(text).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            .conversationText().frame(maxWidth: .infinity, alignment: .leading)
+        if Self.scrolls(text) { ScrollView { content }.frame(height: 220) } else { content }
+    }
+}
+
+/// Card buttons share one row in equal widths; labels that do not fit stack instead.
+struct ChatCardActions<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        if Duet.active {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 9, content: content)
+                VStack(spacing: 9, content: content)
+            }.padding(.top, 2)
+        } else {
+            HStack { Spacer(); content() }
+        }
+    }
+}
+
+/// The one copy control in conversations: a quiet icon that confirms with a check mark.
+struct CopyButton: View {
+    let value: String
+    var label: String?
+    var size: CGFloat = 15
+    @State private var copied = false
+    @AppStorage("guduu.auth.language") private var language = "zh-Hant"
+    var body: some View {
+        Button { UIPasteboard.general.string = value; copied = true } label: {
+            Image(systemName: copied ? "checkmark" : "square.on.square").font(.system(size: size))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(copied ? TerminalTheme.success : TerminalTheme.secondary)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(TerminalControlStyle())
+            .sensoryFeedback(.success, trigger: copied) { _, now in now }
+            .accessibilityLabel(copied ? ConversationCopy.text("Copied", language: language)
+                                       : label ?? SocialCopy.text("Copy message", language: language))
+            .accessibilityIdentifier("chat.copy")
+            .task(id: copied) { if copied { try? await Task.sleep(for: .seconds(1.6)); copied = false } }
+    }
+}
+
+extension View {
+    /// Conversation text is not selectable by touch: holding it opens the petal menu, and every
+    /// message has a copy button. A Mac pointer still selects text by dragging.
+    @ViewBuilder func conversationText() -> some View {
+        #if targetEnvironment(macCatalyst)
+        textSelection(.enabled)
+        #else
+        self
+        #endif
+    }
 }
 
 struct PersonalComposerField: View {
@@ -235,7 +345,7 @@ struct PersonalComposerField: View {
     var focused: FocusState<Bool>.Binding
     var body: some View {
         TextField(placeholder, text: $text, axis: .vertical)
-            .lineLimit(1...6).font(.system(size: TerminalTypography.readingSize(16)))
+            .lineLimit(1...6).font(Duet.active ? .system(size: TerminalTypography.readingSize(17)) : .system(size: TerminalTypography.readingSize(16)))
             .textInputAutocapitalization(.sentences)
             .focused(focused).padding(.vertical, 12)
     }
@@ -255,7 +365,7 @@ struct PersonalComposerSurface: ViewModifier {
         if Duet.active {
             content.frame(minHeight: 52)
                 .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: 27))
-                .overlay(RoundedRectangle(cornerRadius: 27).strokeBorder(focused ? TerminalTheme.secondary : TerminalTheme.border, lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 27).strokeBorder(TerminalTheme.border, lineWidth: 1))
                 .shadow(color: Color.black.opacity(0.035), radius: 6, y: 3)
         } else if Dawn.active {
             content.frame(minHeight: Dawn.dock)

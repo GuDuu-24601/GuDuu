@@ -47,6 +47,13 @@ private final class RadioNoRedirect: NSObject, URLSessionTaskDelegate, @unchecke
     var scheduleError: String?
     /// Whether `scheduleError` is the read notice, which the next successful read clears.
     @ObservationIgnored private var scheduleReadFailed = false
+    /// Whether the cloud refused the last save outright, so nothing is left to check.
+    @ObservationIgnored private var scheduleRejected = false
+    /// The schedules were read at least once, so an empty list is really empty.
+    private(set) var schedulesRead = false
+    /// The last status read answered. Until then `connected == false` does not mean disconnected.
+    private(set) var statusKnown = false
+    private(set) var statusFailed = false
     var error: String?
     var lastSubmission: String?
     var validationMessage: String?
@@ -113,13 +120,16 @@ private final class RadioNoRedirect: NSObject, URLSessionTaskDelegate, @unchecke
         do {
             let health = try JSONDecoder().decode(NodeJSON.self, from: await request("/v1/health"))
             let result = try JSONDecoder().decode(NodeJSON.self, from: await request("/v1/jobs"))
-            guard alive else { return }; connected = health["connected"].flag; macImportAvailable = health["mac_import_available"].flag; jobs = result["jobs"].items
+            guard alive else { return }; connected = health["connected"].flag; statusKnown = true; statusFailed = false; macImportAvailable = health["mac_import_available"].flag; jobs = result["jobs"].items
             if usesHosted {
                 let history = try JSONDecoder().decode(NodeJSON.self, from: await request("/v1/library"))
                 guard alive else { return }; library = history["episodes"].items
             }
             if let lastSubmission, jobs.contains(where: { $0["id"].text == lastSubmission }) { error = nil }
-        } catch { if alive { connected = false } }
+        } catch {
+            // Leaving the page cancels the read; that says nothing about the connection.
+            if alive, !Task.isCancelled { connected = false; statusKnown = false; statusFailed = true }
+        }
     }
     func importMacSession(_ data: Data) async throws {
         guard usesHosted, macImportAvailable, data.count <= 49152 else { throw AuthFailure.invalidResponse }
@@ -161,13 +171,14 @@ private final class RadioNoRedirect: NSObject, URLSessionTaskDelegate, @unchecke
             return false
         }
     }
-    func refreshSchedules() async {
-        await refresh()
+    /// `statusRead` is set when the caller has just read the connection and episodes itself.
+    func refreshSchedules(statusRead: Bool = false) async {
+        if !statusRead { await refresh() }
         guard connected || usesHosted else { return }
         do {
             let value = try JSONDecoder().decode(NodeJSON.self, from: await request("/v1/schedules"))
             guard alive else { return }
-            schedules = value["schedules"].items; scheduleRuns = value["runs"].items
+            schedulesRead = true; schedules = value["schedules"].items; scheduleRuns = value["runs"].items
             // Clear only the read notice; an unconfirmed save must stay visible.
             if scheduleReadFailed { scheduleError = nil; scheduleReadFailed = false }
         } catch {
@@ -180,9 +191,16 @@ private final class RadioNoRedirect: NSObject, URLSessionTaskDelegate, @unchecke
     }
     func saveSchedule(_ body: NodeJSON, toggle: Bool = false) async -> Bool {
         guard connected, !busy else { return false }; busy = true; defer { busy = false }
-        scheduleError = nil; scheduleReadFailed = false
+        clearScheduleNotice()
         do { _ = try await request(toggle ? "/v1/schedules/toggle" : "/v1/schedules", body: body) }
-        catch {
+        catch let failure as NodeFailure where [400, 404, 409].contains(failure.status) {
+            // A clear refusal: nothing was saved, so there is nothing to confirm.
+            let key = failure.code == "NOTEBOOKLM_CONNECTION_REQUIRED" ? "Reconnect NotebookLM first." : failure.status == 404 ? "This schedule no longer exists." : "Not saved. Check the time, keywords and sources, then try again."
+            await refreshSchedules()
+            scheduleReadFailed = false; scheduleRejected = true
+            scheduleError = AuthCopy.interface(key, language: AuthCopy.language)
+            return false
+        } catch {
             // Reconcile by stable schedule ID; never blindly repeat a write.
             await refreshSchedules()
             guard let saved = schedules.first(where: { $0["id"] == body["id"] }),
@@ -193,6 +211,9 @@ private final class RadioNoRedirect: NSObject, URLSessionTaskDelegate, @unchecke
         }
         await refreshSchedules(); return true
     }
+    func clearScheduleNotice() { scheduleError = nil; scheduleReadFailed = false; scheduleRejected = false }
+    /// Leaving the editor drops a refusal, but an unconfirmed save stays for the owner to check.
+    func clearRejectedSave() { if scheduleRejected { clearScheduleNotice() } }
     func audio(_ job: NodeJSON) async throws -> Data {
         guard UUID(uuidString: job["id"].text) != nil, job["status"].text == "completed" else { throw AuthFailure.invalidResponse }
         let data = try await request("/v1/jobs/" + job["id"].text + "/audio")

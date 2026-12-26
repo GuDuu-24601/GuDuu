@@ -16,7 +16,10 @@ private final class RadioFixture: @unchecked Sendable {
     var cloudJob: Data?
     var cloudAudio = Data([7,8,9])
     var schedulesFail = false
-    func reset(lose: Bool = false) { lock.lock(); defer { lock.unlock() }; savedFeed = [:]; episode = nil; cloudJob = nil; uploads = 0; writes = 0; paths = []; loseWriteResponse = lose; loseUploadResponse = false; schedulesFail = false }
+    var healthFail = false
+    /// Answer to a schedule write. 503 leaves the result unknown.
+    var scheduleWrite: (Int, String) = (200, "{}")
+    func reset(lose: Bool = false) { lock.lock(); defer { lock.unlock() }; savedFeed = [:]; episode = nil; cloudJob = nil; uploads = 0; writes = 0; paths = []; loseWriteResponse = lose; loseUploadResponse = false; schedulesFail = false; healthFail = false; scheduleWrite = (200, "{}") }
     func response(_ request: URLRequest) -> (Int, Data, Bool) {
         lock.lock(); defer { lock.unlock() }
         let path = request.url!.path; paths.append(path)
@@ -39,8 +42,9 @@ private final class RadioFixture: @unchecked Sendable {
             }
             return (savedFeed[key] == nil ? 404 : 200, savedFeed[key] ?? Data("{}".utf8), false)
         }
+        if path.hasPrefix("/radio/v1/schedules"), request.httpMethod == "POST" { writes += 1; return (scheduleWrite.0, Data(scheduleWrite.1.utf8), false) }
         if path == "/radio/v1/schedules" { return (schedulesFail ? 503 : 200, Data(#"{"schedules":[],"runs":[]}"#.utf8), false) }
-        if path == "/radio/v1/health" { return (200, Data(#"{"connected":true,"scope":"cloud"}"#.utf8), false) }
+        if path == "/radio/v1/health" { return (healthFail ? 503 : 200, Data(#"{"connected":true,"scope":"cloud"}"#.utf8), false) }
         if path == "/radio/v1/jobs" || path == "/radio/v1/library" {
             let name = path.hasSuffix("library") ? "episodes" : "jobs"
             let body = "{\"" + name + "\":[" + (cloudJob.flatMap { String(data:$0,encoding:.utf8) } ?? "") + "]}"
@@ -495,6 +499,80 @@ private final class SuspendedFeedReadProtocol: URLProtocol, @unchecked Sendable 
         generator.scheduleError = "unconfirmed save"
         await generator.refreshSchedules()
         XCTAssertEqual(generator.scheduleError, "unconfirmed save")
+    }
+    func testRefusedScheduleSaysSoAndIsNeverSentTwice() async {
+        radioFixture.reset()
+        let generator = model().radioGenerator
+        await generator.refreshSchedules()
+        for (status, body, copy) in [(400, #"{"error":"INVALID_REQUEST"}"#, "Not saved. Check the time, keywords and sources, then try again."),
+                                     (409, #"{"error":"NOTEBOOKLM_CONNECTION_REQUIRED"}"#, "Reconnect NotebookLM first."),
+                                     (404, #"{"error":"NOT_FOUND"}"#, "This schedule no longer exists.")] {
+            radioFixture.scheduleWrite = (status, body); radioFixture.writes = 0
+            let saved = await generator.saveSchedule(.object(["id": .string("one")]))
+            XCTAssertFalse(saved)
+            XCTAssertEqual(generator.scheduleError, AuthCopy.interface(copy, language: AuthCopy.language))
+            XCTAssertEqual(radioFixture.writes, 1)
+            generator.clearRejectedSave()
+            XCTAssertNil(generator.scheduleError)
+        }
+        // Without an answer the save may have worked, so the notice stays after the editor closes.
+        radioFixture.scheduleWrite = (503, "{}"); radioFixture.writes = 0
+        let uncertain = await generator.saveSchedule(.object(["id": .string("one")]))
+        XCTAssertFalse(uncertain); XCTAssertEqual(radioFixture.writes, 1)
+        let notice = generator.scheduleError
+        XCTAssertEqual(notice, AuthCopy.interface("The save is unconfirmed. Refresh and check; nothing was submitted twice.", language: AuthCopy.language))
+        generator.clearRejectedSave()
+        XCTAssertEqual(generator.scheduleError, notice)
+    }
+    func testFailedStatusReadIsNotReportedAsDisconnected() async {
+        radioFixture.reset(); radioFixture.healthFail = true
+        let generator = model().radioGenerator
+        XCTAssertFalse(generator.statusKnown); XCTAssertFalse(generator.schedulesRead)
+        await generator.refreshSchedules()
+        XCTAssertFalse(generator.connected); XCTAssertFalse(generator.statusKnown); XCTAssertTrue(generator.statusFailed)
+        XCTAssertTrue(generator.schedulesRead)
+        radioFixture.healthFail = false
+        await generator.refreshSchedules()
+        XCTAssertTrue(generator.connected); XCTAssertTrue(generator.statusKnown); XCTAssertFalse(generator.statusFailed)
+    }
+    func testScheduleOffersOnlySourcesTheCloudAccepts() {
+        // Same list as SOURCE_IDS in the server's scheduling.py; anything else refuses the whole schedule.
+        XCTAssertEqual(Set(RadioSchedule.sources.map { $0.0 }), ["bbc-world", "bbc-tech", "hacker-news", "mastodon"])
+        XCTAssertEqual(RadioSchedule.keywords("金融、AI，科技; AI\n音樂 ,"), ["金融", "AI", "科技", "音樂"])
+    }
+    func testScheduleStateAndTimes() throws {
+        let now = Date(timeIntervalSince1970: 1797206400)  // 2026-12-14 00:00 UTC
+        func rule(_ enabled: Bool, _ recurrence: String, _ next: Double) -> NodeJSON {
+            .object(["enabled": .bool(enabled), "repeat": .string(recurrence), "next_target": .number(now.timeIntervalSince1970 + next)])
+        }
+        XCTAssertEqual(RadioSchedule.state(rule(true, "daily", 60), now: now), .on)
+        XCTAssertEqual(RadioSchedule.state(rule(false, "daily", -60), now: now), .paused)
+        XCTAssertEqual(RadioSchedule.state(rule(false, "once", 60), now: now), .paused)
+        XCTAssertEqual(RadioSchedule.state(rule(false, "once", -60), now: now), .finished)
+        // 08:00 in Taipei becomes 08:00 in Los Angeles, not the same instant.
+        let moved = RadioSchedule.moving(now, from: "Asia/Taipei", to: "America/Los_Angeles")
+        XCTAssertEqual(moved.timeIntervalSince(now), 16 * 3600)
+        XCTAssertEqual(RadioSchedule.moving(moved, from: "America/Los_Angeles", to: "Asia/Taipei"), now)
+        // A past clock time moves to its next occurrence; a future one is kept.
+        XCTAssertEqual(RadioSchedule.upcoming(now.addingTimeInterval(-3600), timezone: "Asia/Taipei", now: now), now.addingTimeInterval(23 * 3600))
+        XCTAssertEqual(RadioSchedule.upcoming(now.addingTimeInterval(3600), timezone: "Asia/Taipei", now: now), now.addingTimeInterval(3600))
+        XCTAssertEqual(RadioSchedule.zoneName("UTC", language: "en"), "UTC")
+        XCTAssertFalse(RadioSchedule.zoneName("Asia/Taipei", language: "zh-Hant").contains("/"))
+    }
+    func testScheduleEditorNamesWhatIsMissing() {
+        let now = Date()
+        func missing(title: String = "Radio", words: [String] = ["AI"], sources: Set<String> = ["bbc-tech"], once: Bool = false, after: Double = 3600, authorized: Bool = true) -> String? {
+            RadioSchedule.missing(title: title, words: words, sources: sources, once: once, target: now.addingTimeInterval(after), authorized: authorized, now: now)
+        }
+        XCTAssertNil(missing()); XCTAssertNil(missing(after: -60)); XCTAssertNil(missing(once: true))
+        let reasons = [missing(title: "  "), missing(words: []), missing(words: Array(repeating: "a", count: 9)), missing(sources: []), missing(once: true, after: 30), missing(authorized: false)]
+        for reason in reasons {
+            guard let reason else { XCTFail("Expected a reason"); continue }
+            XCTAssertNotEqual(AuthCopy.interface(reason, language: "zh-Hant"), reason)
+        }
+        XCTAssertEqual(RoutineScheduleSection.days([1, 2, 3, 4, 5], language: "en"), "Weekdays")
+        XCTAssertEqual(RoutineScheduleSection.days([1, 2, 3, 4, 5, 6, 7], language: "en"), "Every day")
+        XCTAssertEqual(RoutineScheduleSection.days([6, 7], language: "en"), "Sat Sun")
     }
     func testHostedMediaRejectsArbitraryRadioPaths() async {
         radioFixture.reset();let client=model()

@@ -257,11 +257,22 @@ class OperatorFederationSwitch(unittest.TestCase):
         self.post(mode='off',servers='a.example',blocked='b.example')
         self.assertEqual(self.json.loads((self.folder/'request.json').read_text()),{'mode':'off','servers':[],'blocked':[]})
 
+    def test_private_network_is_explained(self):
+        self.status(mode='allowlist',servers=['friend.example'])
+        self.assertNotIn('This server is in a private network',self.client.get(operator_setup.PAGE).get_data(as_text=True))
+        self.status(mode='allowlist',servers=['friend.example'],private_network=True)
+        page=self.client.get(operator_setup.PAGE).get_data(as_text=True)
+        self.assertIn('This server is in a private network',page);self.assertIn('&quot;Chosen servers&quot;',page)
+        page=self.client.get(operator_setup.PAGE,headers={'Accept-Language':'zh-TW'}).get_data(as_text=True)
+        self.assertIn('私有網路',page)
+
     def test_applied_state_and_refusal_are_shown(self):
         self.status(mode='allowlist',servers=['partner.example'],blocked=['spam.example'])
         page=self.client.get(operator_setup.PAGE).get_data(as_text=True)
         self.assertIn('id="f-allowlist" value="allowlist" checked',page);self.assertIn('Chosen servers · partner.example',page)
         self.assertIn('>spam.example</textarea>',page)
+        # A home computer that sleeps cannot be reached; the card says so.
+        self.assertIn('only while it is on',page)
         self.status(mode='off',error='A server cannot be its own name <b>')
         page=self.client.get(operator_setup.PAGE).get_data(as_text=True)
         self.assertIn('The last change was not applied: A server cannot be its own name &lt;b&gt;',page)

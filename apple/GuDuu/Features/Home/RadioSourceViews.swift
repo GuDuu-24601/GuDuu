@@ -20,90 +20,73 @@ struct RadioGenerationControls<Content: View>: View {
     @State private var mode: String?
     @State private var showHistory = false
     @State private var showSettings = false
+    /// A brief connection loss keeps the full card, so a playing episode is not cut off.
+    @State private var wasConnected = false
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     private func l(_ zh: String, _ en: String) -> String { language == "zh-Hant" ? zh : en }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("GuDuu Radio", systemImage: "waveform").font(.system(size: 12, weight: .medium))
-                    Spacer()
-                    GuDuuMenu {
-                        Button { showSettings = true } label: { Label(AuthCopy.interface("Radio settings", language: language), systemImage: "slider.horizontal.3") }
-                        Button { showHistory = true } label: { Label(AuthCopy.interface("Episodes", language: language), systemImage: "clock.arrow.circlepath") }
-                        Button { Task { await loadPreviews() } } label: { Label(AuthCopy.interface("Refresh previews", language: language), systemImage: "arrow.clockwise") }
-                        Button { Task { await model.loadResource("Schedules") } } label: { Label(AuthCopy.interface("Radio schedules", language: language), systemImage: "clock") }
-                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 36) }
-                        .accessibilityLabel(AuthCopy.interface("Radio menu", language: language)).accessibilityIdentifier("radio.menu")
-                }.foregroundStyle(TerminalTheme.accent)
-                ZStack {
-                    content.blur(radius: model.radioGenerator.connected ? 0 : 5)
-                        .allowsHitTesting(model.radioGenerator.connected)
-                        .accessibilityHidden(!model.radioGenerator.connected)
-                    if !model.radioGenerator.connected {
-                        VStack(spacing: 12) {
-                            Text(AuthCopy.interface("Your personal radio", language: language)).font(.headline)
-                            Text(AuthCopy.interface("Connect NotebookLM on Mac to use radio across devices.", language: language)).font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary)
-                            HStack(spacing: 12) {
-                                Button { showPreview = true } label: { Label(previews.isEmpty ? AuthCopy.interface("Preview coming soon", language: language) : AuthCopy.interface("RadioSourceViews.Preview", language: language), systemImage: "play.circle") }.disabled(previews.isEmpty)
-                                Button { showSettings = true } label: { Text(AuthCopy.interface("Connection details", language: language)).foregroundStyle(TerminalTheme.buttonInk) }
-                                    .buttonStyle(.borderedProminent).tint(TerminalTheme.button).accessibilityIdentifier("radio.connect")
-                            }.font(.system(size: 13, weight: .medium))
-                        }.padding(18).frame(maxWidth: .infinity, minHeight: 170)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                }.frame(minHeight: model.radioGenerator.connected ? 0 : 170)
-                Divider().overlay(TerminalTheme.accent.opacity(0.08))
-                HStack(spacing: 8) {
-                    Button { showHistory = true } label: {
-                        Label(AuthCopy.interface("Episodes", language: language), systemImage: "clock.arrow.circlepath")
-                            .frame(minHeight: 44)
-                    }.accessibilityIdentifier("radio.history")
-                    Spacer(minLength: 8)
-                    GuDuuMenu {
-                        GuDuuMenuNote {
-                            Label(model.radioGenerator.connected ? AuthCopy.interface("NotebookLM connected", language: language) : AuthCopy.interface("NotebookLM disconnected", language: language), systemImage: "desktopcomputer")
-                            if let job = model.radioGenerator.jobs.first {
-                                Text(job["title"].text)
-                                Text(status(job))
+            if model.radioGenerator.connected || wasConnected {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("GuDuu Radio", systemImage: "waveform").font(.system(size: 12, weight: .medium))
+                        Spacer()
+                        radioMenu
+                    }.foregroundStyle(TerminalTheme.accent)
+                    content
+                    Divider().overlay(TerminalTheme.accent.opacity(0.08))
+                    HStack(spacing: 8) {
+                        Button { showHistory = true } label: {
+                            Label(AuthCopy.interface("Episodes", language: language), systemImage: "clock.arrow.circlepath")
+                                .frame(minHeight: 44)
+                        }.accessibilityIdentifier("radio.history")
+                        Spacer(minLength: 8)
+                        GuDuuMenu {
+                            GuDuuMenuNote {
+                                Label(model.radioGenerator.connected ? AuthCopy.interface("NotebookLM connected", language: language) : AuthCopy.interface("NotebookLM disconnected", language: language), systemImage: "desktopcomputer")
+                                if let job = model.radioGenerator.jobs.first {
+                                    Text(job["title"].text)
+                                    Text(status(job))
+                                }
                             }
-                        }
-                        Divider()
-                        Button { Task { await model.refreshRadioGeneration() } } label: {
-                            Label(AuthCopy.interface("Refresh radio status", language: language), systemImage: "arrow.clockwise")
-                        }
-                        Button { showSettings = true } label: {
-                            Label(AuthCopy.interface("Connection details", language: language), systemImage: "slider.horizontal.3")
-                        }
-                    } label: {
-                        Image(systemName: "desktopcomputer")
-                            .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: model.radioGenerator.active != nil ? "clock.fill" : model.radioGenerator.connected ? "checkmark.circle.fill" : "minus.circle.fill")
-                                    .font(.system(size: 9)).foregroundStyle(connectionStatusColor)
-                                    .background(TerminalTheme.panel, in: Circle()).offset(x: 4, y: 3)
-                            }.frame(width: 44, height: 44)
-                    }.accessibilityLabel(AuthCopy.interface("Mac connection and radio status", language: language))
-                        .accessibilityValue(connectionStatusText)
-                        .guduuHelp(connectionStatusText).accessibilityIdentifier("radio.connectionStatus")
-                    Button { Task { await model.loadResource("Schedules") } } label: {
-                        Image(systemName: "clock.badge.checkmark").frame(width: 44, height: 44)
-                    }.accessibilityLabel(AuthCopy.interface("Radio schedules", language: language))
-                        .guduuHelp(AuthCopy.interface("Radio schedules", language: language)).accessibilityIdentifier("radio.schedules")
+                            Divider()
+                            Button { Task { await model.refreshRadioGeneration() } } label: {
+                                Label(AuthCopy.interface("Refresh radio status", language: language), systemImage: "arrow.clockwise")
+                            }
+                            Button { showSettings = true } label: {
+                                Label(AuthCopy.interface("Connection details", language: language), systemImage: "slider.horizontal.3")
+                            }
+                        } label: {
+                            Image(systemName: "desktopcomputer")
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: model.radioGenerator.active != nil ? "clock.fill" : model.radioGenerator.connected ? "checkmark.circle.fill" : "minus.circle.fill")
+                                        .font(.system(size: 9)).foregroundStyle(connectionStatusColor)
+                                        .background(TerminalTheme.panel, in: Circle()).offset(x: 4, y: 3)
+                                }.frame(width: 44, height: 44)
+                        }.accessibilityLabel(AuthCopy.interface("Mac connection and radio status", language: language))
+                            .accessibilityValue(connectionStatusText)
+                            .guduuHelp(connectionStatusText).accessibilityIdentifier("radio.connectionStatus")
+                        Button { Task { await model.loadResource("Schedules") } } label: {
+                            Image(systemName: "clock.badge.checkmark").frame(width: 44, height: 44)
+                        }.accessibilityLabel(AuthCopy.interface("Radio schedules", language: language))
+                            .guduuHelp(AuthCopy.interface("Radio schedules", language: language)).accessibilityIdentifier("radio.schedules")
 
-                }.font(.system(size: 13)).buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
-            }.padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(TerminalTheme.accent.opacity(0.18)))
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { entryButtons }
-                VStack(alignment: .leading, spacing: 10) { entryButtons }
-            }
-            if !model.radioGenerator.connected {
-                Text(AuthCopy.interface("Connect NotebookLM in Radio settings to enable generation.", language: language))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-            }
+                    }.font(.system(size: 13)).buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
+                }.padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(TerminalTheme.accent.opacity(0.18)))
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { entryButtons }
+                    VStack(alignment: .leading, spacing: 10) { entryButtons }
+                }
+                if !model.radioGenerator.connected {
+                    Text(AuthCopy.interface("Connect NotebookLM in Radio settings to enable generation.", language: language))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            } else { connectCard }
             if previewError { Text(AuthCopy.interface("Could not load public previews. Refresh from the radio menu.", language: language)).font(.caption).foregroundStyle(.secondary) }
             if let error = model.radioGenerator.error { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
         }.task { await loadPreviews() }
+        .onChange(of: model.radioGenerator.connected, initial: true) { _, value in if value { wasConnected = true } }
         .sheet(isPresented: $showPreview) { RadioPublicPreview(items: previews) }
         .fullScreenCover(isPresented: $showSettings) { RadioSettingsView(model: model) }
         .sheet(isPresented: Binding(get: { mode != nil }, set: { if !$0 { mode = nil } })) {
@@ -158,6 +141,42 @@ struct RadioGenerationControls<Content: View>: View {
                 UUID(uuidString: item["id"].text) != nil && !item["title"].text.isEmpty && URL(string: item["audio_url"].text)?.scheme == "https" && item["enabled"].flag
             }
         } catch { previewError = true }
+    }
+    private var radioMenu: some View {
+        GuDuuMenu {
+            Button { showSettings = true } label: { Label(AuthCopy.interface("Radio settings", language: language), systemImage: "slider.horizontal.3") }
+            Button { showHistory = true } label: { Label(AuthCopy.interface("Episodes", language: language), systemImage: "clock.arrow.circlepath") }
+            Button { Task { await loadPreviews() } } label: { Label(AuthCopy.interface("Refresh previews", language: language), systemImage: "arrow.clockwise") }
+            Button { Task { await model.loadResource("Schedules") } } label: { Label(AuthCopy.interface("Radio schedules", language: language), systemImage: "clock") }
+        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 36) }
+            .accessibilityLabel(AuthCopy.interface("Radio menu", language: language)).accessibilityIdentifier("radio.menu")
+    }
+    /// Until NotebookLM is connected the radio is one short row, so the updates below stay on the first screen.
+    private var connectCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "waveform").font(.system(size: 17)).foregroundStyle(TerminalTheme.accent)
+                    .frame(width: 40, height: 40).background(TerminalTheme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(AuthCopy.interface("Your personal radio", language: language)).font(.system(size: 15, weight: .semibold))
+                    Text(model.radioGenerator.jobs.first.map(status) ?? AuthCopy.interface("Connect NotebookLM on Mac to use radio across devices.", language: language))
+                        .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button { showSettings = true } label: {
+                        Text(AuthCopy.interface("Connection details", language: language)).font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(TerminalTheme.accent).padding(.vertical, 6).padding(.trailing, 24).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("radio.connect")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                radioMenu.foregroundStyle(.secondary)
+            }
+            if !previews.isEmpty {
+                Button { showPreview = true } label: {
+                    Label(AuthCopy.interface("RadioSourceViews.Preview", language: language), systemImage: "play.circle").font(.system(size: 13, weight: .medium))
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
+            }
+        }.padding(.leading, 14).padding(.trailing, 6).padding(.top, 14).padding(.bottom, 8)
+            .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(TerminalTheme.ink.opacity(0.08)))
     }
     private var entryButtons: some View {
         Group {
@@ -351,7 +370,7 @@ struct RadioHistoryEpisode: View {
             if episode != .null { FeedRadioPlayer(episode:episode,api:model.api).padding(20) }
             else if failed { Text(AuthCopy.interface("Could not load the episode. Go back and try again.", language: language)).padding(20) }
             else { TerminalLoading().padding(20) }
-        }.background(TerminalTheme.background)
+        }.frame(maxWidth: .infinity).background(TerminalTheme.background)
         .guduuSheetBar(episode["title"].text) {
             if close == nil { GuDuuBarBackButton(title: AuthCopy.interface("Episodes", language: AuthCopy.language)) }
         } trailing: {
@@ -370,6 +389,7 @@ struct RadioSettingsView: View {
     @State private var showImport = false
     @State private var pendingSession: Data?
     @State private var showConsent = false
+    @State private var confirmDisconnect = false
     @State private var connecting = false
     @State private var connectionError: String?
     private func l(_ zh: String, _ en: String) -> String { language == "zh-Hant" ? zh : en }
@@ -400,16 +420,25 @@ struct RadioSettingsView: View {
             } message: {
                 Text(AuthCopy.interface("This file contains a Google web session with account access. It will be encrypted in GuDuu cloud and bound to your current GuDuu account for background radio generation, shared with your phone and iPad. You can disconnect anytime. Delete the exported file after successful import.", language: language))
             }
+            .guduuDialog(AuthCopy.interface("Disconnect NotebookLM?", language: language), isPresented: $confirmDisconnect) {
+                Button(AuthCopy.interface("RadioSourceViews.Disconnect", language: language), role: .destructive) { Task { await model.radioGenerator.disconnect() } }
+                Button(AuthCopy.interface("RadioSourceViews.Cancel", language: language), role: .cancel) {}
+            } message: {
+                Text(AuthCopy.interface("Your radio schedules will pause. Reconnecting needs the Mac app, and you then turn each schedule back on.", language: language))
+            }
             .onDisappear { pendingSession = nil }
+            .tint(TerminalTheme.accent)
     }
     private var settingsContent: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("NotebookLM", systemImage: "link").font(.headline)
+                        HStack(spacing: 4) {
+                            Label("NotebookLM", systemImage: "link").font(.headline)
+                            FeatureHelp(text: AuthCopy.interface("Sign in to NotebookLM in the Mac assistant's browser, then import its connection file in the Mac app. Cloud hosting encrypts the session. Your phone and iPad use the same GuDuu account without signing in to Google again. Reconnect on Mac if the session expires.", language: language))
+                        }
                         Text(AuthCopy.interface("Connect on Mac, use across your devices.", language: language))
-                        FeatureHelp(text: AuthCopy.interface("Sign in to NotebookLM in the Mac assistant's browser, then import its connection file in the Mac app. Cloud hosting encrypts the session. Your phone and iPad use the same GuDuu account without signing in to Google again. Reconnect on Mac if the session expires.", language: language))
                         #if targetEnvironment(macCatalyst)
                         Button { showImport = true } label: {
                             Text(connecting ? AuthCopy.interface("Verifying connection…", language: language) : AuthCopy.interface("Import Mac connection", language: language)).frame(maxWidth: .infinity).frame(minHeight: 48)
@@ -421,8 +450,10 @@ struct RadioSettingsView: View {
                         Text(AuthCopy.interface("Pilot: first create a connection file using the separate Mac assistant.", language: language))
                             .font(.caption).foregroundStyle(.secondary)
                         #else
-                        Label(AuthCopy.interface("Connect using the Mac app", language: language), systemImage: "desktopcomputer")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        if !model.radioGenerator.connected {
+                            Label(AuthCopy.interface("Connect using the Mac app", language: language), systemImage: "desktopcomputer")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
                         #endif
                         Button { Task { await model.radioGenerator.refresh() } } label: {
                             Label(AuthCopy.interface("Refresh connection status", language: language), systemImage: "arrow.clockwise")
@@ -431,14 +462,17 @@ struct RadioSettingsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         if model.radioGenerator.connected {
                             Label(AuthCopy.interface("RadioSourceViews.NotebookLM connected", language: language), systemImage: "checkmark.circle")
-                            Button(AuthCopy.interface("RadioSourceViews.Disconnect", language: language), role: .destructive) { Task { await model.radioGenerator.disconnect() } }
+                            Button(AuthCopy.interface("RadioSourceViews.Disconnect", language: language), role: .destructive) { confirmDisconnect = true }
+                                .foregroundStyle(TerminalTheme.error).frame(minHeight: 44)
                         }
                         if let connectionError { Text(connectionError).font(.caption).foregroundStyle(.red) }
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(18).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(AuthCopy.interface("Program and schedule", language: language), systemImage: "clock").font(.headline)
-                        FeatureHelp(text: AuthCopy.interface("Choose sources, focus and language before generating. Manage keywords and ready-by times in Schedules. Find past episodes in Library.", language: language))
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        HStack(spacing: 4) {
+                            Label(AuthCopy.interface("Program and schedule", language: language), systemImage: "clock").font(.headline)
+                            FeatureHelp(text: AuthCopy.interface("Choose sources, focus and language before generating. Manage keywords and ready-by times in Schedules. Find past episodes in Library.", language: language))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
                         Button(AuthCopy.interface("Open schedule center", language: language)) {
                             dismiss(); Task { await model.loadResource("Schedules") }
                         }.frame(minHeight: 44)
@@ -461,12 +495,10 @@ struct RadioSettingsView: View {
         }
     }
     private func unavailable(_ icon: String, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(spacing: 12) {
             Image(systemName: icon).frame(width: 24)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.subheadline.weight(.medium))
-                FeatureHelp(text: detail, title: title)
-            }
+            Text(title).font(.subheadline.weight(.medium))
+            FeatureHelp(text: detail, title: title)
             Spacer(minLength: 8)
             Text(AuthCopy.interface("RadioSourceViews.Unavailable", language: language)).font(.caption)
         }.foregroundStyle(TerminalTheme.ink.opacity(0.4))

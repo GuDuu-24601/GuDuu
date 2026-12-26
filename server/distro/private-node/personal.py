@@ -14,6 +14,7 @@ import hashlib
 import ipaddress
 import os
 from pathlib import Path
+import re
 import secrets
 
 from cryptography import x509
@@ -168,11 +169,46 @@ https://HOST:443 {
     tls /tls/server.pem /tls/server.key
 """ + SITE
 
-# A domain: Caddy obtains and renews a public certificate (ACME) and redirects port 80.
-DOMAIN_CADDY = """HOST {
+# A domain: Caddy obtains and renews a public certificate (ACME). Without a DNS provider
+# the challenge is answered on port 80 or 443; with one, by a DNS record, so a home line
+# whose provider blocks both ports can still get a certificate.
+DOMAIN_CADDY = """SITE_ADDRESS {
+TLS_BLOCK
 """ + SITE
 
+# DNS providers whose Caddy module the installer can build, pinned to one version. The
+# token is read from the environment, never written into the Caddyfile.
+DNS_PROVIDERS = {'cloudflare': 'github.com/caddy-dns/cloudflare@v0.2.4'}
+DNS_TOKEN = 'GUDUU_DNS_TOKEN'
+CADDY_BUILDER = 'caddy:2.10-builder-alpine@sha256:4cff3ae272ea05842adb4546e35961e4947aeea65f80fa1eb62a35b960e84971'
 
-def caddy(host, node, own_authority):
-    template = IP_CADDY if own_authority else DOMAIN_CADDY
-    return template.replace('HOST', host).replace('NODE', node).replace('ROUTE\n', CADDY_ROUTE)
+
+def caddy(host, node, own_authority, port=443, dns=None, number_key=None):
+    if own_authority:
+        return IP_CADDY.replace('HOST', host).replace('NODE', node).replace('ROUTE\n', CADDY_ROUTE)
+    tls = '' if dns is None else '    tls {\n        dns %s {env.%s}\n    }\n' % (dns, DNS_TOKEN)
+    if number_key is not None:
+        # The node's public number key: GuDuu's number service reads it to check the node holds this name.
+        if not re.fullmatch('[0-9a-f]{64}', number_key):
+            raise ValueError('Invalid number key')
+        tls += ('    handle /.well-known/guduu/number-key {\n        header Content-Type application/json\n'
+                '        respond `{"key":"%s"}` 200\n    }\n' % number_key)
+    return (DOMAIN_CADDY.replace('SITE_ADDRESS', host if port == 443 else '%s:%d' % (host, port))
+            .replace('TLS_BLOCK\n', tls).replace('NODE', node).replace('ROUTE\n', CADDY_ROUTE))
+
+
+def caddy_build(runtime_image, dns):
+    """A Dockerfile for Caddy with one pinned DNS module (Go checks the module sums)."""
+    return ('FROM ' + CADDY_BUILDER + ' AS builder\n'
+            'RUN xcaddy build --with ' + DNS_PROVIDERS[dns] + '\n'
+            'FROM ' + runtime_image + '\n'
+            'COPY --from=builder /usr/bin/caddy /usr/bin/caddy\n')
+
+
+def dns_token(raw):
+    """The provider API token from an owner-only file: one line of printable ASCII."""
+    value = raw.decode('ascii', 'replace').strip() if isinstance(raw, bytes) else ''
+    # Characters a Compose env file reads literally (no quotes, spaces or comments).
+    if not re.fullmatch(r'[A-Za-z0-9._~+/=-]{16,512}', value):
+        raise ValueError('The DNS token file must hold one API token on a single line')
+    return value

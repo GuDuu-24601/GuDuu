@@ -110,33 +110,56 @@ struct ConnectorWriteCard: View {
         do { record = try await model.connectorWrite(proposal, action: "connector_write_prepare") }
         catch { failed = true }
     }
+    private var cardTitle: String {
+        switch proposal?.operation {
+        case "notion.append": return record["preview"]["title"].text
+        case "dropbox.create_text": return record["preview"]["path"].text
+        case "github.issue": return record["payload"]["title"].text
+        default: return googleService != nil ? record["operation"].text : "#" + record["preview"]["channel_name"].text
+        }
+    }
+    private var cardNotes: [String] {
+        let preview = record["preview"]
+        let notes: [String]
+        switch proposal?.operation {
+        case "notion.append":
+            notes = [preview["page"].text, AuthCopy.interface("Append a paragraph; Notion checks insertion permission on confirmation.", language: language)]
+        case "dropbox.create_text":
+            notes = [preview["account_id"].text, AuthCopy.interface("Create only; never overwrite an existing file.", language: language)]
+        case "github.issue": notes = [preview["repository"].text + " · " + preview["sender_login"].text]
+        default: notes = googleService != nil ? [preview["subject"].text] : [preview["sender_id"].text + " · " + preview["workspace_id"].text]
+        }
+        return notes.filter { !$0.isEmpty }
+    }
+    /// What would be sent, shown before the service is connected as well as after.
+    private var payload: NodeJSON { record["payload"] == .null ? proposal?.payload ?? .null : record["payload"] }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(googleService.map { "Google " + $0.capitalized } ?? (proposal?.operation == "notion.append" ? "Notion" : proposal?.operation == "dropbox.create_text" ? "Dropbox" : proposal?.operation == "github.issue" ? "GitHub Issue" : AuthCopy.interface("Slack message", language: language)), systemImage: "paperplane").font(.headline)
+        VStack(alignment: .leading, spacing: 14) {
+            ChatCardHeader(title: googleService.map { "Google " + $0.capitalized } ?? (proposal?.operation == "notion.append" ? "Notion" : proposal?.operation == "dropbox.create_text" ? "Dropbox" : proposal?.operation == "github.issue" ? "GitHub Issue" : AuthCopy.interface("Slack message", language: language)), symbol: "paperplane",
+                           copy: payload["text"].text)
             if record != .null {
-                if googleService != nil {
-                    Text(record["operation"].text).font(.subheadline.weight(.semibold))
-                    ForEach(record["payload"].dictionary.keys.filter { $0 != "text" }.sorted(), id: \.self) { key in
-                        Text(key + ": " + record["payload"][key].text).font(ChatCardFont.caption).textSelection(.enabled)
-                    }
-                    Text(record["preview"]["subject"].text).font(ChatCardFont.caption).foregroundStyle(.secondary)
-                } else if proposal?.operation == "notion.append" {
-                    Text(record["preview"]["title"].text).font(.subheadline.weight(.semibold))
-                    Text(record["preview"]["page"].text).font(ChatCardFont.caption).foregroundStyle(.secondary)
-                    Text(AuthCopy.interface("Append a paragraph; Notion checks insertion permission on confirmation.", language: language)).font(ChatCardFont.caption)
-                } else if proposal?.operation == "dropbox.create_text" {
-                    Text(record["preview"]["path"].text).font(.subheadline.weight(.semibold))
-                    Text(record["preview"]["account_id"].text).font(ChatCardFont.caption).foregroundStyle(.secondary)
-                    Text(AuthCopy.interface("Create only; never overwrite an existing file.", language: language)).font(ChatCardFont.caption)
-                } else if proposal?.operation == "github.issue" {
-                    Text(record["preview"]["repository"].text).font(.subheadline.weight(.semibold))
-                    Text(record["preview"]["sender_login"].text).font(ChatCardFont.caption).foregroundStyle(.secondary)
-                    Text(record["payload"]["title"].text).font(.subheadline.weight(.semibold))
-                } else {
-                    Text("#" + record["preview"]["channel_name"].text).font(.subheadline.weight(.semibold))
-                    Text(record["preview"]["sender_id"].text + " · " + record["preview"]["workspace_id"].text).font(ChatCardFont.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(cardTitle).font(ChatCardFont.title(17)).fixedSize(horizontal: false, vertical: true)
+                    ForEach(cardNotes, id: \.self) { Text($0).font(ChatCardFont.body(14)).foregroundStyle(TerminalTheme.secondary) }
                 }
-                Text(record["payload"]["text"].text).textSelection(.enabled)
+            }
+            if payload != .null {
+                let fields = googleService == nil ? [] : payload.dictionary.keys.filter { $0 != "text" }.sorted()
+                if !fields.isEmpty || !payload["text"].text.isEmpty {
+                    ChatCardInset {
+                        ForEach(fields, id: \.self) { key in
+                            Text(key + ": " + payload[key].text).foregroundStyle(TerminalTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                            Divider().overlay(TerminalTheme.border)
+                        }
+                        if !payload["text"].text.isEmpty {
+                            Text(payload["text"].text).lineSpacing(3).fixedSize(horizontal: false, vertical: true).conversationText()
+                        }
+                    }
+                }
+            }
+            if proposal == nil {
+                Text(AuthCopy.interface("This action has expired. Ask again in the conversation.", language: language))
+                    .font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
             }
             if record["state"].text == "verified" {
                 Label(proposal?.operation == "slack.message" ? AuthCopy.interface("Sent and verified; recipient reading is not confirmed.", language: language) : AuthCopy.interface("Completed and content verified by readback.", language: language), systemImage: "checkmark.circle")
@@ -144,20 +167,19 @@ struct ConnectorWriteCard: View {
                 Text(AuthCopy.interface("Cancelled before sending.", language: language))
             } else if record["can_recover"].flag {
                 Text(AuthCopy.interface("Result unconfirmed. Check the result without sending again.", language: language))
-                HStack { Spacer(); Button(AuthCopy.interface("Check result", language: language)) { Task { await perform("connector_write_recover") } }.buttonStyle(TerminalActionStyle(primary: true)) }
+                ChatCardActions { Button(AuthCopy.interface("Check result", language: language)) { Task { await perform("connector_write_recover") } }.buttonStyle(TerminalActionStyle(primary: true, card: true)) }
             } else if record["state"].text == "prepared" {
-                HStack {
-                    Spacer()
-                    Button(AuthCopy.interface("Cancel", language: language)) { Task { await perform("connector_write_cancel") } }.buttonStyle(TerminalActionStyle())
-                    Button(confirmationTitle) { Task { await perform("connector_write_confirm") } }.buttonStyle(TerminalActionStyle(primary: true)).disabled(!record["can_confirm"].flag)
+                ChatCardActions {
+                    Button(AuthCopy.interface("Cancel", language: language)) { Task { await perform("connector_write_cancel") } }.buttonStyle(TerminalActionStyle(card: true))
+                    Button(confirmationTitle) { Task { await perform("connector_write_confirm") } }.buttonStyle(TerminalActionStyle(primary: true, card: true)).disabled(!record["can_confirm"].flag)
                 }
             } else if proposal?.operation == "slack.message" && !model.slackConnection["writeable"].flag {
                 Text(AuthCopy.interface("Slack sending permission is required. You will confirm the message after authorization.", language: language))
-                HStack { Spacer(); Button(AuthCopy.interface("Authorize Slack", language: language)) { Task { await model.connectSlack(writing: true); await load() } }.buttonStyle(TerminalActionStyle(primary: true)) }
+                ChatCardActions { Button(AuthCopy.interface("Authorize Slack", language: language)) { Task { await model.connectSlack(writing: true); await load() } }.buttonStyle(TerminalActionStyle(primary: true, card: true)) }
             }
             if proposal?.operation == "dropbox.create_text" && record == .null && !model.dropboxConnection["writeable"].flag {
                 Text(AuthCopy.interface("Dropbox write permission is required; confirm file content after authorization.", language: language))
-                HStack { Spacer(); Button(AuthCopy.interface("Authorize Dropbox", language: language)) { Task { await model.connectDropbox(writing: true); await load() } }.buttonStyle(TerminalActionStyle(primary: true)) }
+                ChatCardActions { Button(AuthCopy.interface("Authorize Dropbox", language: language)) { Task { await model.connectDropbox(writing: true); await load() } }.buttonStyle(TerminalActionStyle(primary: true, card: true)) }
             }
             if let googleService, failed && record == .null {
                 Button(AuthCopy.interface("Authorize and check again", language: language)) {
@@ -165,18 +187,18 @@ struct ConnectorWriteCard: View {
                         do { try await model.authorizeGoogleService(action: "google_" + googleService + "_write_start"); await load() }
                         catch { failed = true }
                     }
-                }.buttonStyle(TerminalActionStyle(primary: true))
+                }.buttonStyle(TerminalActionStyle(primary: true, card: true))
             }
             if failed && proposal?.operation == "notion.append" && record == .null {
                 Text(AuthCopy.interface("Check the Notion connection, page sharing and Insert content capability.", language: language)).font(ChatCardFont.caption)
-                HStack { Spacer(); Button(AuthCopy.interface("Check Notion connection", language: language)) { showNotion = true }.buttonStyle(TerminalActionStyle()) }
+                ChatCardActions { Button(AuthCopy.interface("Check Notion connection", language: language)) { showNotion = true }.buttonStyle(TerminalActionStyle(card: true)) }
             }
             if failed && proposal?.operation == "github.issue" && record == .null {
                 Text(AuthCopy.interface("Check your GitHub connection, selected repository and Issues write permission, then check again.", language: language)).font(ChatCardFont.caption)
-                HStack { Spacer(); Button(AuthCopy.interface("Check GitHub connection", language: language)) { showGitHub = true }.buttonStyle(TerminalActionStyle()) }
+                ChatCardActions { Button(AuthCopy.interface("Check GitHub connection", language: language)) { showGitHub = true }.buttonStyle(TerminalActionStyle(card: true)) }
             }
             if failed { Text(AuthCopy.interface("Status could not be verified. Check again.", language: language)).font(ChatCardFont.caption) }
-            if failed && record == .null { HStack { Spacer(); Button(AuthCopy.interface("Check again", language: language)) { Task { await load() } }.buttonStyle(TerminalActionStyle()) } }
+            if failed && record == .null { ChatCardActions { Button(AuthCopy.interface("Check again", language: language)) { Task { await load() } }.buttonStyle(TerminalActionStyle(card: true)) } }
         }
         .conversationActionSurface()
         .disabled(busy || model.controlBusy || model.slackBusy || proposal == nil)
@@ -224,7 +246,7 @@ struct ConnectorWriteRecords: View {
                             }
                         }
                     }
-                    HStack { Spacer(); Button(AuthCopy.interface("Open conversation", language: language)) { source(item["source"]["thread"].text, item["source"]["turn"].text) }.buttonStyle(TerminalActionStyle()) }
+                    ChatCardActions { Button(AuthCopy.interface("Open conversation", language: language)) { source(item["source"]["thread"].text, item["source"]["turn"].text) }.buttonStyle(TerminalActionStyle(card: true)) }
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))

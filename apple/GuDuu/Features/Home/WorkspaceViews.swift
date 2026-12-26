@@ -33,6 +33,11 @@ struct HomeWorkspaceForm: View {
     @State private var busy = false
     @State private var error: String?
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
+    /// Progress and errors sit next to the button that caused them.
+    @ViewBuilder private var outcome: some View {
+        if busy || model.socialBusy { TerminalLoading() }
+        if let message = error ?? model.socialError { Text(SocialCopy.text(message, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+    }
     var body: some View {
         let photoLabel = AuthCopy.interface("Choose photo", language: language)
         ScrollView {
@@ -101,6 +106,7 @@ struct HomeWorkspaceForm: View {
                 if joining {
                     Button { Task { await apply(false) } } label: { Text(AuthCopy.interface("Preview workspace", language: language)).frame(maxWidth:.infinity,minHeight:24) }
                         .buttonStyle(TerminalActionStyle(primary:true)).disabled(busy || input.isEmpty)
+                    outcome
                     if preview != .null {
                         VStack(alignment:.leading,spacing:16) {
                             Text(preview["name"].text).font(.system(size:18,weight:.semibold))
@@ -135,8 +141,7 @@ struct HomeWorkspaceForm: View {
                         }
                     }.padding(.top,8)
                 }
-                if busy || model.socialBusy { TerminalLoading() }
-                if let message = error ?? model.socialError { Text(SocialCopy.text(message, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if !joining { outcome }
             }.padding(24).frame(maxWidth:.infinity,alignment:.leading)
         }.scrollDismissesKeyboard(.interactively)
             .background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
@@ -209,6 +214,10 @@ struct HomeWorkspaceForm: View {
     private func apply(_ submit: Bool) async {
         guard !busy else { return }; busy = true; error = nil; defer { busy = false }
         do { preview = try await model.workspaceApplication(code:input.trimmingCharacters(in:.whitespacesAndNewlines),submit:submit) }
+        catch let failure as NodeFailure where !submit && [400, 404, 410].contains(failure.status) {
+            self.error = AuthCopy.interface("This invitation code is not valid or has expired.", language: language)
+        }
+        catch where !submit { self.error = AuthCopy.interface("Could not look up this invitation. Try again.", language: language) }
         catch { self.error = AuthCopy.interface("Unable to confirm the result. Refresh before submitting again.", language: language) }
     }
 }

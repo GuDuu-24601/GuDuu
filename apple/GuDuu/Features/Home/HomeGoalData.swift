@@ -39,6 +39,12 @@ struct HomeIdea: Codable, Identifiable {
         return (first, "")
     }
 
+    /// One list at a time; a search looks through every list so a match is never hidden by the filter.
+    static func matching(_ ideas: [HomeIdea], stage: String, query: String) -> [HomeIdea] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ideas.filter { query.isEmpty ? $0.state == stage : $0.text.localizedCaseInsensitiveContains(query) || $0.goal?.title.localizedCaseInsensitiveContains(query) == true }
+    }
+
     static func decode(_ value: NodeJSON) -> HomeIdea? {
         guard let id = UUID(uuidString: value["id"].text), !value["text"].text.isEmpty,
               !value["revision"].text.isEmpty, ["inbox","aside","converted"].contains(value["stage"].text) else { return nil }
@@ -73,6 +79,15 @@ struct HomeIdeaGoal: Codable, Identifiable {
             && Set(operations.map { String($0.split(separator: ".")[0]) }).count >= 2
     }
     var steps: [HomeGoalMilestone] { milestones ?? [] }
+    /// The first open step whose prerequisites are done.
+    var nextStep: HomeGoalMilestone? {
+        let done = Set(steps.filter(\.completed).map(\.id))
+        return steps.first { !$0.completed && Set($0.dependencies ?? []).isSubset(of: done) }
+    }
+    /// Every step is done but the outcome itself has not been confirmed.
+    var awaitsConfirmation: Bool { currentStatus == "active" && !steps.isEmpty && steps.allSatisfy(\.completed) }
+    /// The next step is one only the user can report as done.
+    var needsUser: Bool { currentStatus == "active" && nextStep?.canConfirmManually == true }
     var currentStatus: String {
         if status == "completed" && steps.contains(where: { !$0.completed }) { return "blocked" }
         return status?.isEmpty == false ? status! : "planned"

@@ -9,6 +9,22 @@ POLICY = 'guduu-number-v1'
 def valid_number(value):
     return isinstance(value, str) and re.fullmatch(r'[1-9][0-9]{1,11}', value) is not None
 
+def _sequential_run(number):
+    """Longest run of digits that rise or fall by one, e.g. 12345 or 98765."""
+    best = run = 1
+    step = 0
+    for left, right in zip(number, number[1:]):
+        change = int(right) - int(left)
+        if change in (1, -1) and (change == step or run == 1):
+            run += 1
+        elif change in (1, -1):
+            run = 2
+        else:
+            run = 1
+        step = change
+        best = max(best, run)
+    return best
+
 def reserved_reason(number):
     if not valid_number(number):
         return 'invalid'
@@ -16,6 +32,8 @@ def reserved_reason(number):
         return 'short'
     if re.search(r'(\d)\1{2,}', number):
         return 'repeated_digit'
+    if _sequential_run(number) >= 5:
+        return 'sequential'
     for width in range(2, len(number) // 2 + 1):
         if len(number) % width == 0 and number[:width] * (len(number) // width) == number:
             return 'repeated_block'

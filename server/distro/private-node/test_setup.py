@@ -210,3 +210,220 @@ class AddressNodeTests(unittest.TestCase):
             state, _ = setup.generate_address(str(Path(root)/'node'), '10.0.0.5')
             with self.assertRaises(ValueError):
                 setup.generate_address(str(state), '10.0.0.5')
+
+    def test_home_line_port_and_dns_certificate(self):
+        token = 'cf_' + 'A1b2' * 10
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'home.example', port=8448, dns='cloudflare', dns_token=token)
+            node = 'https://home.example:8448'
+            identity = json.loads((state/'identity.json').read_text())
+            from guduu_node_identity.node_discovery import validate
+            metadata = validate(identity['node_discovery'])
+            self.assertEqual((metadata['origin'], identity['issuer'], identity['server_name']), (node, node, 'home.example'))
+            homeserver = (state/'homeserver.yaml').read_text()
+            self.assertIn('server_name: "home.example"', homeserver)
+            self.assertIn(node + '/', homeserver)
+            self.assertIn('public_base: ' + node + '/auth/', (state/'mas.yaml').read_text())
+            caddy = (state/'Caddyfile').read_text()
+            self.assertTrue(caddy.startswith('home.example:8448 {\n    tls {\n        dns cloudflare {env.GUDUU_DNS_TOKEN}\n    }\n'))
+            self.assertIn('!= "' + node + '"', caddy)
+            self.assertNotIn(token, caddy)
+            services = json.loads((state/'compose.json').read_text())['services']
+            self.assertEqual(services['caddy']['ports'], ['8448:8448'])
+            self.assertEqual(services['caddy']['build'], {'context': str(state/'caddy-build')})
+            self.assertEqual(services['caddy']['env_file'], [str(state/'secrets/dns.env')])
+            self.assertNotIn(token, (state/'compose.json').read_text())
+            self.assertEqual((state/'secrets/dns.env').read_text(), 'GUDUU_DNS_TOKEN=' + token + '\n')
+            self.assertEqual((state/'secrets/dns.env').stat().st_mode & 0o777, 0o600)
+            dockerfile = (state/'caddy-build/Dockerfile').read_text()
+            self.assertIn('FROM ' + setup.personal.CADDY_BUILDER + ' AS builder', dockerfile)
+            self.assertIn('xcaddy build --with github.com/caddy-dns/cloudflare@v0.2.4', dockerfile)
+            self.assertIn('FROM ' + setup.CADDY + '\n', dockerfile)
+            self.assertEqual(services['personal-api']['environment']['PERSONAL_AI_ORIGIN'], node)
+            installation = json.loads((state/'installation.json').read_text())
+            self.assertEqual((installation['port'], installation['dns'], installation['node']), (8448, 'cloudflare', node))
+
+    def test_other_port_without_dns_keeps_port_80_for_the_certificate(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'home.example', port=8443)
+            services = json.loads((state/'compose.json').read_text())['services']
+            self.assertEqual(services['caddy']['ports'], ['80:80', '8443:8443'])
+            self.assertNotIn('build', services['caddy'])
+            self.assertTrue((state/'Caddyfile').read_text().startswith('home.example:8443 {\n    header'))
+            self.assertFalse((state/'caddy-build').exists())
+            self.assertIn('_matrix-fed._tcp.home.example', setup.federation_route('home.example', 8443))
+            self.assertIn('no extra DNS record', setup.federation_route('home.example', 8448))
+            self.assertNotIn('port', json.loads((setup.generate(str(Path(root)/'plain'), 'home.example')/'installation.json').read_text()))
+
+    def test_bad_ports_and_dns_settings_are_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            for kwargs in ({'port': 80}, {'port': 0}, {'port': 70000}, {'port': '8448'}, {'dns': 'cloudflare'},
+                           {'dns_token': 'x' * 40}, {'dns': 'other', 'dns_token': 'x' * 40}):
+                with self.assertRaises(ValueError):
+                    setup.generate(str(Path(root)/'node'), 'home.example', **kwargs)
+                self.assertFalse((Path(root)/'node').exists())
+        for raw in (b'short', b'has space in it 1234567890', b'line\nbreak1234567890', b'"quoted-token-1234567"', 'x'.encode() * 600, None):
+            with self.assertRaises(ValueError):
+                setup.personal.dns_token(raw)
+        self.assertEqual(setup.personal.dns_token(b'  abcDEF123_-abcDEF123\n'), 'abcDEF123_-abcDEF123')
+
+    def test_ip_install_refuses_port_and_dns(self):
+        base = {'port': 443, 'dns_provider': None, 'dns_token_file': None, 'federation': 'off', 'federate_with': [],
+                'mesh_server': None, 'mesh_key_file': None, 'mesh_existing': False}
+        for change in ({'port': 8448}, {'mesh_existing': True}, {'mesh_server': 'https://mesh.example'}):
+            with self.assertRaises(SystemExit):
+                setup.main_address(type('Args', (), {**base, **change})())
+
+    def test_missing_compose_plugin_explains_the_mac_fix(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(setup.shutil, 'which', return_value='/usr/bin/docker'), \
+                patch.object(setup.subprocess, 'run', return_value=type('R', (), {'returncode': 1})()):
+            with self.assertRaises(SystemExit) as failure:
+                setup.start(Path(root))
+        self.assertIn('cliPluginsExtraDirs', str(failure.exception))
+
+
+class PrivateNetworkTests(unittest.TestCase):
+    TOKEN = 'cf_' + 'A1b2' * 10
+    KEY = 'hskey-auth-' + 'Zx9_' * 10
+
+    def test_network_client_joins_with_a_private_key(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'home.example', dns='cloudflare', dns_token=self.TOKEN,
+                                   network={'server': 'https://Mesh.Example/'}, network_key=self.KEY)
+            services = json.loads((state/'compose.json').read_text())['services']
+            client = services['mesh']
+            self.assertEqual(client['image'], setup.mesh.IMAGE)
+            self.assertRegex(client['image'], r'@sha256:[a-f0-9]{64}$')
+            self.assertEqual(client['network_mode'], 'host')
+            self.assertEqual(client['environment']['TS_EXTRA_ARGS'], '--login-server=https://mesh.example')
+            self.assertEqual(client['environment']['TS_ACCEPT_DNS'], 'false')
+            self.assertEqual(client['environment']['TS_HOSTNAME'], 'guduu-home')
+            self.assertEqual(client['restart'], 'unless-stopped')
+            self.assertNotIn(self.KEY, (state/'compose.json').read_text())
+            self.assertEqual((state/'secrets/mesh.env').read_text(), 'TS_AUTHKEY=' + self.KEY + '\n')
+            self.assertEqual((state/'secrets/mesh.env').stat().st_mode & 0o777, 0o600)
+            self.assertEqual((state/'mesh').stat().st_mode & 0o777, 0o700)
+            # Nothing outside the network can answer an HTTP challenge.
+            self.assertEqual(services['caddy']['ports'], ['443:443'])
+            homeserver = (state/'homeserver.yaml').read_text()
+            self.assertIn('ip_range_whitelist: ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]', homeserver)
+            installation = json.loads((state/'installation.json').read_text())
+            self.assertEqual(installation['network'], {'server': 'https://mesh.example'})
+
+    def test_existing_network_adds_no_client(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'home.example', port=8448, dns='cloudflare', dns_token=self.TOKEN,
+                                   network={'existing': True})
+            self.assertNotIn('mesh', json.loads((state/'compose.json').read_text())['services'])
+            self.assertFalse((state/'secrets/mesh.env').exists())
+            self.assertIn('ip_range_whitelist:', (state/'homeserver.yaml').read_text())
+            self.assertEqual(json.loads((state/'installation.json').read_text())['network'], {'existing': True})
+
+    def test_without_a_network_synapse_keeps_refusing_private_ranges(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'home.example')
+            self.assertNotIn('ip_range_whitelist', (state/'homeserver.yaml').read_text())
+            self.assertNotIn('network', json.loads((state/'installation.json').read_text()))
+
+    def test_bad_network_settings_are_refused(self):
+        dns = {'dns': 'cloudflare', 'dns_token': self.TOKEN}
+        with tempfile.TemporaryDirectory() as root:
+            for kwargs in ({'network': {'existing': True}},
+                           {**dns, 'network': {'server': 'https://mesh.example'}},
+                           {**dns, 'network_key': self.KEY},
+                           {**dns, 'network': {'existing': True}, 'network_key': self.KEY},
+                           {**dns, 'network': {'server': 'http://mesh.example'}, 'network_key': self.KEY},
+                           {**dns, 'network': {'server': 'https://mesh.example/path'}, 'network_key': self.KEY},
+                           {**dns, 'network': {'server': 'https://user@mesh.example'}, 'network_key': self.KEY},
+                           {**dns, 'network': {'server': 'https://mesh.example'}, 'network_key': 'bad key'},
+                           {**dns, 'network': {'server': 'https://mesh.example', 'x': 1}, 'network_key': self.KEY}):
+                with self.assertRaises(ValueError, msg=kwargs):
+                    setup.generate(str(Path(root)/'node'), 'home.example', **kwargs)
+                self.assertFalse((Path(root)/'node').exists())
+        self.assertEqual(setup.mesh.server_url('https://mesh.example:8443'), 'https://mesh.example:8443')
+        self.assertEqual(setup.mesh.server_url('https://mesh.example:443/'), 'https://mesh.example')
+
+    def test_network_address_and_ranges(self):
+        self.assertEqual(setup.mesh.address('100.64.0.7'), '100.64.0.7')
+        self.assertEqual(setup.mesh.address('fd7a:115c:a1e0::5'), 'fd7a:115c:a1e0::5')
+        for value in ('192.168.1.2', '100.128.0.1', '8.8.8.8', 'nope'):
+            self.assertIsNone(setup.mesh.address(value))
+        self.assertEqual(setup.mesh.hostname('my_home.example'), 'guduu-my-home')
+        with self.assertRaises(ValueError):
+            setup.mesh.homeserver('ip_range_whitelist: []\n')
+
+    def test_status_reads_only_this_server(self):
+        reply = json.dumps({'BackendState': 'Running', 'Self': {'TailscaleIPs': ['fd7a:115c:a1e0::3', '100.64.0.3']},
+                            'Peer': {'x': {'HostName': 'friend'}}})
+        with patch.object(setup.mesh.subprocess, 'run', return_value=type('R', (), {'returncode': 0, 'stdout': reply})()) as run:
+            self.assertEqual(setup.mesh.status(Path('/x/compose.json')), {'joined': True, 'address': '100.64.0.3'})
+        self.assertIn('--peers=false', run.call_args[0][0])
+        with patch.object(setup.mesh.subprocess, 'run', side_effect=OSError):
+            self.assertEqual(setup.mesh.status(Path('/x/compose.json')), {'joined': False, 'address': None})
+
+    def test_after_start_it_names_the_record_to_add(self):
+        with patch.object(setup.mesh, 'status', return_value={'joined': True, 'address': '100.64.0.9'}):
+            self.assertIn('A record for home.example at 100.64.0.9', setup.network_address(Path('/x'), 'home.example', {'server': 'https://m.example'}))
+        with patch.object(setup.mesh, 'status', return_value={'joined': False, 'address': None}), patch.object(setup.time, 'sleep'):
+            self.assertIn('has not joined', setup.network_address(Path('/x'), 'home.example', {'server': 'https://m.example'}, wait=6))
+        self.assertIn('tailscale ip -4', setup.network_address(Path('/x'), 'home.example', {'existing': True}))
+
+    NUMBERS = {'service': 'https://Numbers.example.com/', 'authority': 'ab' * 32}
+
+    def test_numbers_key_route_and_refill_service(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'chat.private.example', numbers=self.NUMBERS)
+            installation = json.loads((state/'installation.json').read_text())
+            public = installation['numbers']
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            raw = (state/'secrets/number_node.key').read_bytes()
+            self.assertEqual(Ed25519PrivateKey.from_private_bytes(raw).public_key().public_bytes_raw().hex(), public)
+            self.assertEqual((state/'secrets/number_node.key').stat().st_mode & 0o777, 0o600)
+            caddy = (state/'Caddyfile').read_text()
+            self.assertIn('handle /.well-known/guduu/number-key {', caddy)
+            self.assertIn('respond `{"key":"%s"}` 200' % public, caddy)
+            self.assertNotIn(raw.hex(), caddy)
+            config = json.loads((state/'numbers.json').read_text())
+            self.assertEqual(config, {'service': 'https://numbers.example.com', 'authority': 'ab' * 32,
+                                      'node': 'chat.private.example', 'node_key_path': '/state/secrets/number_node.key',
+                                      'database_url_path': '/state/secrets/identity_db.url',
+                                      'status_path': '/state/numbers-status.json'})
+            services = json.loads((state/'compose.json').read_text())['services']
+            numbers = services['numbers']
+            self.assertEqual(numbers['image'], services['identity']['image'])
+            self.assertEqual(numbers['command'][-2:], ['--config', '/state/numbers.json'])
+            self.assertEqual(numbers['depends_on'], {'identity-schema': {'condition': 'service_completed_successfully'}})
+            self.assertEqual(numbers['restart'], 'unless-stopped')
+            self.assertNotIn('ports', numbers)
+
+    def test_without_number_service_nothing_is_added(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = setup.generate(str(Path(root)/'node'), 'chat.private.example')
+            self.assertNotIn('numbers', json.loads((state/'compose.json').read_text())['services'])
+            self.assertNotIn('number-key', (state/'Caddyfile').read_text())
+            self.assertFalse((state/'numbers.json').exists())
+            self.assertNotIn('numbers', json.loads((state/'installation.json').read_text()))
+
+    def test_domain_installs_use_guduus_number_service_by_default(self):
+        self.assertEqual(setup.number_settings(setup.NUMBER_SERVICE, setup.NUMBER_AUTHORITY),
+                         {'service': 'https://numbers.guduu.co',
+                          'authority': '6a6a017482e0cdaadf1ebe7a2a22aef277f1a0a94da4637fe01dedffe7157013'})
+
+    def test_bad_number_settings_are_refused(self):
+        for service, authority in (('http://numbers.example.com', 'ab' * 32), ('https://numbers.example.com', 'AB' * 32),
+                                   ('https://numbers.example.com/x?y', 'ab' * 32), ('https://numbers.example.com', None)):
+            with self.assertRaises(ValueError):
+                setup.number_settings(service, authority)
+        self.assertIsNone(setup.number_settings(None, None))
+
+    def test_private_network_install_prints_the_txt_record(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = Path(root)/'node'
+            token = Path(root)/'token'; token.write_text(self.TOKEN); token.chmod(0o600)
+            with patch('sys.argv', ['setup.py', '--directory', str(state), '--domain', 'home.example', '--dns-provider', 'cloudflare',
+                                    '--dns-token-file', str(token), '--mesh-existing',
+                                    '--number-service', 'https://numbers.example.com', '--number-authority', 'ab' * 32]), \
+                    redirect_stdout(io.StringIO()) as output:
+                setup.main()
+            public = json.loads((state/'installation.json').read_text())['numbers']
+            self.assertIn('_guduu-number-key.home.example  TXT  "guduu-number-key=%s"' % public, output.getvalue())

@@ -16,6 +16,6 @@ Settings for app.set_preference (value must differ from the reported current val
 - `channel_limit`: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 - `direct_limit`: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
-Actions: `app.open`, `app.set_preference`, `app.workspace_publish`, `app.channel_leave`, `app.channel_delete`
+Actions: `app.open`, `app.set_preference`, `app.workspace_publish`, `app.channel_leave`, `app.channel_delete`, `app.external_start`, `app.external_block`
 
-The live report lists the channels this account has joined. Leaving any listed channel, and deleting a personal channel this account created, each go through one confirmation card the user approves on the device every time. Workspace channels are managed by their workspace.
+The live report lists the channels this account has joined. Leaving any listed channel, and deleting a personal channel this account created, each go through one confirmation card the user approves on the device every time. Workspace channels are managed by their workspace. On a self-hosted server that talks to other servers, the report also lists external conversations; starting one with a full ID on another server, or blocking its person, each go through a confirmation card. Only the server administrator changes which servers it talks to, in the setup page.

@@ -25,12 +25,22 @@ struct PersonalLibraryPane: View {
     @State private var editingFolder = false
     @State private var previewAcceptance = false
     @State private var deletingFolder = false
+    /// The resource waiting for the folder being created from its own menu.
+    @State private var moving: NodeJSON?
     @FocusState private var writing: Bool
     private func l(_ zh: String, _ en: String) -> String { language == "zh-Hant" ? zh : en }
+    /// One help button beside the title explains the page and its search.
+    private var help: String {
+        AuthCopy.interface("Find your materials and put past work to use.", language: language) + "\n\n" +
+            AuthCopy.interface("Searches existing materials; nothing is sent to AI and no task is started.", language: language)
+    }
     private var collectionKey: String { filter == "saved" || filter.count == 32 ? filter : "" }
-    private var folders: [NodeJSON] { model.libraryCollection["folders"].items }
+    private var folders: [NodeJSON] { HomeModel.libraryFolders(model.libraryCollection["folders"].items) }
+    /// The server looks through 100 conversations at a time, so an empty page can still have more behind it.
+    private var hasMore: Bool { model.resource["personal_library"]["next_cursor"] != .null }
     private func saved(_ turn: String) -> Bool { model.libraryCollection["bookmarks"].items.contains { $0["turn"].text == turn } }
-    private func editFolder(_ folder: NodeJSON? = nil) {
+    private func editFolder(_ folder: NodeJSON? = nil, moving item: NodeJSON? = nil) {
+        moving = item
         folderID = folder?["id"].text ?? UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         folderName = folder?["name"].text ?? ""; editingFolder = true
     }
@@ -46,10 +56,11 @@ struct PersonalLibraryPane: View {
     }
     var body: some View {
         GeometryReader { geometry in
+            ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    HStack(alignment: .top, spacing: 12) {
-                        PersonalSectionHeader(path: "library", title: AuthCopy.interface("LibraryViews.Library", language: language), subtitle: AuthCopy.interface("Find your materials and put past work to use.", language: language))
+                    HStack(spacing: 12) {
+                        PersonalSectionHeader(path: "library", title: AuthCopy.interface("LibraryViews.Library", language: language), subtitle: help)
                         GuDuuMenu {
                             #if DEBUG
                             Button(AuthCopy.interface("File preview acceptance · Offline samples", language: language)) { previewAcceptance = true }
@@ -58,8 +69,8 @@ struct PersonalLibraryPane: View {
                             Button(AuthCopy.interface("New folder", language: language)) { editFolder() }.disabled(!model.libraryCanEdit || folders.count >= 50)
                             Button(AuthCopy.interface("Add link · Coming soon", language: language)) {}.disabled(true)
                             Button(AuthCopy.interface("Upload to library · Coming soon", language: language)) {}.disabled(true)
-                        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).background(TerminalTheme.ink.opacity(0.035), in: Circle()) }
-                            .accessibilityLabel(AuthCopy.interface("Library options", language: language))
+                        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Library options", language: language))
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -79,11 +90,11 @@ struct PersonalLibraryPane: View {
                         Text(!submittedQuery.isEmpty ? AuthCopy.interface("Search results", language: language) : (folders.first { $0["id"].text == filter }?["name"].text ?? (filter == "saved" ? AuthCopy.interface("Saved resources", language: language) : AuthCopy.interface("Recent resources", language: language)))).font(.system(size: 18, weight: .semibold))
                         Spacer()
                         if let folder = folders.first(where: { $0["id"].text == filter }) {
-                            Button { editFolder(folder) } label: { Image(systemName: "pencil") }.accessibilityLabel(AuthCopy.interface("Rename folder", language: language)).disabled(!model.libraryCanEdit)
-                            Button { deletingFolder = true } label: { Image(systemName: "trash") }.accessibilityLabel(AuthCopy.interface("Delete folder", language: language)).disabled(!model.libraryCanEdit)
+                            Button { editFolder(folder) } label: { Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Rename folder", language: language)).disabled(!model.libraryCanEdit)
+                            Button { deletingFolder = true } label: { Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Delete folder", language: language)).disabled(!model.libraryCanEdit)
                         }
-                        if !model.resourceLoading && model.resourceError == nil {
-                            Text(String(visible.count + (showsFeedSaved ? savedFeedItems.count : 0)) + AuthCopy.interface(" results", language: language)).font(.system(size: 12)).foregroundStyle(.secondary)
+                        if !model.resourceLoading && model.resourceError == nil && !(visible.isEmpty && (!showsFeedSaved || savedFeedItems.isEmpty)) {
+                            Text(String(visible.count + (showsFeedSaved ? savedFeedItems.count : 0)) + (hasMore ? "+" : "") + AuthCopy.interface(" results", language: language)).font(.system(size: 12)).foregroundStyle(.secondary)
                         }
                     }
                     if !submittedQuery.isEmpty {
@@ -93,33 +104,46 @@ struct PersonalLibraryPane: View {
                             Button(AuthCopy.interface("LibraryViews.Clear search", language: language)) { query = ""; search("") }.font(.system(size: 12)).buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
                         }
                     }
-                    if showsFeedSaved { feedSavedSection }
+                    // Files lead the full list; saved updates lead where the user went for saved things.
+                    if showsFeedSaved, filter != "all" { feedSavedSection }
                     results
-                    if model.resource["personal_library"]["next_cursor"] != .null {
-                        Button(AuthCopy.interface("Load more", language: language)) { Task { await model.loadResource("Library", query: submittedQuery, collection: collectionKey, append: true) } }
+                    if let error = model.resourceError, !items.isEmpty {
+                        HStack(alignment: .top) {
+                            Text(HomeCopy.text(error, language: language)).foregroundStyle(TerminalTheme.error)
+                            Spacer()
+                            Button(AuthCopy.interface("LibraryViews.Refresh", language: language)) { search(submittedQuery) }
+                                .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
+                        }.font(.system(size: 13)).accessibilityIdentifier("library.error")
+                    }
+                    if hasMore, !visible.isEmpty {
+                        Button(AuthCopy.interface(model.resourceLoading ? "Loading…" : "Load more", language: language)) { loadMore() }
                             .buttonStyle(TerminalActionStyle()).disabled(model.resourceLoading)
                     }
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "folder").font(.system(size: 20))
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(AuthCopy.interface("Organize your own knowledge library", language: language)).font(.system(size: 15, weight: .medium))
-                            Text(AuthCopy.interface("Adding links, direct uploads and questions across resources are coming soon.", language: language)).font(.system(size: 13)).lineSpacing(4)
-                        }
-                    }.foregroundStyle(TerminalTheme.ink.opacity(0.35)).padding(.vertical, 8)
+                    if showsFeedSaved, filter == "all" { feedSavedSection }
                     }
                 }.frame(maxWidth: 1100, alignment: .leading)
-                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity)
+                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity).id("library.top")
             }.safeAreaInset(edge: .bottom, spacing: 0) { composer }
+                // "Show all" sits far down the page; the list it opens starts at the top.
+                .onChange(of: filter) { reader.scrollTo("library.top", anchor: .top) }
+            }
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink)
-            .task { async let folders: Void = model.refreshLibraryCollection(); async let bookmarks: Void = model.refreshFeedBookmarks(); while !Task.isCancelled { await model.refreshRadioGeneration(); try? await Task.sleep(for: .seconds(10)) }; _ = await (folders, bookmarks) }
+            // Opened before the first chat snapshot, folders are not offered yet: load them once they are.
+            .task(id: model.chatContract.allows("personal_library_collection")) { await model.refreshLibraryCollection() }
+            .task { async let bookmarks: Void = model.refreshFeedBookmarks(); while !Task.isCancelled { await model.refreshRadioGeneration(); try? await Task.sleep(for: .seconds(10)) }; _ = await bookmarks }
             #if DEBUG
             .sheet(isPresented: $previewAcceptance) { FilePreviewAcceptance() }
             #endif
             .sheet(isPresented: $editingFolder) { folderEditor }
+            // A folder deleted on another device takes its filter with it.
+            .onChange(of: folders.map { $0["id"].text }) { _, ids in
+                if filter.count == 32, !ids.contains(filter) { filter = "saved"; search(submittedQuery) }
+            }
             .guduuDialog(AuthCopy.interface("Delete this folder? Saved resources and original files will be kept.", language: language), isPresented: $deletingFolder, titleVisibility: .visible) {
                 Button(AuthCopy.interface("Delete folder", language: language), role: .destructive) { Task {
                     if await model.removeLibraryFolder(filter) { filter = "saved"; search(submittedQuery) }
                 } }
+                Button(AuthCopy.interface("Cancel", language: language), role: .cancel) {}
             }
     }
     @ViewBuilder private var collectionStatus: some View {
@@ -133,21 +157,56 @@ struct PersonalLibraryPane: View {
             TerminalLoading(AuthCopy.interface("Syncing saved resources…", language: language))
         }
     }
+    private var nameTaken: Bool {
+        let name = folderName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return folders.contains { $0["id"].text != folderID && $0["name"].text.lowercased() == name }
+    }
     private var folderEditor: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack {
                 Text(folders.contains { $0["id"].text == folderID } ? AuthCopy.interface("Rename folder", language: language) : AuthCopy.interface("New folder", language: language)).font(.system(size: 22, weight: .semibold))
+                FeatureHelp(text: AuthCopy.interface("Up to 80 characters. Saved resources sync with your account.", language: language))
                 Spacer()
-                Button { editingFolder = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.disabled(model.libraryCollectionBusy)
+                Button { editingFolder = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).disabled(model.libraryCollectionBusy).accessibilityLabel(AuthCopy.interface("Close", language: language))
             }
             TextField(AuthCopy.interface("Folder name", language: language), text: $folderName).textFieldStyle(.plain).padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("library.folder.name")
-            FeatureHelp(text: AuthCopy.interface("Up to 80 characters. Saved resources sync with your account.", language: language)).font(.system(size: 13)).foregroundStyle(.secondary)
+            if nameTaken { Text(AuthCopy.interface("A folder with this name already exists.", language: language)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error) }
             collectionStatus
-            Button { Task { if await model.saveLibraryFolder(id: folderID, name: folderName) { editingFolder = false } } } label: {
+            Button { Task { await saveFolder() } } label: {
                 Text(AuthCopy.interface("Save folder", language: language)).frame(maxWidth: .infinity)
-            }.buttonStyle(TerminalActionStyle(primary: true)).disabled(!model.libraryCanEdit || folderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || folderName.count > 80 || folders.contains { $0["id"].text != folderID && $0["name"].text.lowercased() == folderName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+            }.buttonStyle(TerminalActionStyle(primary: true)).disabled(!model.libraryCanEdit || folderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || folderName.count > 80 || nameTaken)
             Spacer(minLength: 0)
         }.padding(24).background(TerminalTheme.background).presentationDetents([.medium]).interactiveDismissDisabled(model.libraryCollectionBusy)
+    }
+    private func loadMore() { Task { await model.loadResource("Library", query: submittedQuery, collection: collectionKey, append: true) } }
+    private func saveFolder() async {
+        guard await model.saveLibraryFolder(id: folderID, name: folderName) else { return }
+        let item = moving, folder = folderID
+        moving = nil; editingFolder = false
+        guard let item else { return }
+        if item["turn"].text.isEmpty { await model.setFeedBookmark(item, saved: true, folder: folder) }
+        else { await model.setLibraryBookmark(turn: item["turn"].text, folder: folder) }
+    }
+    /// The same choices for a resource and a saved update, with a mark on where it is now.
+    private func folderMenu(_ item: NodeJSON, current: String?, move: @escaping (String) -> Void) -> some View {
+        GuDuuMenu {
+            folderChoice("Save without a folder", chosen: current == "") { move("") }
+            ForEach(folders, id: \.libraryFolderID) { folder in
+                folderChoice(folder["name"].text, chosen: current == folder["id"].text) { move(folder["id"].text) }
+            }
+            Button(AuthCopy.interface("New folder", language: language)) { editFolder(moving: item) }.disabled(folders.count >= 50)
+        } label: { Image(systemName: "folder.badge.plus").frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Move to folder", language: language))
+    }
+    private func folderChoice(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title == "Save without a folder" ? AuthCopy.interface(title, language: language) : title).lineLimit(1)
+                Spacer(minLength: 12)
+                if chosen { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true) }
+            }
+        }.accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private var showsFeedSaved: Bool { filter == "all" || filter == "saved" || folders.contains { $0["id"].text == filter } }
     private var savedFeedItems: [NodeJSON] {
@@ -157,24 +216,24 @@ struct PersonalLibraryPane: View {
         }.sorted { $0["created"].number > $1["created"].number }
     }
     @ViewBuilder private var feedSavedSection: some View {
-        if let error = model.feedBookmarksError { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+        if let error = model.feedBookmarksError, model.resourceError == nil { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
         if !savedFeedItems.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                Text(AuthCopy.interface("Saved updates", language: language) + " · \(savedFeedItems.count)").font(.headline)
-                ForEach(savedFeedItems, id: \.dictionaryIDForFeed) { item in
+                HStack {
+                    Text(AuthCopy.interface("Saved updates", language: language) + " · \(savedFeedItems.count)").font(.headline)
+                    Spacer()
+                    if filter == "all", savedFeedItems.count > 3 {
+                        Button(AuthCopy.interface("Show all", language: language)) { show("saved") }
+                            .font(.system(size: 13)).buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
+                    }
+                }
+                ForEach(filter == "all" ? Array(savedFeedItems.prefix(3)) : savedFeedItems, id: \.dictionaryIDForFeed) { item in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .top) {
                             Text(item["title"].text).font(.system(size: 17, weight: .semibold))
                             Spacer()
-                            GuDuuMenu {
-                                Button(AuthCopy.interface("Save without a folder", language: language)) { Task { await model.setFeedBookmark(item, saved: true, folder: "") } }
-                                ForEach(Array(folders.enumerated()), id: \.offset) { _, folder in
-                                    Button(folder["name"].text) { Task { await model.setFeedBookmark(item, saved: true, folder: folder["id"].text) } }
-                                }
-                                Button(AuthCopy.interface("New folder", language: language)) { editFolder() }.disabled(folders.count >= 50)
-                            } label: { Image(systemName: "folder.badge.plus").frame(width: 44, height: 44) }
+                            folderMenu(item, current: model.feedBookmarkFolder(item)?["id"].text ?? "") { folder in Task { await model.setFeedBookmark(item, saved: true, folder: folder) } }
                                 .disabled(!model.libraryCanEdit || model.feedBookmarksBusy)
-                                .accessibilityLabel(AuthCopy.interface("Move to folder", language: language))
                                 .accessibilityIdentifier("feed.saved.folder")
                         }
                         if let folder = model.feedBookmarkFolder(item) {
@@ -211,11 +270,14 @@ struct PersonalLibraryPane: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         } else if visible.isEmpty && (!showsFeedSaved || savedFeedItems.isEmpty) {
             VStack(alignment: .leading, spacing: 12) {
+                let empty = HomeModel.libraryEmpty(filter: filter, searching: !submittedQuery.isEmpty, hasMore: hasMore)
                 Image(systemName: submittedQuery.isEmpty ? "doc.on.doc" : "magnifyingglass").font(.system(size: 25)).foregroundStyle(TerminalTheme.accent)
-                Text(submittedQuery.isEmpty ? AuthCopy.interface("A place for your materials and results", language: language) : AuthCopy.interface("No matching resources", language: language))
-                    .font(.system(size: 17, weight: .medium))
-                Text(submittedQuery.isEmpty ? AuthCopy.interface("Find generated files and sent attachments here, then return to their conversation.", language: language) : AuthCopy.interface("Try another keyword or switch to All.", language: language))
-                    .font(.system(size: 14)).foregroundStyle(.secondary).lineSpacing(4)
+                Text(AuthCopy.interface(empty.title, language: language)).font(.system(size: 17, weight: .medium))
+                Text(AuthCopy.interface(empty.detail, language: language)).font(.system(size: 14)).foregroundStyle(.secondary).lineSpacing(4)
+                if hasMore {
+                    Button(AuthCopy.interface(model.resourceLoading ? "Loading…" : "Look further back", language: language)) { loadMore() }
+                        .buttonStyle(TerminalActionStyle(primary: true)).disabled(model.resourceLoading).accessibilityIdentifier("library.older")
+                }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
                 .background(TerminalTheme.accent.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
         } else {
@@ -227,38 +289,41 @@ struct PersonalLibraryPane: View {
             }
         }
     }
+    private func show(_ key: String) {
+        let before = collectionKey
+        filter = key
+        if before != collectionKey { search(submittedQuery) }
+    }
     private func filterButton(_ key: String, _ title: String, _ symbol: String) -> some View {
-        Button { let before = collectionKey; filter = key; if before != collectionKey { search(submittedQuery) } } label: {
+        Button { show(key) } label: {
             Label(title, systemImage: symbol).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 36)
                 .background(filter == key ? TerminalTheme.accent.opacity(0.08) : .clear, in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(filter == key ? TerminalTheme.accent : TerminalTheme.ink.opacity(0.6))
             .accessibilityAddTraits(filter == key ? .isSelected : [])
     }
     private func resourceRow(_ item: NodeJSON) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        let words = HomeModel.libraryHeading(title: item["title"].text, excerpt: item["excerpt"].text)
+        let bookmark = model.libraryCollection["bookmarks"].items.first { $0["turn"].text == item["turn"].text }
+        return HStack(alignment: .top, spacing: 12) {
             Image(systemName: item["files"].items.isEmpty && item["uploads"].items.isEmpty ? "bubble.left" : "doc.text")
                 .font(.system(size: 20)).foregroundStyle(TerminalTheme.accent).frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top) {
-                    Text(item["title"].text.nonempty ?? AuthCopy.interface("LibraryViews.Untitled conversation", language: language)).font(.system(size: 17, weight: .medium))
+                    Text(words.title.nonempty ?? AuthCopy.interface("LibraryViews.Untitled conversation", language: language)).font(.system(size: 17, weight: .medium)).lineLimit(3)
                     Spacer()
                     Button { Task { await model.setLibraryBookmark(turn: item["turn"].text, folder: saved(item["turn"].text) ? nil : "") } } label: {
-                        Image(systemName: saved(item["turn"].text) ? "bookmark.fill" : "bookmark").frame(width: 44, height: 44)
+                        Image(systemName: saved(item["turn"].text) ? "bookmark.fill" : "bookmark").frame(width: 44, height: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).disabled(!model.libraryCanEdit)
                         .accessibilityLabel(saved(item["turn"].text) ? AuthCopy.interface("Unsave resource", language: language) : AuthCopy.interface("Save resource", language: language))
-                    GuDuuMenu {
-                        Button(AuthCopy.interface("Save without a folder", language: language)) { Task { await model.setLibraryBookmark(turn: item["turn"].text, folder: "") } }
-                        ForEach(Array(folders.enumerated()), id: \.offset) { _, folder in
-                            Button(folder["name"].text) { Task { await model.setLibraryBookmark(turn: item["turn"].text, folder: folder["id"].text) } }
-                        }
-                        Button(AuthCopy.interface("New folder", language: language)) { editFolder() }.disabled(folders.count >= 50)
-                    } label: { Image(systemName: "folder.badge.plus").frame(width: 44, height: 44) }.disabled(!model.libraryCanEdit).accessibilityLabel(AuthCopy.interface("Move to folder", language: language))
+                    folderMenu(item, current: bookmark?["folder"].text) { folder in Task { await model.setLibraryBookmark(turn: item["turn"].text, folder: folder) } }
+                        .disabled(!model.libraryCanEdit)
                 }
-                if let bookmark = model.libraryCollection["bookmarks"].items.first(where: { $0["turn"].text == item["turn"].text }), let folder = folders.first(where: { $0["id"].text == bookmark["folder"].text }) {
+                if let bookmark, let folder = folders.first(where: { $0["id"].text == bookmark["folder"].text }) {
                     Label(folder["name"].text, systemImage: "folder").font(.system(size: 12)).foregroundStyle(TerminalTheme.accent)
                 }
-                if !item["excerpt"].text.isEmpty {
-                    Text(item["excerpt"].text).font(.system(size: 14)).foregroundStyle(.secondary).lineSpacing(4).textSelection(.enabled)
+                if !words.excerpt.isEmpty {
+                    Text(words.excerpt).font(.system(size: 14)).foregroundStyle(.secondary).lineSpacing(4).lineLimit(4).textSelection(.enabled)
                 }
                 if filter != "uploads" { libraryFiles(item, kind: "files") }
                 if filter != "generated" { libraryFiles(item, kind: "uploads") }
@@ -266,8 +331,14 @@ struct PersonalLibraryPane: View {
                     if item["created"].number > 0 { Text(Date(timeIntervalSince1970: item["created"].number), style: .date).font(.system(size: 11)).foregroundStyle(.secondary) }
                     Spacer()
                     Button { Task { await model.openAI(item["thread"].text) } } label: {
-                        Label(AuthCopy.interface("LibraryViews.Open conversation", language: language), systemImage: "arrow.up.right")
-                    }.font(.system(size: 12)).buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).frame(minHeight: 36)
+                        HStack(spacing: 6) {
+                            Image(systemName: "bubble.left").font(.system(size: 13))
+                            Text(AuthCopy.interface("LibraryViews.Open conversation", language: language)).lineLimit(1)
+                        }.font(.system(size: 13, weight: .medium)).foregroundStyle(TerminalTheme.ink)
+                            .padding(.horizontal, 14).frame(height: 34)
+                            .overlay(Capsule().strokeBorder(TerminalTheme.ink.opacity(0.16), lineWidth: 1))
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).opacity(item["thread"].text.isEmpty ? 0.35 : 1)
                         .disabled(item["thread"].text.isEmpty)
                 }
             }
@@ -282,21 +353,19 @@ struct PersonalLibraryPane: View {
     }
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(AuthCopy.interface("Search conversations and files", language: language))
-                Spacer()
-                if query.count > 120 { Text(AuthCopy.interface("120 characters maximum", language: language)).foregroundStyle(TerminalTheme.error) }
-            }.font(.system(size: 11)).foregroundStyle(TerminalTheme.accent)
+            if query.count > 120 {
+                Text(AuthCopy.interface("120 characters maximum", language: language))
+                    .font(.system(size: 13)).foregroundStyle(TerminalTheme.error).padding(.horizontal, 16)
+            }
             PersonalComposerRow {
                 Image(systemName: "magnifyingglass").font(.system(size: 17)).frame(width: 44, height: 44).foregroundStyle(.secondary)
-                PersonalComposerField(placeholder: AuthCopy.interface("Search by filename, topic or conversation…", language: language), text: $query, focused: $writing)
+                PersonalComposerField(placeholder: AuthCopy.interface("Search conversations and files", language: language), text: $query, focused: $writing)
+                    .accessibilityHint(AuthCopy.interface("Search by filename, topic or conversation…", language: language))
                     .accessibilityIdentifier("library.search").submitLabel(.search).onSubmit { if !model.resourceLoading { search(query) } }
                 Button { search(query) } label: { PersonalComposerAction(symbol: "arrow.up", enabled: query.count <= 120 && !model.resourceLoading) }
                     .buttonStyle(.plain).disabled(query.count > 120 || model.resourceLoading)
                     .accessibilityLabel(AuthCopy.interface("Search resources", language: language)).accessibilityIdentifier("library.submit")
             }.modifier(PersonalComposerSurface(focused: writing))
-            FeatureHelp(text: AuthCopy.interface("Searches existing materials; nothing is sent to AI and no task is started.", language: language))
-                .font(.system(size: 10)).foregroundStyle(.secondary)
         }.padding(.horizontal, 20).padding(.vertical, 12).background(TerminalTheme.background)
     }
 }

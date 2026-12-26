@@ -14,6 +14,7 @@ import shutil
 import tarfile
 import tempfile
 import time
+import urllib.request
 
 COMMIT = '97945cd9e7869bc5cdc4322bfc26cef552f11157'
 ARCHIVE_SHA256 = 'f485293c8085bcd87db7904528fce470e791555328ca65e46c359374828bc3d2'
@@ -180,8 +181,12 @@ def prepare(root, archive, output, retain=None, archive_store=None):
 def download(url):
     """Download over a kept-alive connection, through the system's proxy if there is one.
     urllib always sends `Connection: close`, which on some networks ends the transfer
-    early. The caller checks the digest."""
-    import httpx  # Installed with requirements-ci.lock.txt.
+    early. The caller checks the digest. The installer has no httpx, so urllib is used there."""
+    try:
+        import httpx  # Installed with requirements-ci.lock.txt.
+    except ImportError:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return response.read()
     for attempt in range(3):
         try:
             return httpx.get(url, timeout=60).raise_for_status().content

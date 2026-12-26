@@ -2,7 +2,7 @@
 
 # GuDuu：你的個人 AI，運行在你掌控的伺服器上
 
-**[🌐 官方網站](https://www.guduu.co) · [快速開始](#快速開始) · [未來功能](#未來功能) · [路線圖](#路線圖) · [聯絡我們](CONTACT.md#繁體中文)**
+**[🌐 官方網站](https://www.guduu.co) · [📖 安裝教學](docs/selfhost/guide.zh-TW.md) · [快速開始](#快速開始) · [未來功能](#未來功能) · [路線圖](#路線圖) · [聯絡我們](CONTACT.md#繁體中文)**
 
 [English](README.md) · 繁體中文 · [日本語](README.ja.md) · [한국어](README.ko.md)
 

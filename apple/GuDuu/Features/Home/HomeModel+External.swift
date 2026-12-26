@@ -3,7 +3,7 @@
 import Foundation
 
 /// External conversations: invite-only rooms with people on other Matrix servers
-/// (docs/design/SELFHOST_FEDERATION.md in GuDuu-Server). Only self-hosted nodes that
+/// (see server/distro/private-node/README.md). Only self-hosted nodes that
 /// turned federation on offer them; GuDuu's own service does not federate.
 ///
 /// Every other room keeps `m.federate: false`. An external conversation is created with

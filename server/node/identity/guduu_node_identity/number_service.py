@@ -24,6 +24,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from flask import Flask, jsonify, request
 
+from . import number_orders
 from .number_log import read_all
 from .number_registry import NumberRegistry, canonical
 
@@ -37,7 +38,8 @@ _HOST = re.compile(r'(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2
 _REQUEST = re.compile(r'[A-Za-z0-9_-]{1,64}')
 STATUS = {'INVALID_REQUEST': 400, 'BAD_SIGNATURE': 401, 'STALE_REQUEST': 401, 'NODE_KEY_UNVERIFIED': 403,
           'KEY_CHANGED': 409, 'BATCH_CONFLICT': 409, 'NOT_YET_NEEDED': 429, 'DAILY_LIMIT': 429,
-          'NUMBER_POOL_EXHAUSTED': 503}
+          'NUMBER_POOL_EXHAUSTED': 503, 'NODE_NOT_ENROLLED': 403, 'ORDER_NOT_FOUND': 404, 'ORDER_CLOSED': 409,
+          'ORDER_CHANGED': 409, 'NUMBER_ALREADY_GIVEN': 409, 'NUMBER_NOT_KEPT': 409, 'ALREADY_RETURNED': 409}
 
 
 def valid_node(name):
@@ -172,6 +174,28 @@ def create_app(registry, private_key, *, node_key=node_keys, clock=time.time):
             return jsonify(error=code), STATUS[code]
         return jsonify(pool=pool, authority=public)
 
+    def answer(run):
+        try:
+            return jsonify(run())
+        except ValueError as exc:
+            code = str(exc) if str(exc) in STATUS else 'INVALID_REQUEST'
+            return jsonify(error=code), STATUS[code]
+
+    @app.post('/numbers/v1/orders')
+    def orders():
+        # A server collects its adjustment orders with the key it enrolled with. Collecting
+        # never applies anything; its administrator decides (number_orders).
+        def run():
+            payload = check_request(request.get_json(silent=True), int(clock()))
+            return {**number_orders.for_node(registry, payload['node'], payload['key'], private_key, int(clock())),
+                    'authority': public}
+        return answer(run)
+
+    @app.post('/numbers/v1/receipts')
+    def receipts():
+        return answer(lambda: number_orders.apply_receipt(registry, request.get_json(silent=True), private_key,
+                                                          'node', int(clock())))
+
     return app
 
 
@@ -186,14 +210,12 @@ def app_from_env():
     return create_app(registry, key)
 
 
-def request_block(service, private_key, node, used, request_id=None, now=None, timeout=20):
-    """Node side: ask the service for the next block; returns the signed pool."""
+def post(service, path, body, timeout=20):
+    """Node side: one JSON call to GuDuu's number service; a refusal raises its error code."""
     import urllib.error
     import urllib.request
-    body = json.dumps(signed_request(private_key, node, request_id or secrets.token_urlsafe(16), used,
-                                     time.time() if now is None else now)).encode()
     # A named User-Agent: Cloudflare in front of the service refuses Python's default one (error 1010).
-    call = urllib.request.Request(service.rstrip('/') + '/numbers/v1/blocks', data=body, method='POST',
+    call = urllib.request.Request(service.rstrip('/') + path, data=json.dumps(body).encode(), method='POST',
                                   headers={'Content-Type': 'application/json', 'User-Agent': 'GuDuu-numbers'})
     try:
         with urllib.request.urlopen(call, timeout=timeout) as response:
@@ -204,3 +226,19 @@ def request_block(service, private_key, node, used, request_id=None, now=None, t
         except (ValueError, AttributeError):
             code = None
         raise ValueError(code if isinstance(code, str) else 'SERVICE_ERROR') from None
+
+
+def request_block(service, private_key, node, used, request_id=None, now=None, timeout=20):
+    """Node side: ask the service for the next block; returns the signed pool."""
+    return post(service, '/numbers/v1/blocks', signed_request(private_key, node, request_id or secrets.token_urlsafe(16), used,
+                                                               time.time() if now is None else now), timeout)
+
+
+def request_orders(service, private_key, node, now=None, timeout=20):
+    """Node side: collect this server's adjustment orders and accepted gifts (number_inbox)."""
+    return post(service, '/numbers/v1/orders', signed_request(private_key, node, secrets.token_urlsafe(16), 0,
+                                                               time.time() if now is None else now), timeout)
+
+
+def send_receipt(service, receipt, timeout=20):
+    return post(service, '/numbers/v1/receipts', receipt, timeout)

@@ -21,6 +21,7 @@ pool = Table('identity_number_pool', metadata,
 # A number taken off an account is not given to anyone else for 90 days, so nobody who
 # still has the old number reaches its new owner.
 FREEZE_SECONDS = 90 * 86400
+KEPT_BATCH_MOST = 100  # HQ gives kept numbers (core, gift) in batches of at most this many.
 frozen = Table('identity_number_frozen', metadata,
     Column('number', String(12), primary_key=True), Column('until', BigInteger, nullable=False))
 changes = Table('identity_number_changes', metadata,
@@ -36,7 +37,9 @@ def install_pool(engine, envelope, node, public_key):
     if (set(payload) != {'version','policy','node','batch','numbers'} or payload['version'] != 1 or payload['policy'] != POLICY or
             payload['node'] != node or not isinstance(payload['batch'], str) or not 1 <= len(payload['batch']) <= 100 or
             not isinstance(payload['numbers'], list) or not 1 <= len(payload['numbers']) <= 10000 or
-            any(reserved_reason(n) for n in payload['numbers']) or len(set(payload['numbers'])) != len(payload['numbers'])):
+            # Numbers the rules keep (good numbers) only arrive as a small batch HQ gave by hand.
+            (len(payload['numbers']) > KEPT_BATCH_MOST and any(reserved_reason(n) for n in payload['numbers']))
+            or len(set(payload['numbers'])) != len(payload['numbers'])):
         raise ValueError('INVALID_POOL')
     metadata.create_all(engine)  # Explicit operator installation, never at startup.
     from .people import people
@@ -75,6 +78,23 @@ def allocate(conn, address):
     raise RuntimeError('NUMBER_ALLOCATION_BUSY')
 
 
+def placeholder(number, until):
+    """The pool owner a frozen number carries. It looks taken to every version of allocate,
+    including identity services older than the freeze table, until release_expired clears it."""
+    return 'frozen-%s-until-%s' % (number, time.strftime('%Y%m%d', time.gmtime(until)))
+
+
+def release_expired(conn, now):
+    """Free numbers whose 90 days are over: drop the freeze and the placeholder owner."""
+    if not inspect(conn).has_table(frozen.name):
+        return []
+    done = conn.execute(select(frozen.c.number).where(frozen.c.until <= now)).scalars().all()
+    for number in done:
+        conn.execute(update(pool).where(pool.c.number == number, pool.c.owner.like('frozen-%')).values(owner=None))
+        conn.execute(delete(frozen).where(frozen.c.number == number))
+    return done
+
+
 def rebind(engine, address, number, reason, now=None):
     """Operator action: give an account another number from this node's pool. The old number
     is frozen for 90 days and the change is recorded. Friends and chats follow the account
@@ -86,19 +106,22 @@ def rebind(engine, address, number, reason, now=None):
     from .schema import account
     metadata.create_all(engine)  # Explicit operator action, never at startup.
     with engine.begin() as conn:
+        release_expired(conn, now)
         person = conn.execute(select(people).where(people.c.address == address).with_for_update()).mappings().first()
         if not person: raise ValueError('ACCOUNT_NOT_FOUND')
         old = person['number']
         if old == number: return old
         row = conn.execute(select(pool).where(pool.c.number == number).with_for_update()).mappings().first()
         if not row: raise ValueError('NUMBER_NOT_IN_POOL')
-        if row['owner'] is not None or conn.execute(select(people.c.address).where(people.c.number == number)).first():
-            raise ValueError('NUMBER_TAKEN')
         if conn.execute(select(frozen.c.number).where(frozen.c.number == number, frozen.c.until > now)).first():
             raise ValueError('NUMBER_FROZEN')
-        conn.execute(update(pool).where(pool.c.owner == address).values(owner=None))
+        if row['owner'] is not None or conn.execute(select(people.c.address).where(people.c.number == number)).first():
+            raise ValueError('NUMBER_TAKEN')
+        until = now + FREEZE_SECONDS
+        # The old number keeps a placeholder owner, so no identity service hands it out early.
+        conn.execute(update(pool).where(pool.c.owner == address).values(owner=placeholder(old, until)))
         conn.execute(delete(frozen).where(frozen.c.number.in_([old, number])))
-        conn.execute(insert(frozen).values(number=old, until=now + FREEZE_SECONDS))
+        conn.execute(insert(frozen).values(number=old, until=until))
         conn.execute(update(pool).where(pool.c.number == number).values(owner=address))
         values = {'number': number, 'revision': people.c.revision + 1}
         if person['nickname'] == old:  # The number was standing in for a name.

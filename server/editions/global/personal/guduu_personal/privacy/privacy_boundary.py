@@ -69,6 +69,26 @@ def local_identity_request(request):
                          extensions=request.extensions)
 
 
+NUMBER_SERVICE = 'http://node-numbers-admin:8093'
+
+
+def number_url():
+    """The node's own number service. The address is fixed in code, never taken from configuration."""
+    return NUMBER_SERVICE + '/people/number'
+
+
+def local_number_request(request):
+    # The person's own number and its history, read with their own bearer on this node.
+    # Same rule as whoami: only the bearer crosses; no body, query or other headers.
+    url = number_url()
+    if request.method != 'GET' or str(request.url) != url:
+        return None
+    auth = request.headers.get('authorization', '')
+    if not auth.startswith('Bearer ') or len(auth) > 8192 or request.content or set(request.extensions) - {'timeout'}:
+        raise RuntimeError('LOCAL_PRIVACY_NUMBER_UNAVAILABLE')
+    return type(request)('GET', url, headers={'Authorization': auth}, extensions=request.extensions)
+
+
 def platform_metadata(config_path, settings, path, body):
     """Send only operator-authenticated catalog and bounded routing metadata."""
     from judgment_schema import TASK_TYPES
@@ -328,6 +348,9 @@ def protect(request):
     identity = local_identity_request(request)
     if identity is not None:
         return identity
+    number = local_number_request(request)
+    if number is not None:
+        return number
     from guduu_personal.discovery import external_feed
     public_feed = external_feed.protect(request)
     if public_feed is not None:
@@ -357,6 +380,9 @@ async def protect_async(request):
     identity = local_identity_request(request)
     if identity is not None:
         return identity
+    number = local_number_request(request)
+    if number is not None:
+        return number
     body=envelope(request)
     from guduu_personal.privacy import privacy_pairing; from guduu_personal.billing import task_budget
     if privacy_pairing.required():

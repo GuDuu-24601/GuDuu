@@ -46,7 +46,10 @@ struct ChatCardsPreview: View {
             turn("t09", "Run the build on my Mac", reply(action("app.mac_command", "Run build", #"{"command":"make build"}"#))),
             turn("t10", "Here is the contract", reply("I received the file.") + #","attachments":[{"id":"f1","name":"contract.pdf","kind":"pdf","size":482133}]"#),
         ]
-        return #"{"thread":"\#(thread)","main_thread":"\#(thread)","revision":"r1","can_send":true,"threads":[],"turns":["# + turns.joined(separator: ",") + "]}"
+        // --reply-progress adds a file being written, with its real server phase.
+        let live = ProcessInfo.processInfo.arguments.contains("--reply-progress")
+            ? [#"{"id":"t11","text":"Write the quarterly report","status":"pending","created":\#(now),"generation_progress":{"phase":"generating","completed":1,"total":4}}"#] : []
+        return #"{"thread":"\#(thread)","main_thread":"\#(thread)","revision":"r1","can_send":true,"threads":[],"turns":["# + (turns + live).joined(separator: ",") + "]}"
     }
 
     init() {
@@ -58,9 +61,77 @@ struct ChatCardsPreview: View {
         let model = HomeModel(userID: "@me:test", deviceID: "CARDS-PREVIEW", api: api,
                               store: CredentialStore(service: "co.guduu.cards-preview." + UUID().uuidString))
         model.ai = (try? JSONDecoder().decode(NodeJSON.self, from: Data(Self.fixture.utf8))) ?? .null
+        model.number = "100 200 300"
+        // --new-messages opens with the last reply unread, as after another device or a scheduled task.
+        if ProcessInfo.processInfo.arguments.contains("--new-messages"), case .object(var seen) = model.ai {
+            let all = model.ai
+            seen["turns"] = .array(Array(all["turns"].items.prefix(9)))
+            model.ai = .object(seen); model.markAIHistoryVisible(); model.ai = all
+        }
+        // --tab Feed opens another page with sample updates.
+        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--tab"), let tab = ProcessInfo.processInfo.arguments.dropFirst(index + 1).first {
+            model.selectedTab = tab
+            model.feedSnapshot = (try? JSONDecoder().decode(NodeJSON.self, from: Data(#"""
+            {"sources":[{"name":"Sample News","status":"ready"}],"items":[
+             {"id":"s1","kind":"news","source":"Sample News","title":"A small town reopens its library after a year of repairs","summary":"Volunteers returned more than nine thousand books to the shelves.","url":"https://example.com/1","published":\#(Date().timeIntervalSince1970 - 3600)},
+             {"id":"s2","kind":"news","source":"Sample News","title":"New walking path links two city parks","summary":"The route opens on Saturday.","url":"https://example.com/2","published":\#(Date().timeIntervalSince1970 - 7200)}]}
+            """#.utf8))) ?? .null
+        }
         _model = State(initialValue: model)
+        for (step, ago) in [(ReplyStep.sending, 47.0), (.thinking, 45), (.planning, 31), (.making(done: 1, total: 4), 18)] {
+            ReplyProgressLog.shared.note(step, for: "t11", at: Date().addingTimeInterval(-ago))
+        }
     }
 
     var body: some View { HomePreviewView(model: model) }
+}
+
+/// The hold-to-talk screen without a microphone: --preview-chat-cards --voice-hold send|cancel|edit
+struct VoiceHoldPreview: View {
+    @StateObject private var voice = VoiceInputModel()
+    let action: String
+    var body: some View {
+        VoiceHoldOverlay(voice: voice, language: AuthCopy.language).onAppear {
+            voice.phase = .recording; voice.samples = [0.4]
+            voice.releaseAction = action == "cancel" ? .cancel : action == "edit" ? .edit : .send
+        }
+    }
+}
+
+/// The goal reminder sheet with sample data: --preview-goal-reminders [--on] [--none] [--late]
+struct GoalReminderPreview: View {
+    @State private var model: HomeModel
+    init() {
+        SkinStore.shared.selectDuet()
+        let arguments = ProcessInfo.processInfo.arguments
+        let api = HomeAPI(protocolClasses: [ChatCardsPreviewProtocol.self], credentials: { throw AuthFailure.invalidResponse }, stillCurrent: { _ in true })
+        let model = HomeModel(userID: "@me:test", deviceID: "REMINDERS-PREVIEW", api: api,
+                              store: CredentialStore(service: "co.guduu.reminders-preview." + UUID().uuidString))
+        let on = arguments.contains("--on")
+        model.ai = (try? JSONDecoder().decode(NodeJSON.self, from: Data(#"""
+        {"goal_delivery":{"revision":"r1","enabled":\#(on),"room":"\#(on ? "!daily:test" : "")","language":"en"},
+         "goal_schedule":{"quiet_start":22,"quiet_end":8},"goal_worker":{"state":"\#(arguments.contains("--late") ? "stopped" : "running")"}}
+        """#.utf8))) ?? .null
+        if !arguments.contains("--none") {
+            for (id, name) in [("!daily:test", "每日計畫"), ("!work:test", "工作筆記")] {
+                var room = HomeRoom(id: id)
+                func put(_ type: String, _ key: String, _ content: NodeJSON) {
+                    room.state[type + "|" + key] = .object(["type": .string(type), "state_key": .string(key), "content": content])
+                }
+                put("m.room.create", "", .object(["co.guduu.kind": .string("personal")]))
+                put("m.room.name", "", .object(["name": .string(name)]))
+                for user in ["@me:test", "@ai:test"] { put("m.room.member", user, .object(["membership": .string("join")])) }
+                model.rooms[id] = room
+                model.channelDirectories[id] = [.object(["owner": .string("@me:test"), "user_id": .string("@ai:test")])]
+            }
+        }
+        _model = State(initialValue: model)
+    }
+    var body: some View {
+        NavigationStack {
+            ScrollView { GoalDeliveryControls(model: model, language: AuthCopy.language).padding(24) }.background(TerminalTheme.background)
+                .guduuSheetBar(AuthCopy.interface("Goal reminders", language: AuthCopy.language)) { EmptyView() } trailing: { EmptyView() }
+        }.modifier(AuthAppearance())
+    }
 }
 #endif

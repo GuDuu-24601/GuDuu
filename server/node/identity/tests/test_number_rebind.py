@@ -10,7 +10,8 @@ from sqlalchemy import create_engine, insert, select
 from guduu_node_identity import schema
 from guduu_node_identity.number_log import verify
 from guduu_node_identity.number_policy import reserved_reason
-from guduu_node_identity.number_pool import (FREEZE_SECONDS, changes, frozen, install_pool, pool, rebind)
+from guduu_node_identity.number_pool import (FREEZE_SECONDS, changes, frozen, install_pool, placeholder, pool, rebind,
+                                             release_expired)
 from guduu_node_identity.number_registry import NumberRegistry
 from guduu_node_identity.people import ensure_person, metadata, people
 
@@ -89,7 +90,8 @@ def test_an_account_moves_to_a_given_number_and_the_old_one_is_frozen(ledger):
         assert person['nickname'] == KEPT
         assert conn.execute(select(schema.account.c.display_name).where(schema.account.c.address == 'owner')).scalar_one() == KEPT
         assert conn.execute(select(pool.c.owner).where(pool.c.number == KEPT)).scalar_one() == 'owner'
-        assert conn.execute(select(pool.c.owner).where(pool.c.number == old)).scalar_one() is None
+        # A placeholder owner keeps even an older identity service from handing the old number out.
+        assert conn.execute(select(pool.c.owner).where(pool.c.number == old)).scalar_one() == placeholder(old, 1000 + FREEZE_SECONDS)
         assert conn.execute(select(frozen.c.until).where(frozen.c.number == old)).scalar_one() == 1000 + FREEZE_SECONDS
         assert [tuple(r) for r in conn.execute(select(changes.c.address, changes.c.old, changes.c.new, changes.c.reason))] == [
             ('owner', old, KEPT, 'core number')]
@@ -116,3 +118,19 @@ def test_a_frozen_number_goes_to_nobody_else(ledger):
     with pytest.raises(RuntimeError, match='EXHAUSTED'):
         with engine.begin() as conn:
             ensure_person(conn, 'late', 'Late')
+
+
+def test_the_old_number_goes_free_when_its_90_days_are_over(ledger):
+    registry, key = ledger
+    engine, public = node_with_accounts(registry, key)
+    install_pool(engine, registry.give_kept('app.example.com', 'kept-1', [KEPT], key.private_bytes_raw()), 'app.example.com', public)
+    with engine.connect() as conn:
+        old = conn.execute(select(people.c.number).where(people.c.address == 'owner')).scalar_one()
+    rebind(engine, 'owner', KEPT, 'core number', now=1000)
+    with engine.begin() as conn:
+        assert release_expired(conn, 1000 + FREEZE_SECONDS - 1) == []
+        assert release_expired(conn, 1000 + FREEZE_SECONDS) == [old]
+        assert conn.execute(select(pool.c.owner).where(pool.c.number == old)).scalar_one() is None
+        assert conn.execute(select(frozen)).all() == []
+    # The friend can now take it; the release also runs inside rebind itself.
+    assert rebind(engine, 'friend', old, 'asked for it', now=1000 + FREEZE_SECONDS + 1) != old

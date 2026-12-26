@@ -278,3 +278,100 @@ class OperatorFederationSwitch(unittest.TestCase):
         self.assertIn('The last change was not applied: A server cannot be its own name &lt;b&gt;',page)
         for header,expected in (('zh-TW','和其他伺服器聊天'),('ja','ほかのサーバー'),('ko','다른 서버와 채팅')):
             self.assertIn(expected,self.client.get(operator_setup.PAGE,headers={'Accept-Language':header}).get_data(as_text=True))
+
+
+from guduu_personal.accounts import server_setup
+
+
+class AppServerSetup(unittest.TestCase):
+    """Server setup from the App: a setup code printed on the server makes an account the administrator."""
+    def setUp(self):
+        import tempfile, json as _json
+        self.json=_json
+        (service.ROOT/operator_setup.FILE).unlink(missing_ok=True)
+        node_provider.path(service.ROOT).unlink(missing_ok=True); node_provider._cache.clear()
+        self.addCleanup(lambda:((service.ROOT/operator_setup.FILE).unlink(missing_ok=True),
+                                node_provider.path(service.ROOT).unlink(missing_ok=True),node_provider._cache.clear()))
+        self.folder=__import__('pathlib').Path(tempfile.mkdtemp())
+        patcher=patch.dict(os.environ,{'PERSONAL_FEDERATION_DIR':str(self.folder)});patcher.start();self.addCleanup(patcher.stop)
+        self.actor='one'
+        who=patch.object(service,'identify',side_effect=lambda:self.actor);who.start();self.addCleanup(who.stop)
+        self.app=Flask('server-setup-test');self.app.register_blueprint(server_setup.blueprint(service))
+        self.client=self.app.test_client()
+
+    def get(self,**headers):
+        return self.client.get(server_setup.PATH,headers=headers)
+
+    def post(self,headers=None,**body):
+        return self.client.post(server_setup.PATH,json=body,headers=headers or {})
+
+    def test_nobody_is_administrator_until_a_code_is_entered(self):
+        self.assertEqual(self.get().get_json(),{'administrator':False,'claimed':False})
+        self.assertEqual(self.post(action='provider',endpoint='https://api.openai.com/v1',model='m',key='k').status_code,403)
+        self.assertIsNone(node_provider.load(service))
+        code=server_setup.create_code(service.ROOT)
+        self.assertRegex(code,r'^[A-Z2-9]{5}-[A-Z2-9]{5}$')
+        state=self.post(action='claim',code=code.lower().replace('-',' ')).get_json()
+        self.assertTrue(state['administrator']);self.assertFalse(state['provider']['configured'])
+        self.assertEqual([p['id'] for p in state['presets']],['openai','ollama'])
+        # Single use: a second account cannot reuse it.
+        self.actor='two'
+        self.assertEqual(self.post(action='claim',code=code).status_code,403)
+        self.assertEqual(self.get().get_json(),{'administrator':False,'claimed':True})
+
+    def test_only_the_administrator_changes_the_provider_and_never_sees_the_key(self):
+        self.post(action='claim',code=server_setup.create_code(service.ROOT))
+        response=self.post(action='provider',endpoint='https://api.openai.com/v1',model='gpt-test',key='operator-secret')
+        self.assertEqual(response.status_code,200)
+        self.assertNotIn('operator-secret',response.get_data(as_text=True))
+        self.assertEqual(response.get_json()['provider'],{'configured':True,'endpoint':'https://api.openai.com/v1','model':'gpt-test','key':True})
+        self.assertEqual(node_provider.load(service)['key'],'operator-secret')
+        self.assertEqual(self.post(action='provider',endpoint='http://example.com/v1',model='m').get_json(),{'error':'HTTPS_REQUIRED'})
+        # An empty key keeps the stored key for the same address.
+        self.post(action='provider',endpoint='https://api.openai.com/v1',model='other')
+        self.assertEqual(node_provider.load(service)['key'],'operator-secret')
+        self.actor='two'
+        self.assertEqual(self.post(action='provider',endpoint='https://api.openai.com/v1',model='x',key='y').get_json(),{'error':'NOT_ADMINISTRATOR'})
+        self.assertEqual(node_provider.load(service)['model'],'other')
+
+    def test_a_new_code_hands_the_server_to_another_account(self):
+        self.post(action='claim',code=server_setup.create_code(service.ROOT))
+        self.actor='two'
+        self.assertTrue(self.post(action='claim',code=server_setup.create_code(service.ROOT)).get_json()['administrator'])
+        self.actor='one'
+        self.assertFalse(self.get().get_json()['administrator'])
+
+    def test_wrong_codes_use_up_the_code_and_expired_codes_fail(self):
+        code=server_setup.create_code(service.ROOT)
+        for _ in range(server_setup.TRIES):
+            self.assertEqual(self.post(action='claim',code='AAAAA-AAAAA').status_code,403)
+        self.assertEqual(self.post(action='claim',code=code).status_code,403)
+        code=server_setup.create_code(service.ROOT)
+        with patch.object(server_setup.time,'time',return_value=__import__('time').time()+server_setup.CODE_SECONDS+1):
+            self.assertEqual(self.post(action='claim',code=code).status_code,403)
+        self.assertEqual(self.post(action='claim',code=code).status_code,403)
+        self.assertFalse(self.get().get_json()['claimed'])
+
+    def test_other_sites_are_refused(self):
+        self.assertEqual(self.get(Origin='https://evil.example').status_code,403)
+        code=server_setup.create_code(service.ROOT)
+        self.assertEqual(self.post(headers={'Origin':'https://evil.example'},action='claim',code=code).status_code,403)
+        self.assertEqual(self.post(headers={'Origin':service.ORIGIN},action='claim',code=code).status_code,200)
+
+    def test_federation_request_from_the_app(self):
+        self.post(action='claim',code=server_setup.create_code(service.ROOT))
+        self.assertIsNone(self.get().get_json()['federation'])
+        self.assertEqual(self.post(action='federation',mode='open').status_code,409)
+        (self.folder/'status.json').write_text(self.json.dumps({'version':1,'available':True,'mode':'off','servers':[],'blocked':[]}))
+        self.assertEqual(self.post(action='federation',mode='allowlist',servers='a.example').status_code,400)
+        state=self.post(action='federation',mode='allowlist',servers=['a.example','b.example']).get_json()
+        self.assertTrue(state['federation']['pending'])
+        self.assertEqual(self.json.loads((self.folder/'request.json').read_text()),
+                         {'mode':'allowlist','servers':['a.example','b.example'],'blocked':[]})
+        self.actor='two'
+        self.assertEqual(self.post(action='federation',mode='off').status_code,403)
+
+    def test_managed_node_has_no_server_setup(self):
+        with service.app.test_client() as client:
+            self.assertEqual(client.get(server_setup.PATH).status_code,404)
+        with self.assertRaises(RuntimeError):service.setup_code()

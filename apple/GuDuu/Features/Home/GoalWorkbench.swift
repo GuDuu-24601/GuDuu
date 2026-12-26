@@ -22,7 +22,7 @@ struct GoalWorkbench: View {
                         Spacer()
                         Button(AuthCopy.interface("inline.GoalWorkbench.Companion", language: language)) { dismiss(); openCompanion() }
                     }
-                    if let error = model.ideasError { Text(HomeCopy.text(error, language: language)).foregroundStyle(TerminalTheme.error) }
+                    if let error = model.ideasError { GuDuuNotice(HomeCopy.text(error, language: language)) }
                     if goals.isEmpty {
                         Text(AuthCopy.interface("inline.GoalWorkbench.No saved goals. A plan in a reply does not mean a task was created.", language: language))
                     }

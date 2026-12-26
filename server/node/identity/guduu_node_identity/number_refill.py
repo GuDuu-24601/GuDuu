@@ -22,13 +22,16 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sqlalchemy import func, inspect, select
 
 from . import number_pool, people
-from .number_service import request_block, valid_node
+from . import number_inbox
+from .number_service import request_block, request_orders, send_receipt, valid_node
 
 REFILL_AT = 0.8
 CHECK_SECONDS = 60
 # After a refusal or an unreachable service, wait longer each time, up to 15 minutes. A new
 # install often asks before its own certificate is ready, so the first retries come quickly.
 BACKOFF_SECONDS = 900
+# Adjustment orders (number_inbox) are collected, and answers sent, this often.
+ORDER_SECONDS = 900
 
 
 def retry_delay(failures):
@@ -44,6 +47,13 @@ def create_node_key(path):
     finally:
         os.close(fd)
     return key.public_key().public_bytes_raw().hex()
+
+
+def installed_batches(engine):
+    with engine.connect() as conn:
+        if not inspect(conn).has_table(number_pool.batches.name):
+            return 0
+        return conn.execute(select(func.count()).select_from(number_pool.batches)).scalar_one()
 
 
 def counts(engine):
@@ -68,8 +78,9 @@ def refill(engine, config, ask=request_block, now=time.time):
         return status
     private_key = Path(config['node_key_path']).read_bytes()
     try:
-        # The id follows what the node holds, so a retry after a lost answer gets the same block.
-        got = ask(config['service'], private_key, node, used, request_id='held-%d' % held)
+        # The id follows what the node holds and how many batches it installed, so a retry after
+        # a lost answer gets the same block, and a node whose numbers were taken back gets a new one.
+        got = ask(config['service'], private_key, node, used, request_id='held-%d-b%d' % (held, installed_batches(engine)))
         if not isinstance(got, dict) or got.get('authority') != authority:
             raise ValueError('AUTHORITY_MISMATCH')
         number_pool.install_pool(engine, got['pool'], node, bytes.fromhex(authority))
@@ -88,6 +99,19 @@ def refill(engine, config, ask=request_block, now=time.time):
     return status
 
 
+def orders(engine, config, status, ask=request_orders, send=send_receipt, now=time.time):
+    """Collect GuDuu's adjustment orders for the administrator and send their answers.
+    A failure here never stops the number supply; it is reported and tried again later."""
+    try:
+        status['orders_waiting'] = number_inbox.sync(engine, config, ask, send, int(now()))
+        status['orders_error'] = None
+    except ValueError as exc:
+        status['orders_error'] = str(exc) if str(exc).isupper() else 'INVALID_ORDER'
+    except (OSError, KeyError, TypeError):
+        status['orders_error'] = 'SERVICE_UNREACHABLE'
+    return status
+
+
 def write_status(path, status):
     tmp = Path(path).with_name(Path(path).name + '.tmp')
     tmp.write_text(json.dumps(status) + '\n')
@@ -102,9 +126,15 @@ def main(argv=None):
     config = json.loads(Path(args.config).read_text())
     from .serve import engine_from_config
     engine = engine_from_config({'database_url_path': config['database_url_path']})
-    failures = 0
+    failures, collected, last = 0, 0, {}
     while True:
         status = refill(engine, config)
+        # Every 15 minutes; sooner while the last collection failed (a new server is not known
+        # to GuDuu until its first block) or an answer waits to be sent.
+        if time.time() - collected >= ORDER_SECONDS or args.once or last.get('orders_error') or number_inbox.unsent(engine):
+            last = orders(engine, config, {})
+            collected = time.time()
+        status.update(last)
         write_status(config['status_path'], status)
         if args.once:
             return 0 if status['error'] is None else 1

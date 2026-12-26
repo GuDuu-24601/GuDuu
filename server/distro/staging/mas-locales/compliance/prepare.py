@@ -14,6 +14,7 @@ import shutil
 import tarfile
 import tempfile
 import time
+import urllib.request
 
 COMMIT = '97945cd9e7869bc5cdc4322bfc26cef552f11157'
 ARCHIVE_SHA256 = 'f485293c8085bcd87db7904528fce470e791555328ca65e46c359374828bc3d2'
@@ -83,14 +84,14 @@ def pack(files):
 
 def legal_page(filename, sha):
     return f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>GuDuu OS — Licenses and source</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>GuDuu — Licenses and source</title>
 <style>code {{overflow-wrap:anywhere}}</style>
 <body><main><h1>Licenses and corresponding source / 授權與對應原始碼</h1>
 <p>This authentication service contains Matrix Authentication Service (MAS) 1.25.1,
-modified by GUDUUOS INC. on 2026-10-06 for GuDuu OS presentation, localization and source access.</p>
+modified by GUDUUOS INC. on 2026-10-06 for GuDuu presentation, localization and source access.</p>
 <p>Copyright © 2025–2026 Element Creations Ltd.; © 2024–2025 New Vector Ltd.;
 © 2021–2024 The Matrix.org Foundation C.I.C. Individual source-file notices also apply.</p>
-<p>GuDuu OS modifications: Copyright © 2026 GUDUUOS INC.</p>
+<p>GuDuu modifications: Copyright © 2026 GUDUUOS INC.</p>
 <p>The covered software is licensed under the GNU Affero General Public License, version 3 only.
 You may use, modify and redistribute it under that license. It comes WITHOUT ANY WARRANTY,
 including implied warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.</p>
@@ -99,7 +100,7 @@ including implied warranties of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURP
 <a href="dependency-notices.txt?v={sha}">Frontend dependency notices</a></p>
 <p><a href="{filename}" download>Download corresponding source / 下載對應原始碼 / 対応するソースをダウンロード / 해당 소스 다운로드</a></p>
 <p>Download is free and requires no account. The archive includes the matching upstream source,
-GuDuu OS modifications, dependency locks, build and installation instructions. See
+GuDuu modifications, dependency locks, build and installation instructions. See
 <code>distro/staging/mas-locales/compliance/BUILD.txt</code> inside it.</p>
 <p>此認證服務以 AGPL-3.0 提供，無擔保。你可以依該授權使用、修改及再散布；上方可免費下載對應原始碼。</p>
 <p>この認証サービスは AGPL-3.0 に基づき提供され、無保証です。ライセンスに従って利用・変更・再配布できます。</p>
@@ -180,8 +181,12 @@ def prepare(root, archive, output, retain=None, archive_store=None):
 def download(url):
     """Download over a kept-alive connection, through the system's proxy if there is one.
     urllib always sends `Connection: close`, which on some networks ends the transfer
-    early. The caller checks the digest."""
-    import httpx  # Installed with requirements-ci.lock.txt.
+    early. The caller checks the digest. The installer has no httpx, so urllib is used there."""
+    try:
+        import httpx  # Installed with requirements-ci.lock.txt.
+    except ImportError:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return response.read()
     for attempt in range(3):
         try:
             return httpx.get(url, timeout=60).raise_for_status().content

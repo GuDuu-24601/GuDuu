@@ -273,6 +273,24 @@ class Reads:
         self.check()
         with self.app.database() as c:return connector_writes.projection(self.app,c,self.actor)
 
+    def number(self, arguments):
+        """The owner's own GuDuu number and its changes, read on this node with their own sign-in."""
+        from guduu_personal.privacy import privacy_boundary
+        url = privacy_boundary.number_url()
+        try:
+            with httpx.Client(timeout=5, trust_env=False, follow_redirects=False) as http:
+                response = http.get(url, headers={'Authorization': self.app.request.headers.get('Authorization', '')})
+            data = response.json() if response.status_code == 200 else None
+        except (httpx.HTTPError, ValueError, RuntimeError):
+            data = None
+        if (type(data) is not dict or type(data.get('number')) is not str or type(data.get('changes')) is not list
+                or any(type(c) is not dict or set(c) != {'at', 'old', 'new', 'reason'} for c in data['changes'])):
+            return {'state': 'unavailable', 'recovery': 'Number details are not available on this server right now (some servers do not offer them); the number is shown in Settings → Profile.'}
+        return {'state': 'ok', 'number': data['number'],
+                'changes': [{'at': int(c['at']), 'old': str(c['old'] or '')[:12], 'new': str(c['new'])[:12],
+                             'reason': str(c['reason'])[:200]} for c in data['changes'][:20]],
+                'note': 'Chats and friends follow the account, not the number. A number taken off an account waits 90 days before anyone else can get it.'}
+
     def feature_state(self, arguments):
         self.check()
         value=feature_cards.read(self.app,self.actor,arguments["feature"])
@@ -410,6 +428,7 @@ class Reads:
         if cloud_computer.configured() and launch_policy.allowed('services','computer.use'):
             tools.extend(cloud_computer.Session(self).tools(Tool,background))
         tools.append(Tool('feature_state','Read current owner library collections, interest suggestions, reminder settings, skills, reasoning preferences or scheduled routines (with recent run results and availability) before proposing a confirmation card. Read only; never authorization.',{'feature':{'description':'library, interests, reminders, skills, reasoning or routines','required':True,'max':20}},background(self.feature_state)))
+        tools.append(Tool('number_details','Read the owner\'s own GuDuu number on this server and how it changed: each change with its time (Unix seconds), old and new number and the reason GuDuu gave. Use it when they ask what their number is or why it changed. Read only; numbers are changed by GuDuu staff, never here.',{},background(self.number)))
         tools.append(Tool('goal_brief','Read the owner brief over every unfinished, unpaused goal: what needs the owner, steps verified since the last delivered brief, steps GuDuu is authorized to continue, and goals still open. Composed from saved goal state and verified step evidence only; it is the same content as the daily reminder. Read only; never completion or new authority.',{},background(self.goal_brief)))
         from guduu_personal.connectors import connector_directory
         tools.extend(connector_directory.tools(self, background))

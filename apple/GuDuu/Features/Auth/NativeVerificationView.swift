@@ -196,10 +196,7 @@ struct TerminalAuthStepView: View {
     }
 
     private func errorNotice(_ message: String, large:Bool) -> some View {
-        Label(AuthCopy.text(message, language: language), systemImage: "exclamationmark.circle")
-            .font(.system(size: large ? 20 : 13)).foregroundStyle(TerminalTheme.error)
-            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+        GuDuuNotice(AuthCopy.text(message, language: language), boxed: true)
             .padding(.bottom, 16)
             .accessibilityIdentifier("auth.step.error")
     }
@@ -221,7 +218,7 @@ struct TerminalAuthHeader: View {
                     GuDuuMark()
                         .frame(width: sizeClass == .compact ? 36 : 56, height: sizeClass == .compact ? 36 : 56)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("GuDuu OS").font(Dawn.active ? Dawn.section : .system(size: sizeClass == .compact ? 22 : 32, weight: .semibold))
+                        Text(verbatim: "GuDuu").font(Dawn.active ? Dawn.section : .system(size: sizeClass == .compact ? 22 : 32, weight: .semibold))
                         Text(AuthScreenCopy.text("sovereign", language)).font(.system(size: sizeClass == .compact ? 10 : 13)).foregroundStyle(.secondary)
                     }.lineLimit(1).minimumScaleFactor(0.7)
                 }
@@ -229,12 +226,14 @@ struct TerminalAuthHeader: View {
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 0) {
                     HStack(spacing: 4) {
-                        Button { dark.toggle() } label: {
-                            Image(systemName: dark ? "sun.max" : "moon").frame(width: 44, height: 44).dawnCircle()
-                        }.accessibilityLabel(AuthCopy.text(dark ? "Light appearance" : "Dark appearance", language: language))
-                        Button { menuOpen.toggle() } label: {
-                            Image(systemName: "globe").frame(width: 44, height: 44).dawnCircle()
-                        }.accessibilityLabel(AuthCopy.text("Choose language", language: language))
+                        HStack(spacing: Duet.active ? 0 : 4) {
+                            Button { dark.toggle() } label: {
+                                Image(systemName: dark ? "sun.max" : "moon").frame(width: 44, height: 44).topBarControl()
+                            }.accessibilityLabel(AuthCopy.text(dark ? "Light appearance" : "Dark appearance", language: language))
+                            Button { menuOpen.toggle() } label: {
+                                Image(systemName: "globe").frame(width: 44, height: 44).topBarControl()
+                            }.accessibilityLabel(AuthCopy.text("Choose language", language: language))
+                        }.topBarCapsule()
                         if let onBack {
                             Button(action: onBack) { TerminalControlIcon(symbol: "xmark") }
                                 .accessibilityLabel(AuthCopy.text("Cancel", language: language))
@@ -259,7 +258,7 @@ struct TerminalAuthFooter: View {
     var body: some View {
         VStack(spacing: 16) {
             Rectangle().fill(TerminalTheme.ink.opacity(0.15)).frame(height: 1)
-            HStack { Text("GuDuu OS"); Spacer(); Text("© GUDUUOS INC.") }
+            HStack { Text(verbatim: "GuDuu"); Spacer(); Text("© GUDUUOS INC.") }
                 .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
         }
     }

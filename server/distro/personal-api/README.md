@@ -43,10 +43,23 @@ Asking Main AI to reply inside a shared channel does not work on your own server
 
 ## Set your model
 
-### With the setup page
+### In the App
 
 You choose one OpenAI-compatible provider for every account on the server. Print a
-single-use link, valid for 30 minutes:
+single-use setup code, valid for 30 minutes:
+
+```bash
+docker exec guduu-personal-api python -c 'import app; app.setup_code()'
+```
+
+Sign in to the server in the GuDuu App and enter the code. That account becomes the
+server's administrator and sets the model in **Server settings**
+(`/personal-ai/api/v1/server-setup`); a new code replaces the administrator. The installer
+in `distro/private-node` prints the code for you.
+
+### With the setup page
+
+Without the App, print a single-use link, valid for 30 minutes:
 
 ```bash
 docker exec guduu-personal-api python -c 'import app; app.setup_link()'

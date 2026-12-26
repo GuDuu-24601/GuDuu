@@ -9,11 +9,13 @@ final class AuthenticationModel {
     private(set) var isRestoring = true
     private(set) var restoreStage = 0
     private(set) var isCompletingSignIn = false
-    private(set) var isGoogleSigningIn = false
+    /// The outside account whose sign-in sheet is open, if any.
+    private(set) var signingInWith: OutsideAccount?
     private(set) var isBusy = false
     private(set) var recoveryRequired = false
     var shouldShowSessionRecovery: Bool { account == nil && recoveryRequired }
-    private(set) var googleAvailable: Bool?
+    /// nil until the server has answered.
+    private(set) var socialProviders: Set<OutsideAccount>?
     private(set) var passkeysAvailable = false
     private(set) var loginFailureStage: String?
     private var loginStage = "prepare"
@@ -67,16 +69,16 @@ final class AuthenticationModel {
         _ = await task.value
     }
 
-    func login(identifier: String? = nil, google: Bool = false, passkey: Bool = false) async throws {
+    func login(identifier: String? = nil, provider: OutsideAccount? = nil, passkey: Bool = false) async throws {
         guard !isBusy else { throw AuthFailure.busy }
         isBusy = true
-        isGoogleSigningIn = google
+        signingInWith = provider
         errorKey = nil
         noticeKey = nil
         loginFailureStage = nil; loginStage = "prepare"
         let operation = UUID()
         operationID = operation
-        defer { if operationID == operation { isBusy = false; isCompletingSignIn = false; isGoogleSigningIn = false } }
+        defer { if operationID == operation { isBusy = false; isCompletingSignIn = false; signingInWith = nil } }
         do {
             let warmed = await preparation?.value
             preparation = nil
@@ -101,8 +103,8 @@ final class AuthenticationModel {
             let callback: URL
             if passkey {
                 callback = try await nativeEmail.authenticate(url: url, identifier: "", passkey: true)
-            } else if google {
-                callback = try await nativeEmail.authenticate(url: url, identifier: "", googleBrowser: browser)
+            } else if let provider {
+                callback = try await nativeEmail.authenticate(url: url, identifier: "", socialBrowser: browser, provider: provider)
             } else if let identifier {
                 callback = try await nativeEmail.authenticate(url: url, identifier: identifier)
             } else {
@@ -142,6 +144,11 @@ final class AuthenticationModel {
             scheduleRefresh(saved)
         } catch {
             if operationID == operation {
+                // A reinstalled server no longer knows the client this device registered, and its sign-in
+                // page then refuses it. Forget the saved client so that starting again registers a new one.
+                if loginStage == "authorization", [.invalidResponse, .invalidCallback].contains(error as? AuthFailure) {
+                    try? store.remove(account: api.configuration.keychainAccount("client"))
+                }
                 loginFailureStage = (error as? AuthFailure) == .cancelled ? nil : loginStage
                 errorKey = (error as? AuthFailure) == .cancelled ? nil : (error as? AuthFailure ?? .network).messageKey
             }
@@ -240,7 +247,7 @@ final class AuthenticationModel {
         defer { signingOut = false }
         // Best effort: an outage or recovery state must never keep the account on the device.
         // A revoked session also loses its pushers server-side.
-        await PhoneNotifications.shared.beforeLogout()
+        await PhoneNotifications.shared.beforeLogout(serverReachable: !recoveryRequired)
         isBusy = true
         operationID = UUID()
         refreshTimer?.cancel()
@@ -270,17 +277,18 @@ final class AuthenticationModel {
     }
 
     func checkProviders() async {
-        googleAvailable = try? await api.googleAvailable()
-        passkeysAvailable = (try? await api.passkeysAvailable()) == true
+        // A failed check keeps the last answer; the sign-in page asks again while there is none.
+        if let accepted = try? await api.socialProviders() { socialProviders = accepted }
+        if let available = try? await api.passkeysAvailable() { passkeysAvailable = available }
     }
     func loginWithPasskey() async throws {
         guard passkeysAvailable else { throw AuthFailure.providerUnavailable }
         try await login(passkey: true)
     }
-    func loginWithGoogle() async throws {
-        if googleAvailable == nil { await checkProviders() }
-        guard googleAvailable != false else { errorKey = AuthFailure.providerUnavailable.messageKey; throw AuthFailure.providerUnavailable }
-        try await login(google: true)
+    func login(with provider: OutsideAccount) async throws {
+        if socialProviders == nil { await checkProviders() }
+        guard socialProviders?.contains(provider) != false else { errorKey = AuthFailure.providerUnavailable.messageKey; throw AuthFailure.providerUnavailable }
+        try await login(provider: provider)
     }
 
     /// Refresh before a credential-bearing request; never use a stale account after sign-out.

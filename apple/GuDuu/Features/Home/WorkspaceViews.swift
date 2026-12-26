@@ -36,7 +36,7 @@ struct HomeWorkspaceForm: View {
     /// Progress and errors sit next to the button that caused them.
     @ViewBuilder private var outcome: some View {
         if busy || model.socialBusy { TerminalLoading() }
-        if let message = error ?? model.socialError { Text(SocialCopy.text(message, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+        if let message = error ?? model.socialError { GuDuuNotice(SocialCopy.text(message, language: language)) }
     }
     var body: some View {
         let photoLabel = AuthCopy.interface("Choose photo", language: language)
@@ -354,7 +354,7 @@ struct HomeMembershipView: View {
                                 Text(free["reason"].text == "member" ? AuthCopy.interface("Free claims do not apply to this membership. Existing plan credits are unchanged.", language: language) : AuthCopy.interface("Daily claims are currently unavailable. Existing balances are retained.", language: language)).font(.footnote).foregroundStyle(.secondary)
                             }
                             if claimUnconfirmed {
-                                Text(AuthCopy.interface("Claim result unconfirmed. Refresh to check.", language: language)).font(.footnote).foregroundStyle(TerminalTheme.error)
+                                GuDuuNotice(AuthCopy.interface("Claim result unconfirmed. Refresh to check.", language: language))
                             }
                         }
                     }

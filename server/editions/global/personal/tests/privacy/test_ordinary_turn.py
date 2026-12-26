@@ -20,7 +20,7 @@ URL = ENDPOINT + '/chat/completions'
 
 
 class OrdinaryTurnTests(unittest.TestCase):
-    """Owner decision 2026-12-10: an ordinary question raises no per-step privacy card."""
+    """An ordinary question raises no per-step privacy card."""
 
     def setUp(self):
         env = patch.dict(os.environ, {'GUDUU_REQUIRE_LOCAL_PRIVACY': '1', 'PERSONAL_PLATFORM_ENDPOINT': ENDPOINT,

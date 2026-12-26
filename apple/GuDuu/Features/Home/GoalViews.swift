@@ -42,7 +42,7 @@ struct GoalMilestoneEditor: View {
             Text(draft.idea.goal?.title ?? "").font(.system(size: 14)).foregroundStyle(.secondary)
             TextField(AuthCopy.interface("What will this step achieve?", language: language), text: $title, axis: .vertical).lineLimit(2...4).padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("goals.milestone.title")
             Text("\(title.count) / 160").font(.system(size: 12)).foregroundStyle(.secondary)
-            if failed { Text(AuthCopy.interface("Not saved. Close and reopen to check the latest version; your input remains here.", language: language)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error) }
+            if failed { GuDuuNotice(AuthCopy.interface("Not saved. Close and reopen to check the latest version; your input remains here.", language: language)) }
             Button { Task {
                 let ok = await model.saveMilestone(draft.idea, milestone: HomeGoalMilestone(id: draft.milestone.id, title: title, completed: draft.milestone.completed))
                 if ok { dismiss() } else { failed = true }
@@ -152,7 +152,6 @@ struct PersonalGoalsPane: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    header
                     if hasAny || !search.isEmpty { searchField }
                     if query.isEmpty {
                         GuDuuSegmented(AuthCopy.interface("GoalViews.Goals", language: language), selection: $completedList, options: [
@@ -160,21 +159,19 @@ struct PersonalGoalsPane: View {
                         ]).accessibilityIdentifier("goals.list")
                     }
                     if let problem {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(HomeCopy.text(problem, language: language)).foregroundStyle(TerminalTheme.error)
-                            Spacer(minLength: 0)
-                            Button(AuthCopy.interface("Try again", language: language)) { refresh() }
-                                .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).disabled(model.resourceLoading || model.ideasBusy)
-                        }.font(.system(size: 13))
+                        GuDuuNotice(text: HomeCopy.text(problem, language: language), boxed: true) {
+                            Button(AuthCopy.interface("Try again", language: language)) { refresh() }.disabled(model.resourceLoading || model.ideasBusy)
+                        }
                     }
                     goalList
                     if !completedList && query.isEmpty && !waiting { createGoalSection }
                 }.frame(maxWidth: 900, alignment: .leading)
-                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity)
+                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
             }
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink)
             .onAppear { openRequestedGoal() }
             .task { await model.refreshIdeas(force: false); openRequestedGoal(); model.goalToOpen = nil }
+            .pageOptions { options }
             .sheet(isPresented: $showSettings) { settings }
             .sheet(item: $selectedGoal, onDismiss: runAfterSheet) { detail($0) }
             .sheet(isPresented: Binding(get: { selectedTask != nil }, set: { if !$0 { selectedTask = nil } }), onDismiss: runAfterSheet) {
@@ -201,18 +198,13 @@ struct PersonalGoalsPane: View {
         selectedGoal = idea
     }
     private func refresh() { Task { await model.refreshIdeas(); await model.loadResource("Goals") } }
-    private var header: some View {
-        HStack(alignment: .top) {
-            PersonalSectionHeader(path: "goals", title: AuthCopy.interface("GoalViews.Goals", language: language), subtitle: AuthCopy.interface("Turn intentions into visible progress.", language: language))
-            Spacer(minLength: 8)
-            Button { start(.other) } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
-                .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Create a goal in chat", language: language)).accessibilityIdentifier("goals.create")
-            GuDuuMenu {
-                Button { refresh() } label: { Label(AuthCopy.interface("GoalViews.Refresh", language: language), systemImage: "arrow.clockwise") }.disabled(model.resourceLoading || model.ideasBusy)
-                Button { showSettings = true } label: { Label(AuthCopy.interface("Goal and follow-up settings", language: language), systemImage: "slider.horizontal.3") }
-            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                .accessibilityLabel(AuthCopy.interface("Goal options", language: language)).accessibilityIdentifier("goals.options")
-        }
+    private var options: some View {
+        PageOptionsMenu(title: AuthCopy.interface("GoalViews.Goals", language: language), label: AuthCopy.interface("Goal options", language: language),
+                        help: AuthCopy.interface("Turn intentions into visible progress.", language: language)) {
+            Button { start(.other) } label: { Label(AuthCopy.interface("Create a goal in chat", language: language), systemImage: "plus") }
+            Button { refresh() } label: { Label(AuthCopy.interface("GoalViews.Refresh", language: language), systemImage: "arrow.clockwise") }.disabled(model.resourceLoading || model.ideasBusy)
+            Button { showSettings = true } label: { Label(AuthCopy.interface("Goal and follow-up settings", language: language), systemImage: "slider.horizontal.3") }
+        }.accessibilityIdentifier("goals.options")
     }
     private var searchField: some View {
         HStack(spacing: 10) {

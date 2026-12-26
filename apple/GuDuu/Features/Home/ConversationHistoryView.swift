@@ -32,7 +32,7 @@ struct AIConversationHistory: View {
                         .accessibilityIdentifier("history.search")
                 }.padding(14).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
                     .padding(.bottom, 16)
-                if let failure { Text(HomeCopy.text(failure, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let failure { GuDuuNotice(HomeCopy.text(failure, language: language)) }
                 if rows.isEmpty {
                     Text(HistoryCopy.text(query.isEmpty ? "Empty" : "No matches", language: language))
                         .font(.system(size: TerminalTypography.readingSize(14))).foregroundStyle(.secondary).padding(.vertical, 24)

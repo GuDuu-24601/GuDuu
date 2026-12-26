@@ -29,10 +29,177 @@ struct ConversationLayoutUpdate: Equatable {
     let prepending: Bool
 }
 
+/// What the assistant is doing now, from what this device and the server actually report.
+enum ReplyStep: Equatable {
+    case sending, thinking, files(Int), planning, making(done: Int, total: Int), assembling, browsing, writing, stopping
+
+    init(turn: NodeJSON) {
+        let progress = turn["generation_progress"], attached = turn["attachments"].items.count
+        switch progress["phase"].text {
+        case "planning": self = .planning
+        case "generating": self = .making(done: Int(progress["completed"].number), total: Int(progress["total"].number))
+        case "assembling": self = .assembling
+        default:
+            self = turn["cloud_browser"]["live"].flag ? .browsing : attached > 0 ? .files(attached) : .thinking
+        }
+    }
+    /// Counts change within one step; only a different kind of work starts a new one.
+    var kind: String {
+        switch self {
+        case .sending: "sending"
+        case .thinking: "thinking"
+        case .files: "files"
+        case .planning: "planning"
+        case .making: "making"
+        case .assembling: "assembling"
+        case .browsing: "browsing"
+        case .writing: "writing"
+        case .stopping: "stopping"
+        }
+    }
+    func label(_ language: String) -> String {
+        switch self {
+        case .sending: AuthCopy.interface("Sending your message", language: language)
+        case .thinking: AuthCopy.interface("Thinking", language: language)
+        case .files(let count): AuthCopy.format("Reading attachments (%@)", language: language, String(count))
+        case .planning: AuthCopy.interface("Planning the file", language: language)
+        case .making(let done, let total):
+            total > 0 ? AuthCopy.format("Writing the file, part %@ of %@", language: language, String(min(done + 1, total)), String(total))
+                : AuthCopy.interface("Writing the file", language: language)
+        case .assembling: AuthCopy.interface("Putting the file together", language: language)
+        case .browsing: AuthCopy.interface("Using the cloud browser", language: language)
+        case .writing: AuthCopy.interface("Writing the reply", language: language)
+        case .stopping: AuthCopy.interface("Stopping", language: language)
+        }
+    }
+}
+
+/// Steps seen on this device, kept outside the rows so scrolling or a saved turn keeps the time.
+@MainActor @Observable final class ReplyProgressLog {
+    struct Entry: Equatable { var step: ReplyStep; let started: Date }
+    static let shared = ReplyProgressLog()
+    private(set) var entries: [String: [Entry]] = [:]
+    /// Counts openings, so the conversation can bring the opened steps above the composer.
+    var openings = 0
+
+    func note(_ step: ReplyStep, for id: String, at now: Date = Date()) {
+        var list = entries[id] ?? []
+        if let last = list.last, last.step.kind == step.kind {
+            guard last.step != step else { return }
+            list[list.count - 1].step = step
+        } else { list.append(Entry(step: step, started: now)) }
+        if entries[id] == nil, entries.count >= 20 { entries.removeAll() }
+        entries[id] = list
+    }
+    /// Known only when this device sent the message; otherwise no time is shown.
+    func start(_ id: String) -> Date? {
+        entries[id]?.first.flatMap { $0.step == .sending ? $0.started : nil }
+    }
+    nonisolated static func duration(_ seconds: TimeInterval, language: String) -> String {
+        let total = max(0, Int(seconds))
+        return total < 60 ? AuthCopy.format("%@ s", language: language, String(total))
+            : AuthCopy.format("%@ min %@ s", language: language, String(total / 60), String(total % 60))
+    }
+}
+
+/// One line under the message: the current step and the time so far. It opens to the steps before it.
+struct ReplyProgressRow: View {
+    let id: String
+    let step: ReplyStep
+    let language: String
+    @State private var open = false
+    private var log: ReplyProgressLog { .shared }
+    var body: some View {
+        let entries = log.entries[id] ?? []
+        VStack(alignment: .leading, spacing: 10) {
+            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() }; if open { log.openings += 1 } } label: {
+                HStack(spacing: 10) {
+                    TerminalLoading(showsLabel: false)
+                    Text(step.label(language)).font(.system(size: 14)).lineLimit(1)
+                    if let start = log.start(id) {
+                        TimelineView(.periodic(from: start, by: 1)) { tick in
+                            Text(ReplyProgressLog.duration(tick.date.timeIntervalSince(start), language: language))
+                                .font(.system(size: 13)).monospacedDigit().lineLimit(1).fixedSize()
+                        }.accessibilityHidden(true)
+                    }
+                    if entries.count > 1 {
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                            .rotationEffect(.degrees(open ? 90 : 0)).accessibilityHidden(true)
+                    }
+                }.foregroundStyle(TerminalTheme.secondary).frame(minHeight: 32).contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(entries.count < 2)
+                .accessibilityLabel(step.label(language)).accessibilityIdentifier("reply.progress")
+            if open {
+                ForEach(Array(entries.dropLast().enumerated()), id: \.offset) { index, entry in
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 29)
+                            .foregroundStyle(TerminalTheme.success).accessibilityHidden(true)
+                        Text(entry.step.label(language)).font(.system(size: 13)).lineLimit(1)
+                        Text(ReplyProgressLog.duration(entries[index + 1].started.timeIntervalSince(entry.started), language: language))
+                            .font(.system(size: 12)).monospacedDigit()
+                    }.foregroundStyle(TerminalTheme.secondary).accessibilityElement(children: .combine)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear { log.note(step, for: id) }
+            .onChange(of: step) { _, step in log.note(step, for: id) }
+    }
+}
+
+/// Finished messages from others in one conversation, oldest first.
+struct ConversationArrivals: Equatable {
+    let destination: String
+    let ids: [String]
+    /// The first message added after what was already last. Older history joining above is not new,
+    /// and neither is the first load, which has nothing to compare with.
+    func firstNew(since old: Self) -> String? {
+        guard destination == old.destination, let last = old.ids.last, let index = ids.lastIndex(of: last) else { return nil }
+        return ids.dropFirst(index + 1).first
+    }
+}
+
+/// Where the messages someone has not seen begin.
+struct NewMessagesMark: Equatable {
+    let id: String
+    /// A reply that arrived while away starts below its own question, not above it.
+    var beforeReply = false
+}
+
+struct NewMessagesDivider: View {
+    let language: String
+    var body: some View {
+        HStack(spacing: 12) {
+            NewMessagesWave().stroke(TerminalTheme.highlight.opacity(0.7), lineWidth: 1).frame(height: 5)
+            Text(AuthCopy.interface("New messages", language: language)).font(.system(size: 13, weight: .medium))
+                .foregroundStyle(TerminalTheme.highlight).fixedSize()
+            NewMessagesWave().stroke(TerminalTheme.highlight.opacity(0.7), lineWidth: 1).frame(height: 5)
+        }.padding(.vertical, 4)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("conversation.newMessages")
+    }
+}
+
+private struct NewMessagesWave: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            let length: CGFloat = 9
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            var x = rect.minX
+            while x + length <= rect.maxX {
+                path.addCurve(to: CGPoint(x: x + length, y: rect.midY),
+                              control1: CGPoint(x: x + length / 2, y: rect.minY - rect.height / 2),
+                              control2: CGPoint(x: x + length / 2, y: rect.maxY + rect.height / 2))
+                x += length
+            }
+        }
+    }
+}
+
 struct LiveConversationPane: View {
     let model: HomeModel
     var inputExpanded = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.serviceConnection) private var connection
     @State private var viewportHeight: CGFloat = 0
     @State private var positionedDestination: String?
     @State private var sourceLayoutDestination: String?
@@ -42,6 +209,11 @@ struct LiveConversationPane: View {
     @State private var showTurnFiles = false
     @State private var followLatest = true
     @State private var userScrolling = false
+    /// Whether the end is on screen, however it got there.
+    @State private var atLatest = true
+    @State private var newMark: NewMessagesMark?
+    /// Just opened or returned: what arrives until then was missed, even though the end is on screen.
+    @State private var catchingUpUntil = Date.distantPast
     @State private var messageSearch = ""
     @State private var searching = false
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
@@ -59,13 +231,20 @@ struct LiveConversationPane: View {
             latestID: model.selectedRoom == nil ? model.turns.last?.turnID : roomMessages?.last?.eventID)
         let tracking = positionedDestination == model.destination && scenePhase == .active
             && !showDetails && !showTurnFiles && (model.selectedRoom != nil || !model.restoringCachedAI)
+        let arrivals = ConversationArrivals(destination: model.destination, ids: model.selectedRoom == nil
+            ? model.turns.filter { $0["reply"].text.nonempty != nil }.map(\.turnID)
+            : (roomMessages ?? []).filter { $0["sender"].text != model.userID }.map(\.eventID))
         let rowSpacing: CGFloat = Duet.active ? 16 : model.currentRoom == nil ? 28 : 18
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: rowSpacing) {
-                    if let error = model.error ?? (model.selectedRoom == nil ? model.aiError : model.roomError) {
-                        AuthComment { Text(t(error)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                    // A failed send is explained once, at the composer.
+                    if let error = model.selectedRoom == nil ? model.aiError : model.roomError {
+                        // The app-wide notice already says the server cannot be reached.
+                        if connection?.phase != .offline {
+                            GuDuuNotice(text: t(error), boxed: true) { Button(t("Refresh")) { Task { await model.refresh() } } }
+                        }
                     }
                     if let room = model.currentRoom {
                         if room.encrypted { Text(t("Encrypted conversations are not supported on this device yet.")).font(.footnote) }
@@ -75,6 +254,7 @@ struct LiveConversationPane: View {
                             ConversationRows(rows: (roomMessages ?? []).filter { messageSearch.isEmpty || $0["content"]["body"].text.localizedCaseInsensitiveContains(messageSearch) },
                                              id: \.eventID, newest: 20, spacing: rowSpacing, measureAllRows: openingSource) { event in
                                 VStack(alignment: .leading, spacing: 28) {
+                                if newMark?.id == event.eventID { NewMessagesDivider(language: language) }
                                 RoomConversationMessage(event: event, room: room, model: model, language: language)
                                 if let reply = model.channelAIReply(room: room.id, event: event["event_id"].text) {
                                     ConversationMessage(value: reply, own: false, label: model.aiDisplayName, language: language, richText: true, reaction: "")
@@ -106,6 +286,7 @@ struct LiveConversationPane: View {
                             // One stable lazy-list child per turn; expanding task details must
                             // not change the lazy stack child count during keyboard layout.
                             VStack(alignment: .leading, spacing: Duet.active ? 14 : 28) {
+                            if newMark == NewMessagesMark(id: turn.turnID) { NewMessagesDivider(language: language) }
                             message(turn["text"].text,own:true,label:t("You"), reaction: turn["message_reaction"]["source"].text == "model" && ["pending", "succeeded"].contains(turn["status"].text) ? turn["message_reaction"]["emoji"].text : "")
                             if turn["cloud_browser"]["live"].flag {
                                 CloudBrowserLiveCard(model: model, turn: turn, language: language)
@@ -137,6 +318,7 @@ struct LiveConversationPane: View {
                                 }.padding(.leading, 44).frame(maxWidth: .infinity, alignment: .trailing)
                             }
                             if let reply = turn["reply"].text.nonempty {
+                                if newMark == NewMessagesMark(id: turn.turnID, beforeReply: true) { NewMessagesDivider(language: language) }
                                 let parsed = HarnessActionProposal.extract(from: turn["native_action_reply"].text.nonempty ?? reply)
                                 if !parsed.cleanText.isEmpty {
                                     message(parsed.cleanText, own: false, label: model.aiName)
@@ -162,16 +344,11 @@ struct LiveConversationPane: View {
                             else {
                                 if turn["status"].text == "pending", let partial = turn["partial_reply"].text.nonempty {
                                     message(partial + " ▍", own: false, label: model.aiName)
+                                    ReplyProgressRow(id: turn.turnID, step: model.stopping ? .stopping : .writing, language: language)
                                 } else if turn["status"].text != "pending" || progress.showsGenericLoader(for: turn) {
                                     HStack {
                                         if turn["status"].text == "pending" {
-                                            if DuetSkeleton.enabled && !model.stopping {
-                                                DuetSkeleton(layout: .reply, label: t("Loading…"))
-                                            } else {
-                                                TerminalActivity(command: model.stopping ? "stopping" : "thinking", label: t("Loading…"))
-                                                    .padding(.horizontal, 14).padding(.vertical, 6)
-                                                    .background(TerminalTheme.accent.opacity(0.08), in: Capsule())
-                                            }
+                                            ReplyProgressRow(id: turn.turnID, step: model.stopping ? .stopping : ReplyStep(turn: turn), language: language)
                                         } else if turn["status"].text == "privacy_paused" {
                                             Label(t("Waiting for privacy confirmation"), systemImage: "pause.circle").font(.footnote)
                                         } else if turn["status"].text == "uncertain" {
@@ -202,7 +379,7 @@ struct LiveConversationPane: View {
                                                 }
                                             }.accessibilityIdentifier("turn.reservationDenied")
                                         } else {
-                                            Text("$ " + turn["status"].text).font(ChatCardFont.meta(12, mono: true)).foregroundStyle(.secondary)
+                                            Text(turn["status"].text == "stopped" ? AuthCopy.interface("Stopped", language: language) : AuthCopy.interface("Not completed", language: language)).font(ChatCardFont.meta(12)).foregroundStyle(.secondary)
                                         }
                                     }
                                 }
@@ -248,13 +425,7 @@ struct LiveConversationPane: View {
                                 })
                         }
                         if !model.ai["active_runs"].items.isEmpty && progress.activeTurn == nil {
-                            if DuetSkeleton.enabled {
-                                DuetSkeleton(layout: .reply, label: t("Loading…"))
-                            } else {
-                                TerminalActivity(command: "working", label: t("Loading…"))
-                                    .padding(.horizontal, 14).padding(.vertical, 6)
-                                    .background(TerminalTheme.accent.opacity(0.08), in: Capsule())
-                            }
+                            ReplyProgressRow(id: "run:" + model.ai["active_runs"].items[0]["id"].text, step: .thinking, language: language)
                         }
                         if model.needsPrivacyDevicePairing && !model.loading && !model.turns.contains(where: { $0["status"].text == "privacy_paused" }) {
                             PrivacyDevicePairCard(model: model)
@@ -288,15 +459,8 @@ struct LiveConversationPane: View {
                             }.font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         if model.busy {
-                            // The same reply placeholder the saved turn shows next, so sending and
-                            // waiting read as one loading state instead of two in a row.
-                            if DuetSkeleton.enabled && !model.stopping {
-                                DuetSkeleton(layout: .reply, label: t("Loading…"))
-                            } else {
-                                HStack {
-                                    TerminalActivity(command: model.stopping ? "stopping" : "send_message", label: t("Sending…"))
-                                }
-                            }
+                            // The saved turn keeps this message's id, so sending and waiting count as one.
+                            ReplyProgressRow(id: pending.id, step: model.stopping ? .stopping : .sending, language: language)
                         }
                         else {
                             Button(t("Refresh status")) { Task { await model.refresh() } }
@@ -338,7 +502,9 @@ struct LiveConversationPane: View {
                     guard !Task.isCancelled, viewportHeight > 0, !prependingHistory, sourceTurn == nil else { return }
                     if positionedDestination != model.destination {
                         guard !model.loading || !model.turns.isEmpty || model.currentRoom?.latestMessageTime() != nil else { return }
+                        catchingUpUntil = Date().addingTimeInterval(8)
                         if let unread = model.initialUnreadTarget {
+                            newMark = NewMessagesMark(id: unread)
                             followLatest = false
                             proxy.scrollTo(unread, anchor: .top)
                         } else {
@@ -354,7 +520,7 @@ struct LiveConversationPane: View {
                     // Older lazy rows may replace their estimated heights just after the scroll and
                     // leave the end below the viewport. Settle a fixed number of times, only while
                     // following the newest message; a person's scroll or a newer update ends it.
-                    for delay in [60, 140, 300] {
+                    for delay in [60, 140, 300, 1000] {
                         do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
                         guard followLatest, !userScrolling, positionedDestination == model.destination else { return }
                         proxy.scrollTo("latest", anchor: .bottom)
@@ -366,7 +532,23 @@ struct LiveConversationPane: View {
                         proxy.scrollTo("latest", anchor: .bottom)
                     }
                 }
+                .onChange(of: ReplyProgressLog.shared.openings) { _, _ in
+                    userScrolling = false; followLatest = true
+                    Task {
+                        await Task.yield()
+                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("latest", anchor: .bottom) }
+                    }
+                }
+                .onChange(of: arrivals) { old, new in
+                    // Keep the first mark while reading; watching a reply arrive needs none.
+                    guard newMark == nil, positionedDestination == new.destination, sourceTurn == nil,
+                          let first = new.firstNew(since: old),
+                          scenePhase != .active || !atLatest || Date() < catchingUpUntil else { return }
+                    newMark = NewMessagesMark(id: first, beforeReply: model.selectedRoom == nil)
+                }
                 .onChange(of: scenePhase) { _, phase in
+                    if phase == .background { catchingUpUntil = .distantFuture }
+                    else if phase == .active, catchingUpUntil == .distantFuture { catchingUpUntil = Date().addingTimeInterval(8) }
                     if phase != .active { Task { await model.setVisibleRoomEvent(room: nil, event: nil) } }
                     if phase == .active && followLatest && !userScrolling {
                         proxy.scrollTo("latest", anchor: .bottom)
@@ -374,26 +556,30 @@ struct LiveConversationPane: View {
                 }
                 .scrollClipDisabled()
                 .scrollDismissesKeyboard(.interactively)
-                .modifier(ConversationScrollTracking(followLatest: $followLatest, userScrolling: $userScrolling, nearHistoryStart: $nearHistoryStart))
+                .modifier(ConversationScrollTracking(followLatest: $followLatest, userScrolling: $userScrolling, nearHistoryStart: $nearHistoryStart, atLatest: $atLatest))
                 .onChange(of: nearHistoryStart) { _, top in
                     if top && userScrolling { loadEarlierKeepingPosition(proxy) }
                 }
                 .onChange(of: userScrolling) { _, scrolling in
                     if scrolling && nearHistoryStart { loadEarlierKeepingPosition(proxy) }
                 }
-                .overlay(alignment: .bottomTrailing) {
-                    if !followLatest {
+                .overlay(alignment: .bottom) {
+                    if !atLatest {
                         Button {
                             userScrolling = false; followLatest = true
                             withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("latest", anchor: .bottom) }
                         } label: {
-                            Label(ConversationCopy.text("Latest", language: language), systemImage: "arrow.down")
-                                .font(ChatCardFont.body(12, weight: .medium)).padding(.horizontal, 14).padding(.vertical, 11)
-                                .background(TerminalTheme.panel, in: Capsule())
-                                .overlay(Capsule().stroke(TerminalTheme.accent.opacity(0.35)))
-                        }.foregroundStyle(TerminalTheme.accent).padding(16)
+                            Image(systemName: "arrow.down").font(.system(size: 15, weight: .medium))
+                                .frame(width: 36, height: 36)
+                                .background(TerminalTheme.panel, in: Circle())
+                                .overlay(Circle().stroke(TerminalTheme.border, lineWidth: 0.8))
+                                .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
+                                .frame(width: 44, height: 44).contentShape(Circle())
+                        }.buttonStyle(.plain).foregroundStyle(TerminalTheme.ink).padding(.bottom, 8)
+                            .accessibilityLabel(ConversationCopy.text("Latest", language: language))
+                            .accessibilityIdentifier("conversation.latest").transition(.opacity)
                     }
-                }
+                }.animation(.easeOut(duration: 0.15), value: atLatest)
                 .onPreferenceChange(ConversationSourcePositionKey.self) { position in
                     guard let position, position.turn == sourceTurn, viewportHeight > 0 else { return }
                     sourceLayoutDestination = model.destination
@@ -415,8 +601,8 @@ struct LiveConversationPane: View {
                     guard !Task.isCancelled, model.revealedTurn == id else { return }
                     proxy.scrollTo(id, anchor: .top)
                 }
-                .onChange(of:model.destination) { _,_ in messageSearch = ""; searching = false; userScrolling = false; followLatest = false; positionedDestination = nil }
-                .onChange(of:model.pending[model.destination]?.id) { _, value in if value != nil { userScrolling = false; followLatest = true; proxy.scrollTo("latest",anchor:.bottom) } }
+                .onChange(of:model.destination) { _,_ in messageSearch = ""; searching = false; userScrolling = false; followLatest = false; positionedDestination = nil; newMark = nil }
+                .onChange(of:model.pending[model.destination]?.id) { _, value in if value != nil { newMark = nil; catchingUpUntil = .distantPast; userScrolling = false; followLatest = true; proxy.scrollTo("latest",anchor:.bottom) } }
                 // Like Main AI's top bar: messages scroll on under the title, which fades into them.
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let room = model.currentRoom { roomHeader(room).background { FeatheredGlass(top: true, safeInset: 0) } }
@@ -618,14 +804,18 @@ struct ConversationScrollTracking: ViewModifier {
     @Binding var followLatest: Bool
     @Binding var userScrolling: Bool
     @Binding var nearHistoryStart: Bool
-    @State private var nearBottom = true
+    @Binding var atLatest: Bool
     @State private var height: CGFloat = 0
+    /// The container excludes the header and composer, and the offset counts from under the header.
+    static func reachesEnd(offset: CGFloat, container: CGFloat, top: CGFloat, content: CGFloat) -> Bool {
+        offset + top + container >= content - 80
+    }
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content.coordinateSpace(name: "conversationScroll").onScrollGeometryChange(for: Bool.self) { g in
-                g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 80
+                Self.reachesEnd(offset: g.contentOffset.y, container: g.containerSize.height, top: g.contentInsets.top, content: g.contentSize.height)
             } action: { _, bottom in
-                nearBottom = bottom
+                atLatest = bottom
                 if userScrolling { followLatest = bottom }
             }.onScrollGeometryChange(for: Bool.self) { g in
                 g.contentOffset.y + g.contentInsets.top <= 60
@@ -633,7 +823,7 @@ struct ConversationScrollTracking: ViewModifier {
             .onScrollPhaseChange { _, phase in
                 let wasUserScrolling = userScrolling
                 userScrolling = phase != .idle && phase != .animating
-                if wasUserScrolling && phase == .idle && nearBottom { followLatest = true }
+                if wasUserScrolling && phase == .idle && atLatest { followLatest = true }
             }
         } else {
             content.coordinateSpace(name: "conversationScroll")
@@ -641,7 +831,8 @@ struct ConversationScrollTracking: ViewModifier {
                     Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { _, h in height = h }
                 })
                 .onPreferenceChange(ConversationBottomKey.self) { bottom in
-                    if userScrolling { followLatest = bottom <= height + 80 }
+                    atLatest = bottom <= height + 80
+                    if userScrolling { followLatest = atLatest }
                 }
                 .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in userScrolling = true })
         }
@@ -794,7 +985,7 @@ struct ConversationFileCard: View {
                 if file.upload && !file.value["original_available"].flag {
                     Text(ChatToolsCopy.text("Saved copy; original unavailable.", language: language)).font(.caption).foregroundStyle(.secondary).padding(12)
                 }
-                if failed { Text(AuthCopy.text("Could not load attachment. Try again.", language: language)).font(.caption).foregroundStyle(TerminalTheme.error).padding(12) }
+                if failed { GuDuuNotice(AuthCopy.text("Could not load attachment. Try again.", language: language)).padding(12) }
             }.frame(maxWidth: 290).background(TerminalTheme.panel)
                 .clipShape(RoundedRectangle(cornerRadius: Duet.active ? Duet.radius : 12))
                 .overlay(RoundedRectangle(cornerRadius: Duet.active ? Duet.radius : 12).stroke(Duet.active ? TerminalTheme.border : TerminalTheme.ink.opacity(0.1), lineWidth: Duet.active ? 0.6 : 1))

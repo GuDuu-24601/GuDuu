@@ -29,7 +29,7 @@ struct PersonalLibraryPane: View {
     @State private var moving: NodeJSON?
     @FocusState private var writing: Bool
     private func l(_ zh: String, _ en: String) -> String { language == "zh-Hant" ? zh : en }
-    /// One help button beside the title explains the page and its search.
+    /// One help entry in the page's options explains the page and its search.
     private var help: String {
         AuthCopy.interface("Find your materials and put past work to use.", language: language) + "\n\n" +
             AuthCopy.interface("Searches existing materials; nothing is sent to AI and no task is started.", language: language)
@@ -54,24 +54,22 @@ struct PersonalLibraryPane: View {
         submittedQuery = text; writing = false
         Task { await model.loadResource("Library", query: text, collection: collectionKey) }
     }
+    private var options: some View {
+        PageOptionsMenu(title: AuthCopy.interface("LibraryViews.Library", language: language), label: AuthCopy.interface("Library options", language: language), help: help) {
+            #if DEBUG
+            Button(AuthCopy.interface("File preview acceptance · Offline samples", language: language)) { previewAcceptance = true }
+            #endif
+            Button(AuthCopy.interface("LibraryViews.Refresh", language: language)) { search(submittedQuery); Task { await model.refreshLibraryCollection(); await model.refreshFeedBookmarks(); await model.refreshRadioGeneration() } }.disabled(model.resourceLoading || model.libraryCollectionBusy)
+            Button(AuthCopy.interface("New folder", language: language)) { editFolder() }.disabled(!model.libraryCanEdit || folders.count >= 50)
+            Button(AuthCopy.interface("Add link · Coming soon", language: language)) {}.disabled(true)
+            Button(AuthCopy.interface("Upload to library · Coming soon", language: language)) {}.disabled(true)
+        }.accessibilityIdentifier("library.options")
+    }
     var body: some View {
         GeometryReader { geometry in
             ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    HStack(spacing: 12) {
-                        PersonalSectionHeader(path: "library", title: AuthCopy.interface("LibraryViews.Library", language: language), subtitle: help)
-                        GuDuuMenu {
-                            #if DEBUG
-                            Button(AuthCopy.interface("File preview acceptance · Offline samples", language: language)) { previewAcceptance = true }
-                            #endif
-                            Button(AuthCopy.interface("LibraryViews.Refresh", language: language)) { search(submittedQuery); Task { await model.refreshLibraryCollection(); await model.refreshFeedBookmarks(); await model.refreshRadioGeneration() } }.disabled(model.resourceLoading || model.libraryCollectionBusy)
-                            Button(AuthCopy.interface("New folder", language: language)) { editFolder() }.disabled(!model.libraryCanEdit || folders.count >= 50)
-                            Button(AuthCopy.interface("Add link · Coming soon", language: language)) {}.disabled(true)
-                            Button(AuthCopy.interface("Upload to library · Coming soon", language: language)) {}.disabled(true)
-                        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                            .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Library options", language: language))
-                    }
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             filterButton("all", AuthCopy.interface("LibraryViews.All", language: language), "square.grid.2x2")
@@ -108,12 +106,9 @@ struct PersonalLibraryPane: View {
                     if showsFeedSaved, filter != "all" { feedSavedSection }
                     results
                     if let error = model.resourceError, !items.isEmpty {
-                        HStack(alignment: .top) {
-                            Text(HomeCopy.text(error, language: language)).foregroundStyle(TerminalTheme.error)
-                            Spacer()
+                        GuDuuNotice(text: HomeCopy.text(error, language: language), boxed: true) {
                             Button(AuthCopy.interface("LibraryViews.Refresh", language: language)) { search(submittedQuery) }
-                                .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
-                        }.font(.system(size: 13)).accessibilityIdentifier("library.error")
+                        }.accessibilityIdentifier("library.error")
                     }
                     if hasMore, !visible.isEmpty {
                         Button(AuthCopy.interface(model.resourceLoading ? "Loading…" : "Load more", language: language)) { loadMore() }
@@ -122,7 +117,7 @@ struct PersonalLibraryPane: View {
                     if showsFeedSaved, filter == "all" { feedSavedSection }
                     }
                 }.frame(maxWidth: 1100, alignment: .leading)
-                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity).id("library.top")
+                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity).id("library.top")
             }.safeAreaInset(edge: .bottom, spacing: 0) { composer }
                 // "Show all" sits far down the page; the list it opens starts at the top.
                 .onChange(of: filter) { reader.scrollTo("library.top", anchor: .top) }
@@ -132,6 +127,7 @@ struct PersonalLibraryPane: View {
             .task(id: model.chatContract.allows("personal_library_collection")) { await model.refreshLibraryCollection() }
             .task { async let bookmarks: Void = model.refreshFeedBookmarks(); while !Task.isCancelled { await model.refreshRadioGeneration(); try? await Task.sleep(for: .seconds(10)) }; _ = await bookmarks }
             #if DEBUG
+            .pageOptions { options }
             .sheet(isPresented: $previewAcceptance) { FilePreviewAcceptance() }
             #endif
             .sheet(isPresented: $editingFolder) { folderEditor }
@@ -148,9 +144,7 @@ struct PersonalLibraryPane: View {
     }
     @ViewBuilder private var collectionStatus: some View {
         if let message = model.libraryCollectionError ?? model.libraryCollectionNotice {
-            HStack(alignment: .top) {
-                Text(HomeCopy.text(message, language: language)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error)
-                Spacer()
+            GuDuuNotice(text: HomeCopy.text(message, language: language), boxed: true) {
                 Button(AuthCopy.interface("LibraryViews.Reload", language: language)) { Task { await model.refreshLibraryCollection() } }.disabled(model.libraryCollectionBusy)
             }
         } else if model.libraryCollectionBusy && model.libraryCollection == .null {
@@ -171,7 +165,7 @@ struct PersonalLibraryPane: View {
                     .buttonStyle(.plain).disabled(model.libraryCollectionBusy).accessibilityLabel(AuthCopy.interface("Close", language: language))
             }
             TextField(AuthCopy.interface("Folder name", language: language), text: $folderName).textFieldStyle(.plain).padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("library.folder.name")
-            if nameTaken { Text(AuthCopy.interface("A folder with this name already exists.", language: language)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error) }
+            if nameTaken { GuDuuNotice(AuthCopy.interface("A folder with this name already exists.", language: language)) }
             collectionStatus
             Button { Task { await saveFolder() } } label: {
                 Text(AuthCopy.interface("Save folder", language: language)).frame(maxWidth: .infinity)
@@ -216,7 +210,7 @@ struct PersonalLibraryPane: View {
         }.sorted { $0["created"].number > $1["created"].number }
     }
     @ViewBuilder private var feedSavedSection: some View {
-        if let error = model.feedBookmarksError, model.resourceError == nil { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+        if let error = model.feedBookmarksError, model.resourceError == nil { GuDuuNotice(error) }
         if !savedFeedItems.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
@@ -354,8 +348,7 @@ struct PersonalLibraryPane: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if query.count > 120 {
-                Text(AuthCopy.interface("120 characters maximum", language: language))
-                    .font(.system(size: 13)).foregroundStyle(TerminalTheme.error).padding(.horizontal, 16)
+                GuDuuNotice(AuthCopy.interface("120 characters maximum", language: language)).padding(.horizontal, 16)
             }
             PersonalComposerRow {
                 Image(systemName: "magnifyingglass").font(.system(size: 17)).frame(width: 44, height: 44).foregroundStyle(.secondary)

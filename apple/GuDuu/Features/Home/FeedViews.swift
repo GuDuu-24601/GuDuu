@@ -31,7 +31,7 @@ struct PersonalFeedPane: View {
     @State private var openConnectorsAfterPreferences = false
     @State private var readingStory: Story?
     @State private var forwardingStory: Story?
-    /// One help button beside the title explains the page, its order and its search.
+    /// One help entry in the page's options explains the page, its order and its search.
     private var help: String {
         [AuthCopy.interface("News and social updates, with sources within reach.", language: language),
          AuthCopy.interface("Uses publication time. Recommended learns from opens, saves and negative feedback within each publication day, with varied sources and fresh exploration. Latest ignores learning scores. Undated items appear last.", language: language),
@@ -58,6 +58,27 @@ struct PersonalFeedPane: View {
             (filter == 0 || (filter == 3 ? story.video : filter == 2 ? story.social : !story.social && !story.video)) && (query.isEmpty || [story.title,story.summary,story.source,story.value["author"].text].joined(separator: " ").localizedCaseInsensitiveContains(query))
         }
     }
+    private var options: some View {
+        PageOptionsMenu(title: AuthCopy.interface("Feed", language: language), label: AuthCopy.interface("Feed settings", language: language), help: help) {
+            GuDuuMenuSection(AuthCopy.interface("Order", language: language)) {
+                ForEach(["recommended", "latest"], id: \.self) { mode in
+                    Button {
+                        Task { _ = await model.saveFeedPreferences(keywords: model.feedKeywords, sources: model.feedSourceIDs, sortMode: mode) }
+                    } label: {
+                        Label(mode == "latest" ? AuthCopy.interface("Latest", language: language) : AuthCopy.interface("For you · Recent first", language: language), systemImage: model.feedSortMode == mode ? "checkmark" : "clock")
+                    }.disabled(!model.feedPreferencesLoaded || model.feedPreferencesBusy)
+                }
+            }
+            if model.effectiveFeedLearning.entries.values.contains(where: { $0.hidden }) {
+                Button { model.undoLastFeedHide() } label: { Label(AuthCopy.interface("Undo last not interested", language: language), systemImage: "arrow.uturn.backward") }
+            }
+            Button { showFeedPreferences = true } label: { Label(AuthCopy.interface("Sources and languages", language: language), systemImage: "slider.horizontal.3") }
+            Button { showSources = true } label: { Label(AuthCopy.interface("Source status", language: language), systemImage: "info.circle") }
+            Button { showSharedConnectors = true } label: { Label(AuthCopy.interface("Manage connectors", language: language), systemImage: "link") }
+            Button { showUnifiedRadioSettings = true } label: { Label(AuthCopy.interface("Radio settings", language: language), systemImage: "waveform") }
+            Button { Task { await model.refreshAI(); await model.refreshFeedPreferences(); await model.refreshFeed() } } label: { Label(AuthCopy.interface("Refresh feed", language: language), systemImage: "arrow.clockwise") }.disabled(model.feedBusy)
+        }.accessibilityIdentifier("feed.settings")
+    }
     var body: some View {
         let visibleStories = stories
         // Before the first answer there is nothing to report yet, so an empty list still counts as loading.
@@ -66,46 +87,19 @@ struct PersonalFeedPane: View {
             ZStack(alignment: .bottom) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        HStack(alignment: .top) {
-                            PersonalSectionHeader(path: "feed", title: AuthCopy.interface("Feed", language: language), subtitle: help)
-                            Spacer(minLength: 8)
-                            GuDuuMenu {
-                                GuDuuMenuSection(AuthCopy.interface("Order", language: language)) {
-                                    ForEach(["recommended", "latest"], id: \.self) { mode in
-                                        Button {
-                                            Task { _ = await model.saveFeedPreferences(keywords: model.feedKeywords, sources: model.feedSourceIDs, sortMode: mode) }
-                                        } label: {
-                                            Label(mode == "latest" ? AuthCopy.interface("Latest", language: language) : AuthCopy.interface("For you · Recent first", language: language), systemImage: model.feedSortMode == mode ? "checkmark" : "clock")
-                                        }.disabled(!model.feedPreferencesLoaded || model.feedPreferencesBusy)
-                                    }
-                                }
-                                if model.effectiveFeedLearning.entries.values.contains(where: { $0.hidden }) {
-                                    Button { model.undoLastFeedHide() } label: { Label(AuthCopy.interface("Undo last not interested", language: language), systemImage: "arrow.uturn.backward") }
-                                }
-                                Button { showFeedPreferences = true } label: { Label(AuthCopy.interface("Sources and languages", language: language), systemImage: "slider.horizontal.3") }
-                                Button { showSources = true } label: { Label(AuthCopy.interface("Source status", language: language), systemImage: "info.circle") }
-                                Button { showSharedConnectors = true } label: { Label(AuthCopy.interface("Manage connectors", language: language), systemImage: "link") }
-                                Button { showUnifiedRadioSettings = true } label: { Label(AuthCopy.interface("Radio settings", language: language), systemImage: "waveform") }
-                                Button { Task { await model.refreshAI(); await model.refreshFeedPreferences(); await model.refreshFeed() } } label: { Label(AuthCopy.interface("Refresh feed", language: language), systemImage: "arrow.clockwise") }.disabled(model.feedBusy)
-                            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                                .accessibilityLabel(AuthCopy.interface("Feed settings", language: language)).accessibilityIdentifier("feed.settings")
-                        }
                         RadioGenerationControls(model: model) { radioCard }
                         GuDuuSegmented(AuthCopy.interface("Feed", language: language), selection: $filter, options: filters.indices.map { ($0, filters[$0]) })
                             .accessibilityIdentifier("feed.filter")
                         if let error = model.feedPreferencesError {
-                            Text(AuthCopy.interface("Preferences have not synced: ", language: language) + error).font(.caption).foregroundStyle(TerminalTheme.error)
+                            GuDuuNotice(AuthCopy.interface("Preferences have not synced: ", language: language) + error, boxed: true)
                         }
                         if let error = model.feedBookmarksError {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text(error).foregroundStyle(TerminalTheme.error)
-                                Spacer(minLength: 0)
-                                Button(AuthCopy.interface("Reload saved items", language: language)) { Task { await model.refreshFeedBookmarks() } }
-                                    .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).disabled(model.feedBookmarksBusy)
-                            }.font(.system(size: 13))
+                            GuDuuNotice(text: error, boxed: true) {
+                                Button(AuthCopy.interface("Reload saved items", language: language)) { Task { await model.refreshFeedBookmarks() } }.disabled(model.feedBookmarksBusy)
+                            }
                         }
                         if let error = model.feedError, !visibleStories.isEmpty {
-                            Text(HomeCopy.text(error, language: language)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error)
+                            GuDuuNotice(HomeCopy.text(error, language: language), boxed: true)
                         }
                         if !visibleStories.isEmpty, model.feedSnapshot["sources"].items.contains(where: { $0["status"].text != "ready" }) {
                             Text(AuthCopy.interface("Some sources are unavailable. Recent cached items are marked.", language: language)).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -132,7 +126,7 @@ struct PersonalFeedPane: View {
                         }
                     }.frame(maxWidth: 1100, alignment: .leading)
                         .padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                        .padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity)
+                        .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { composerPreview }
                 if showRadioSettings {
@@ -154,6 +148,7 @@ struct PersonalFeedPane: View {
             }
             .task(id: model.feedSemanticKey) { await model.refreshSemanticRanking() }
             .onChange(of: model.feedProfileTopics) { _, _ in Task { await model.refreshInterestFeed() } }
+            .pageOptions { options }
             .fullScreenCover(item: $readingStory) { story in
                 if let url = story.url { FeedWebReader(url: url) }
             }
@@ -218,7 +213,7 @@ struct PersonalFeedPane: View {
             if model.radioEpisode != .null {
                 FeedRadioPlayer(episode: model.radioEpisode, api: model.api, embedded: true)
             } else { radioPlaceholder }
-            if let error = model.radioError { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+            if let error = model.radioError { GuDuuNotice(error) }
             #if DEBUG && targetEnvironment(simulator)
             if ProcessInfo.processInfo.environment["GUDUU_RADIO_IMPORT"] == "1" {
                 Button("匯入 NotebookLM 驗收節目") {
@@ -429,7 +424,7 @@ struct FeedPreferencesEditor: View {
                 }
                 }
                 if let error = model.feedPreferencesError {
-                    Text(error).foregroundStyle(TerminalTheme.error)
+                    GuDuuNotice(error)
                     Button(AuthCopy.interface("Reload", language: interfaceLanguage)) { Task { await load() } }
                 }
 

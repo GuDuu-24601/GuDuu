@@ -92,7 +92,7 @@ struct HomeJoinChannel: View {
                     Text(AuthCopy.interface("View invitation", language: language)).frame(maxWidth: .infinity, minHeight: 48)
                 }.buttonStyle(TerminalActionStyle(primary: true)).disabled(busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if busy { TerminalLoading() }
-                if let error { Text(error).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let error { GuDuuNotice(error) }
                 if let preview {
                     VStack(alignment: .leading, spacing: 16) {
                         Label(preview["name"].text, systemImage: "number").font(.headline)
@@ -132,7 +132,7 @@ struct HomeJoinChannel: View {
                 if model.roomInvitations.filter({ !$0.direct }).isEmpty {
                     Text(AuthCopy.interface("No invitations yet. Invitations from friends appear here.", language: language)).font(.footnote).foregroundStyle(.secondary)
                 }
-                if let failure = model.roomActionError { Text(HomeCopy.text(failure, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let failure = model.roomActionError { GuDuuNotice(HomeCopy.text(failure, language: language)) }
             }.padding(24)
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
             .modifier(TerminalSheetNavigation(title: AuthCopy.interface("Join channel", language: language)))

@@ -36,29 +36,29 @@ class SmtpConfig:
 
     def __post_init__(self) -> None:
         if not _HOST_RE.fullmatch(self.host):
-            raise SmtpConfigError("SMTP 主機名不合法")
+            raise SmtpConfigError("Invalid SMTP host name")
         if not 1 <= self.port <= 65535:
-            raise SmtpConfigError("SMTP 端口不合法")
+            raise SmtpConfigError("Invalid SMTP port")
         if self.security not in ("ssl", "starttls"):
-            raise SmtpConfigError("SMTP 只允許 ssl 或 starttls，不允許明文")
+            raise SmtpConfigError("SMTP security must be ssl or starttls; plain text is not allowed")
         if not _ADDR_RE.fullmatch(self.sender):
-            raise SmtpConfigError("發件地址不合法")
+            raise SmtpConfigError("Invalid sender address")
         if any(c in self.sender_name for c in "\r\n"):
-            raise SmtpConfigError("發件人名稱不合法")
+            raise SmtpConfigError("Invalid sender name")
 
     @classmethod
     def from_file(cls, path: str) -> "SmtpConfig":
         try:
             data = json.loads(read_operator_file(path).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
-            raise SmtpConfigError("SMTP 配置不是合法的 UTF-8 JSON") from None
+            raise SmtpConfigError("The SMTP file is not valid UTF-8 JSON") from None
         allowed = {"host", "port", "security", "username", "password", "sender", "sender_name"}
         if not isinstance(data, dict) or set(data) - allowed:
-            raise SmtpConfigError("SMTP 配置含未知字段")
+            raise SmtpConfigError("The SMTP file has an unknown field")
         try:
             return cls(**data)
         except TypeError:
-            raise SmtpConfigError("SMTP 配置缺少字段") from None
+            raise SmtpConfigError("The SMTP file is missing a field (host, port, security, username, password, sender, sender_name)") from None
 
     @classmethod
     def from_oem_email(cls, email: dict) -> "SmtpConfig":
@@ -73,16 +73,16 @@ class SmtpConfig:
         sender = email.get("from_address") or user
         security = email.get("security") or "ssl"
         if security == "none":
-            raise SmtpConfigError("SMTP 只允許 ssl 或 starttls，不允許明文")
+            raise SmtpConfigError("SMTP security must be ssl or starttls; plain text is not allowed")
         try:
             port = int(email.get("port") or 465)
         except (TypeError, ValueError):
-            raise SmtpConfigError("SMTP 端口不合法") from None
+            raise SmtpConfigError("Invalid SMTP port") from None
         name = email.get("from_name") or "GuDuu"
         if not isinstance(host, str) or not isinstance(user, str) or not isinstance(sender, str):
             raise SmtpConfigError("OEM SMTP fields invalid")
         if not isinstance(name, str):
-            raise SmtpConfigError("發件人名稱不合法")
+            raise SmtpConfigError("Invalid sender name")
         return cls(
             host=host.strip(), port=port, security=security,
             username=user.strip(), password=password, sender=sender.strip(),
@@ -114,7 +114,7 @@ class SmtpDelivery:
 
     def send_verification(self, channel: str, to: str, code: str, purpose: str) -> None:
         if channel != "email":
-            raise RuntimeError("全球版 SMTP 投遞只支持郵件")
+            raise RuntimeError("SMTP delivery only sends email")
         message = build_message(self._config, to, code, purpose)
         context = ssl.create_default_context()
         c = self._config

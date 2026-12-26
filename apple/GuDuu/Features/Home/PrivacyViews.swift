@@ -227,7 +227,7 @@ struct PrivacyDevicePairCard: View {
                     Button(AuthCopy.interface("Cancel", language: language), role: .cancel) {}
                 }
             }
-            if !notice.isEmpty { Text(notice).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if !notice.isEmpty { GuDuuNotice(notice) }
         }
         .chatCard(legacyRadius: 16, legacyMaxWidth: 560)
     }

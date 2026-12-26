@@ -181,7 +181,7 @@ struct GmailDraftCard: View {
                     }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                 }
             }
-            if let notice { Text(notice).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if let notice { GuDuuNotice(notice) }
         }
         .chatCard(legacyStroke: false)
         .disabled(model.controlBusy)
@@ -345,7 +345,7 @@ struct ScheduledMailControls: View {
                 }
             }
             history
-            if hasError { Text(t("error")).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if hasError { GuDuuNotice(t("error")) }
         }
         .disabled(model.controlBusy)
         .guduuDialog(t("confirm"), isPresented: $confirm, titleVisibility: .visible) {

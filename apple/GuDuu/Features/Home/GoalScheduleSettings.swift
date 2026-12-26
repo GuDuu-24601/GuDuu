@@ -55,7 +55,7 @@ struct GoalScheduleSettings: View {
                         Button(AuthCopy.interface("Authorize Slack saved items", language: language)) {
                             Task { await model.connectSlack(events: true) }
                         }.disabled(model.slackBusy)
-                        if let error = model.slackError { Text(error).foregroundStyle(TerminalTheme.error) }
+                        if let error = model.slackError { GuDuuNotice(error) }
                         GuDuuPicker(AuthCopy.interface("Minimum alert interval", language: language), selection: $interval,
                                     options: Array(Set([900, 3600, 86400, interval])).sorted().map { ($0, Duration.seconds($0).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide))) },
                                     showsTitle: true)
@@ -65,8 +65,8 @@ struct GoalScheduleSettings: View {
                         }
                     }
                 }
-                if quietConflict { Text(AuthCopy.interface("Choose a review time outside quiet hours.", language: language)).foregroundStyle(TerminalTheme.error) }
-                if failed { Text(AuthCopy.interface("Save unconfirmed. State was refreshed without resubmitting. Close and reopen to check.", language: language)).foregroundStyle(TerminalTheme.error) }
+                if quietConflict { GuDuuNotice(AuthCopy.interface("Choose a review time outside quiet hours.", language: language)) }
+                if failed { GuDuuNotice(AuthCopy.interface("Save unconfirmed. State was refreshed without resubmitting. Close and reopen to check.", language: language)) }
             }
             .guduuSheetBar(AuthCopy.interface("Daily follow-up", language: language)) {
                 Button(AuthCopy.interface("Close", language: language)) { dismiss() }.buttonStyle(GuDuuBarButtonStyle(role: .cancel))

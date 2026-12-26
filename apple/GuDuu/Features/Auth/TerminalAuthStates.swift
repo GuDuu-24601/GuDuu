@@ -60,27 +60,6 @@ struct GuDuuLaunchView: View {
     }
 }
 
-/// A retained login awaiting verification is not a signed-out account.
-struct TerminalSessionRecoveryView: View {
-    @AppStorage("guduu.auth.language") private var language = "zh-Hant"
-    let errorKey: String?
-    let busy: Bool
-    let retry: () -> Void
-    var body: some View {
-        AdaptiveAuthLayout(singleColumn: true, introduction: "restore") { large, _ in
-            VStack(alignment: .leading, spacing: 24) {
-                Text(AuthCopy.localized("auth.recovery.heading", language: language)).font(.system(size: large ? 40 : 30, weight: .semibold))
-                Text(AuthCopy.localized("auth.recovery.retained", language: language)).font(.system(size: large ? 18 : 15)).foregroundStyle(.secondary)
-                if let errorKey { Text(AuthCopy.localized(errorKey, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
-                Button(action: retry) {
-                    HStack { if busy { TerminalLoading(color: TerminalTheme.buttonInk) }; Text(AuthCopy.localized("auth.retry", language: language)) }.frame(maxWidth: .infinity).padding(.vertical, 12)
-                }.buttonStyle(.borderedProminent).tint(TerminalTheme.button).foregroundStyle(TerminalTheme.buttonInk).disabled(busy)
-                    .accessibilityIdentifier("auth.recovery.retry")
-            }
-        }.foregroundStyle(TerminalTheme.ink).modifier(AuthAppearance())
-    }
-}
-
 #if DEBUG
 /// Local-only fixtures; never construct a production session or make requests.
 struct TerminalAuthGallery: View {

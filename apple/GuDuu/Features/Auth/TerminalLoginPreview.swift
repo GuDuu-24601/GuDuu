@@ -2,6 +2,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import SwiftUI
 
+/// Shown on the sign-in page while a saved sign-in waits for its server.
+struct SignInRecovery {
+    /// The person's own server, or nil for GuDuu's service.
+    let server: String?
+    let errorKey: String?
+    let busy: Bool
+    let retry: () -> Void
+    private var name: String { server ?? "GuDuu" }
+    func title(_ language: String) -> String {
+        if let errorKey, !ServiceConnection.isConnectionFailure(errorKey) { return AuthCopy.localized(errorKey, language: language) }
+        return AuthCopy.format(busy && errorKey == nil ? "Still connecting to %@" : "Can’t reach %@", language: language, name)
+    }
+    func detail(_ language: String) -> String {
+        AuthCopy.interface(server == nil ? "You’re still signed in on this device. GuDuu opens by itself once it reconnects."
+            : "You’re still signed in on this device. If this server was removed, switch to another one.", language: language)
+    }
+}
+
 /// Shared terminal login presentation. Missing callbacks keep canvas previews offline.
 struct TerminalLoginView: View {
     @State private var identifier = ""
@@ -14,15 +32,20 @@ struct TerminalLoginView: View {
     }
 
     var onContinue: ((String) async throws -> Void)?
-    var onGoogle: (() -> Void)?
-    var googleAvailable: Bool?
-    /// The Google sheet is open over this page; its button spins until the sheet returns.
-    var googleSigningIn = false
+    var onProvider: ((OutsideAccount) -> Void)?
+    /// The accounts the server accepts; nil until it has answered.
+    var providers: Set<OutsideAccount>?
+    /// This account's sheet is open over the page; its button spins until the sheet returns.
+    var signingInWith: OutsideAccount?
+    private func accepts(_ provider: OutsideAccount) -> Bool? { providers?.contains(provider) }
     var onPasskey: (() -> Void)?
     var passkeysAvailable = false
     var noticeKey: String?
     var failureStage: String?
     var externalErrorKey: String?
+    /// A saved sign-in could not be checked because its server did not answer.
+    var recovery: SignInRecovery?
+    @State private var choosingServer = false
     @Environment(\.serviceConnection) private var connection
     var requestingCode: Bool
     var externallyBusy: Bool
@@ -32,15 +55,16 @@ struct TerminalLoginView: View {
 
 
     init(isDark: Bool = true, onContinue: ((String) async throws -> Void)? = nil,
-         onGoogle: (() -> Void)? = nil, googleAvailable: Bool? = nil, googleSigningIn: Bool = false, onPasskey: (() -> Void)? = nil, passkeysAvailable: Bool = false, noticeKey: String? = nil,
-         externalErrorKey: String? = nil, externallyBusy: Bool = false, requestingCode: Bool = false, failureStage: String? = nil) {
+         onProvider: ((OutsideAccount) -> Void)? = nil, providers: Set<OutsideAccount>? = nil, signingInWith: OutsideAccount? = nil, onPasskey: (() -> Void)? = nil, passkeysAvailable: Bool = false, noticeKey: String? = nil,
+         externalErrorKey: String? = nil, externallyBusy: Bool = false, requestingCode: Bool = false, failureStage: String? = nil, recovery: SignInRecovery? = nil) {
+        self.recovery = recovery
         _isDark = AppStorage(wrappedValue: isDark, "guduu.auth.dark")
         self.onContinue = onContinue
-        self.onGoogle = onGoogle
+        self.onProvider = onProvider
         self.onPasskey = onPasskey
         self.passkeysAvailable = passkeysAvailable
-        self.googleAvailable = googleAvailable
-        self.googleSigningIn = googleSigningIn
+        self.providers = providers
+        self.signingInWith = signingInWith
         self.noticeKey = noticeKey
         self.externalErrorKey = externalErrorKey
         self.externallyBusy = externallyBusy
@@ -95,37 +119,45 @@ struct TerminalLoginView: View {
         (5...12).contains(value.count) && value.utf8.allSatisfy { (48...57).contains($0) } && !value.hasPrefix("0")
     }
     static func showsGoogle(available: Bool?, ownServer: Bool) -> Bool { !ownServer || available == true }
-    /// Apple sign-in is not offered by self-hosted servers yet.
-    static func showsApple(ownServer: Bool) -> Bool { !ownServer }
+    /// The same rule for Apple; the GuDuu service shows it greyed out until its server accepts it.
+    static func showsApple(available: Bool?, ownServer: Bool) -> Bool { !ownServer || available == true }
 
     /// Every way in, stacked at the bottom: Google, Apple, then email or GuDuu ID.
     @ViewBuilder private func signIn(pad: Bool) -> some View {
         let height: CGFloat = pad ? 60 : 54
         let font = Font.system(size: pad ? 18 : 17, weight: .semibold)
         VStack(spacing: 12) {
+            if let recovery { recoveryNotice(recovery) }
             Text(AuthScreenCopy.text("welcome", language)).font(.system(size: pad ? 16 : 14)).foregroundStyle(.secondary)
                 .padding(.bottom, 4)
-            if Self.showsGoogle(available: googleAvailable, ownServer: ServerChoice.shared.server != nil) {
-                Button { if let onGoogle { onGoogle() } else { showNotice = true } } label: {
+            if Self.showsGoogle(available: accepts(.google), ownServer: ServerChoice.shared.server != nil) {
+                Button { if let onProvider { onProvider(.google) } else { showNotice = true } } label: {
                     HStack(spacing: 10) {
-                        if googleSigningIn { TerminalLoading(color: TerminalTheme.buttonInk) }
+                        if signingInWith == .google { TerminalLoading(color: TerminalTheme.buttonInk) }
                         else {
                             Image("GoogleMark").resizable().scaledToFit().frame(width: 20, height: 20)
                             Text(copy("", "Continue with Google")).font(font)
                         }
                     }.frame(maxWidth: .infinity, minHeight: height)
                         .foregroundStyle(TerminalTheme.buttonInk).background(TerminalTheme.button, in: Capsule())
-                }.buttonStyle(.plain).disabled(busy || connection?.phase == .offline || googleAvailable == false)
-                    .opacity(googleAvailable == false ? 0.4 : 1).accessibilityIdentifier("login.google")
+                }.buttonStyle(.plain).disabled(busy || connection?.phase == .offline || accepts(.google) == false)
+                    .opacity(accepts(.google) == false ? 0.4 : 1).accessibilityIdentifier("login.google")
             }
-            // Not available yet: grey and disabled until Apple sign-in ships.
-            if Self.showsApple(ownServer: ServerChoice.shared.server != nil) {
-                HStack(spacing: 8) {
-                    Image(systemName: "apple.logo")
-                    Text("Apple · " + copy("", "Coming soon")).font(font)
-                }.frame(maxWidth: .infinity, minHeight: height).foregroundStyle(.secondary)
-                    .background(TerminalTheme.ink.opacity(0.06), in: Capsule()).opacity(0.6)
-                    .accessibilityLabel("Apple · " + copy("", "Coming soon"))
+            if Self.showsApple(available: accepts(.apple), ownServer: ServerChoice.shared.server != nil) {
+                // Lit at once like Google; a tap before the server has answered asks it first.
+                let ready = accepts(.apple) != false
+                Button { if let onProvider { onProvider(.apple) } else { showNotice = true } } label: {
+                    HStack(spacing: 8) {
+                        if signingInWith == .apple { TerminalLoading(color: TerminalTheme.background) }
+                        else {
+                            Image(systemName: "apple.logo").font(.system(size: pad ? 20 : 19))
+                            Text(!ready ? "Apple · " + copy("", "Coming soon") : copy("", "Continue with Apple")).font(font)
+                        }
+                    }.frame(maxWidth: .infinity, minHeight: height)
+                        .foregroundStyle(ready ? AnyShapeStyle(TerminalTheme.background) : AnyShapeStyle(.secondary))
+                        .background(ready ? TerminalTheme.ink : TerminalTheme.ink.opacity(0.06), in: Capsule())
+                }.buttonStyle(.plain).disabled(!ready || busy || connection?.phase == .offline)
+                    .opacity(ready ? 1 : 0.6).accessibilityIdentifier("login.apple")
             }
             HStack(spacing: 8) {
                 TextField(copy("", "Email / GuDuu number"), text: $identifier)
@@ -135,11 +167,11 @@ struct TerminalLoginView: View {
                     .focused($inputFocused).submitLabel(.go).onSubmit { submit() }.disabled(busy)
                     .accessibilityIdentifier("login.identifier")
                     .accessibilityLabel(copy("", "Email / GuDuu number"))
-                // Spins only for an email sign-in; Google shows its own progress on its button.
-                if !identifier.isEmpty || (busy && !googleSigningIn) {
+                // Spins only for an email sign-in; the other accounts show progress on their own buttons.
+                if !identifier.isEmpty || (busy && signingInWith == nil) {
                     Button { submit() } label: {
                         Group {
-                            if busy && !googleSigningIn { TerminalLoading(color: TerminalTheme.buttonInk) }
+                            if busy && signingInWith == nil { TerminalLoading(color: TerminalTheme.buttonInk) }
                             else { Image(systemName: "arrow.right").font(.system(size: 16, weight: .semibold)) }
                         }.frame(width: height - 14, height: height - 14)
                             .foregroundStyle(TerminalTheme.buttonInk).background(TerminalTheme.button, in: Circle())
@@ -147,16 +179,15 @@ struct TerminalLoginView: View {
                         .accessibilityLabel(copy("", busy ? (requestingCode ? "Sending code…" : "Connecting…") : "Continue"))
                         .accessibilityIdentifier("login.continue")
                 }
-            }.padding(.leading, 22).padding(.trailing, identifier.isEmpty && !(busy && !googleSigningIn) ? 22 : 7)
+            }.padding(.leading, 22).padding(.trailing, identifier.isEmpty && !(busy && signingInWith == nil) ? 22 : 7)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(TerminalTheme.panel, in: Capsule())
                 .overlay(Capsule().stroke(TerminalTheme.ink.opacity(inputFocused ? 0.35 : 0.14)))
                 .animation(.easeOut(duration: 0.15), value: identifier.isEmpty)
-            if let key = validationKey ?? externalErrorKey {
-                Label(AuthCopy.localized(key, language: language), systemImage: "exclamationmark.circle")
-                    .font(.system(size: 14)).foregroundStyle(TerminalTheme.error).accessibilityIdentifier("login.error")
+            if let key = validationKey ?? (recovery == nil ? externalErrorKey : nil) {
+                GuDuuNotice(AuthCopy.localized(key, language: language)).accessibilityIdentifier("login.error")
             }
-            if ServerChoice.shared.server != nil, !Self.showsGoogle(available: googleAvailable, ownServer: true) {
+            if ServerChoice.shared.server != nil, !Self.showsGoogle(available: accepts(.google), ownServer: true) {
                 Text(OwnServerCopy.text("emailOnly", language)).font(.system(size: 13)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).accessibilityIdentifier("login.emailOnly")
             }
@@ -178,6 +209,21 @@ struct TerminalLoginView: View {
                 .accessibilityIdentifier("login.legal")
             Text("© GUDUUOS INC.").font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 8)
         }
+    }
+
+    private func recoveryNotice(_ recovery: SignInRecovery) -> some View {
+        GuDuuNotice(text: recovery.detail(language), title: recovery.title(language), boxed: true, symbol: "wifi.exclamationmark") {
+            Button(action: recovery.retry) {
+                HStack(spacing: 8) {
+                    if recovery.busy { TerminalLoading(showsLabel: false) }
+                    Text(AuthCopy.interface(recovery.busy ? "Connecting…" : "Try again", language: language))
+                }.frame(minHeight: 36).contentShape(Rectangle())
+            }.disabled(recovery.busy).accessibilityIdentifier("login.recovery.retry")
+            Button { choosingServer = true } label: {
+                Text(AuthCopy.interface("Switch server", language: language)).frame(minHeight: 36).contentShape(Rectangle())
+            }.accessibilityIdentifier("login.recovery.server")
+        }.padding(.bottom, 8).accessibilityIdentifier("login.recovery")
+            .sheet(isPresented: $choosingServer) { OwnServerView(language: language) }
     }
 
     private func submit() {

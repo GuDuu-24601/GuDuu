@@ -205,6 +205,29 @@ class TransportTests(unittest.TestCase):
                         client.get(url,headers={'Authorization':'Bearer test'})
                 self.assertEqual(len(seen), 1)
 
+    def test_own_number_read_only_forwards_bearer_to_the_fixed_node_service(self):
+        seen = []
+        def answer(request):
+            seen.append(request)
+            return httpx.Response(200, json={'number': '58213', 'changes': []})
+        target = 'http://node-numbers-admin:8093/people/number'
+        # The address is fixed in code; configuration cannot move it elsewhere.
+        with patch.dict(os.environ, {'PERSONAL_NUMBER_URL': 'http://elsewhere.invalid:8093'}):
+            self.assertEqual(boundary.number_url(), target)
+        self.assertEqual(boundary.number_url(), target)
+        with privacy_http.Client(transport=httpx.MockTransport(answer)) as client:
+            client.get(target, headers={'Authorization': 'Bearer test', 'X-Private': 'discard'})
+            self.assertEqual(seen[0].headers['Authorization'], 'Bearer test')
+            self.assertNotIn('X-Private', seen[0].headers)
+            for url in (target + '?address=other', target + '/more', target.replace('node-numbers-admin', 'foreign.invalid')):
+                with self.assertRaises(RuntimeError):
+                    client.get(url, headers={'Authorization': 'Bearer test'})
+            with self.assertRaises(RuntimeError):
+                client.post(target, json={'number': '1'}, headers={'Authorization': 'Bearer test'})
+            with self.assertRaises(RuntimeError):
+                client.get(target)
+        self.assertEqual(len(seen), 1)
+
     def test_unapproved_never_reaches_provider(self):
         gateway=httpx.Client(transport=httpx.MockTransport(lambda r:httpx.Response(409,json={'error':'EGRESS_REVIEW_REQUIRED'})))
         with patch.object(boundary._httpx,'Client',return_value=gateway),privacy_http.Client(transport=httpx.MockTransport(self.provider)) as client:

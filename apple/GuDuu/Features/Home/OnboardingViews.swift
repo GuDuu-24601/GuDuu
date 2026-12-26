@@ -21,7 +21,11 @@ struct OnboardingFlow: View {
                 .background(TerminalTheme.background.ignoresSafeArea())
                 .transition(.opacity)
         } else {
-            pages
+            GeometryReader { geometry in
+                pages.padding(.top, OnboardingMetrics.topMargin(safeArea: geometry.safeAreaInsets.top))
+                    .padding(.bottom, OnboardingMetrics.bottomMargin(width: geometry.size.width, safeArea: geometry.safeAreaInsets.bottom))
+                    .background { backdrop }
+            }
         }
     }
 
@@ -63,15 +67,16 @@ struct OnboardingFlow: View {
             }
         }
         .foregroundStyle(TerminalTheme.ink)
-        .background {
-            ZStack(alignment: .bottom) {
-                TerminalTheme.background
-                // Page 2 sets its footer on a faint band that runs behind the button to the bottom edge.
-                LinearGradient(colors: [TerminalTheme.ink.opacity(0), TerminalTheme.ink.opacity(0.03)], startPoint: .top, endPoint: .init(x: 0.5, y: 0.3))
-                    .frame(height: 190).opacity(page == 1 ? 1 : 0)
-            }.ignoresSafeArea().allowsHitTesting(false)
-        }
         .environment(\.locale, Locale(identifier: language))
+    }
+
+    private var backdrop: some View {
+        ZStack(alignment: .bottom) {
+            TerminalTheme.background
+            // Page 2 sets its footer on a faint band that runs behind the button to the bottom edge.
+            LinearGradient(colors: [TerminalTheme.ink.opacity(0), TerminalTheme.ink.opacity(0.03)], startPoint: .top, endPoint: .init(x: 0.5, y: 0.3))
+                .frame(height: 190).opacity(page == 1 ? 1 : 0)
+        }.ignoresSafeArea().allowsHitTesting(false)
     }
 
     private func advance() {
@@ -129,7 +134,7 @@ struct OnboardingAllDayPage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let k = OnboardingMetrics.scale(geometry.size.width)
+            let k = OnboardingMetrics.scale(geometry.size)
             VStack(spacing: 0) {
                 OnboardingHeading(title: AuthCopy.text("Keep work moving all day", language: language),
                                   subtitle: AuthCopy.text("GuDuu finds what needs doing, starts on it while you're away, and asks you when it needs your approval.", language: language),
@@ -183,7 +188,16 @@ struct OnboardingAllDayPage: View {
 
 /// Shared sizes, measured from the reference phone layout (402 pt wide) and scaled up on iPad.
 enum OnboardingMetrics {
-    static func scale(_ width: CGFloat) -> CGFloat { width >= 600 ? 1.3 : min(1, max(0.85, width / 402)) }
+    /// Wide pages grow only as far as their height allows, so a short window is never overfilled.
+    static func scale(_ size: CGSize) -> CGFloat {
+        size.width >= 600 ? min(1.3, max(0.75, size.height / 600)) : min(1, max(0.85, size.width / 402))
+    }
+    /// Space above the Back button. A full screen already has a safe area; a settings sheet has none.
+    static func topMargin(safeArea: CGFloat) -> CGFloat { max(0, 16 - safeArea) }
+    /// Space under the last button. Phones with a home indicator already have it; a Mac window has none.
+    static func bottomMargin(width: CGFloat, safeArea: CGFloat) -> CGFloat {
+        max(0, (width >= 600 ? 44 : 20) - safeArea)
+    }
 }
 
 /// Title (one or two fixed-height lines) and a grey subtitle, placed like the reference.
@@ -310,7 +324,7 @@ struct OnboardingConnectionsPage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let k = OnboardingMetrics.scale(geometry.size.width)
+            let k = OnboardingMetrics.scale(geometry.size)
             VStack(spacing: 0) {
                 OnboardingHeading(title: AuthCopy.text("Bring all your tools together in one place", language: language),
                                   subtitle: AuthCopy.text("Connect MCP, CLI and more, so GuDuu can coordinate across your chats, goals and tasks.", language: language),
@@ -674,7 +688,7 @@ struct OnboardingConnectorsPage: View {
                     VStack(spacing: 0) {
                         OnboardingHeading(title: AuthCopy.text("Your connectors come with you", language: language),
                                   subtitle: AuthCopy.text("GuDuu knows what you are working on from the start. The more you connect, the more GuDuu can do.", language: language),
-                                  k: OnboardingMetrics.scale(geometry.size.width))
+                                  k: OnboardingMetrics.scale(geometry.size))
                         if !linked.isEmpty {
                             Text(AuthCopy.text("Already connected in GuDuu", language: language))
                                 .font(.system(size: 14)).foregroundStyle(TerminalTheme.secondary).padding(.top, 24)
@@ -862,7 +876,7 @@ struct OnboardingFeedPage: View {
             VStack(spacing: 0) {
                 OnboardingHeading(title: AuthCopy.text("Stay a step ahead", language: language),
                                   subtitle: AuthCopy.text("Get a heads-up when plans change, a deadline is near, or GuDuu spots something you might miss.", language: language),
-                                  k: OnboardingMetrics.scale(geometry.size.width))
+                                  k: OnboardingMetrics.scale(geometry.size))
                 Spacer(minLength: 20)
                 phone(width: phoneWidth)
                 Spacer(minLength: 20)
@@ -1011,7 +1025,7 @@ struct OnboardingGoalsPage: View {
             VStack(spacing: 0) {
                 OnboardingHeading(title: AuthCopy.text("Turn ideas into goals", language: language),
                                   subtitle: AuthCopy.text("Jot down ideas as you chat. For the ones you want to do, Main AI makes ordered steps and helps you finish them.", language: language),
-                                  k: OnboardingMetrics.scale(geometry.size.width))
+                                  k: OnboardingMetrics.scale(geometry.size))
                 Spacer(minLength: 16)
                 VStack(spacing: 18) {
                     ideaCloud
@@ -1130,7 +1144,7 @@ struct OnboardingPetalPage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let k = OnboardingMetrics.scale(geometry.size.width)
+            let k = OnboardingMetrics.scale(geometry.size)
             VStack(spacing: 0) {
                 OnboardingHeading(title: AuthCopy.text("Petal shortcuts", language: language),
                                   subtitle: AuthCopy.text("Long-press any empty space to bring up your petals, then slide to where you want to go. You choose what each petal opens.", language: language),

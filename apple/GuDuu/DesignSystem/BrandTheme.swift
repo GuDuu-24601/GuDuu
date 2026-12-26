@@ -395,26 +395,62 @@ struct PersonalComposerAction: View {
 
 
 /// Common section identity for Feed, Ideas and Goals.
-struct PersonalSectionHeader: View {
-    let path: String
-    let title: String
-    let subtitle: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if Dawn.active {
-                HStack {
-                    Text(title).font(Dawn.page).tracking(-0.5)
-                    FeatureHelp(text: subtitle, title: title)
-                }
-            } else {
-                Text("~/ " + path).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
-                HStack(spacing: 2) {
-                    Text(">").foregroundStyle(TerminalTheme.accent)
-                    Text(title)
-                    FeatureHelp(text: subtitle, title: title)
-                }.font(.system(size: 30, weight: .semibold, design: .monospaced))
+/// Keeps the first row of a page clear of the top bar's fade.
+let pageTopMargin: CGFloat = 36
+/// A page's own controls, shown in the app's top bar beside Settings instead of in a title row.
+private struct PageOptionsKey: PreferenceKey {
+    static var defaultValue: AnyView? { nil }
+    static func reduce(value: inout AnyView?, nextValue: () -> AnyView?) { value = value ?? nextValue() }
+}
+extension View {
+    func pageOptions<Options: View>(@ViewBuilder _ options: () -> Options) -> some View {
+        preference(key: PageOptionsKey.self, value: AnyView(options()))
+    }
+    /// Places the current page's controls in the top bar. In the Duet skin they share one capsule
+    /// with `always`, the control every page has; `fallback` fills in where a page has none of its own.
+    func showsPageOptions<Fallback: View, Always: View>(@ViewBuilder fallback: @escaping () -> Fallback,
+                                                        @ViewBuilder always: @escaping () -> Always) -> some View {
+        overlayPreferenceValue(PageOptionsKey.self, alignment: .topTrailing) { options in
+            if Duet.active {
+                HStack(spacing: 0) {
+                    if let options { options } else { fallback() }
+                    always()
+                }.topBarCapsule().frame(height: 82).padding(.trailing, 16)
+            } else if let options {
+                options.frame(height: 78).padding(.trailing, 14)
             }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    /// Joins neighbouring `topBarControl`s in one capsule in Duet; other skins keep separate circles.
+    @ViewBuilder func topBarCapsule() -> some View {
+        if Duet.active {
+            background(TerminalTheme.background, in: Capsule())
+                .overlay(Capsule().strokeBorder(TerminalTheme.border, lineWidth: 0.8).allowsHitTesting(false))
+                .shadow(color: Color.black.opacity(0.055), radius: 5, y: 3)
+        } else { self }
+    }
+    /// One control in the top bar: inside the shared capsule in Duet, a circle of its own elsewhere.
+    @ViewBuilder func topBarControl() -> some View {
+        if Duet.active { frame(width: 46, height: 46).contentShape(Rectangle()) } else { dawnCircle() }
+    }
+}
+/// The page's "more" button. Its last item explains the page, in place of a help mark beside a title.
+struct PageOptionsMenu<Items: View>: View {
+    let title: String
+    let label: String
+    let help: String
+    @ViewBuilder let items: () -> Items
+    @State private var showsHelp = false
+    private var language: String { AuthCopy.language }
+    var body: some View {
+        GuDuuMenu {
+            items()
+            Button { showsHelp = true } label: { Label(AuthCopy.interface("About this feature", language: language), systemImage: "questionmark.circle") }
+        } label: { TerminalControlIcon(symbol: "ellipsis") }
+            .buttonStyle(TerminalControlStyle()).topBarControl().accessibilityLabel(label)
+            .guduuDialog(title, isPresented: $showsHelp) {
+                Button(AuthCopy.interface("OK", language: language)) { showsHelp = false }
+            } message: { Text(help) }
     }
 }
 
@@ -492,6 +528,48 @@ extension View {
 
 /// Shared indeterminate loading signal. Never represents completion percentage.
 /// The caller owns request state; this view never starts or retries work.
+/// A problem, said calmly: a small amber mark, text in the page's own ink and the step that helps.
+/// Boxed for a whole page or the app; plain inside a card or beside the field it is about.
+struct GuDuuNotice<Actions: View>: View {
+    let text: String
+    var title: String?
+    var boxed = false
+    var symbol = "exclamationmark.circle"
+    var onClose: (() -> Void)?
+    @ViewBuilder var actions: Actions
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: boxed ? 10 : 6) {
+            Image(systemName: symbol).font(.system(size: boxed ? 15 : 12, weight: .medium))
+                .foregroundStyle(TerminalTheme.warning).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let title { Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(TerminalTheme.ink) }
+                    Text(text).font(.system(size: boxed ? 14 : 13))
+                        .foregroundStyle(boxed && title == nil ? TerminalTheme.ink : TerminalTheme.ink.opacity(0.7))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if Actions.self != EmptyView.self {
+                    HStack(spacing: 20) { actions }.buttonStyle(.plain)
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(TerminalTheme.accent)
+                }
+            }.frame(maxWidth: boxed ? .infinity : nil, alignment: .leading)
+            if let onClose {
+                Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).frame(width: 32, height: 32).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(TerminalTheme.secondary)
+                    .accessibilityLabel(AuthCopy.interface("Close", language: AuthCopy.language))
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, boxed ? 14 : 0).padding(.vertical, boxed ? 12 : 0)
+        .background { if boxed { RoundedRectangle(cornerRadius: 14).fill(TerminalTheme.panel)
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(TerminalTheme.border, lineWidth: 0.8)) } }
+        .accessibilityElement(children: .contain)
+    }
+}
+extension GuDuuNotice where Actions == EmptyView {
+    init(_ text: String, boxed: Bool = false) { self.init(text: text, boxed: boxed) { EmptyView() } }
+}
+
 struct TerminalLoading: View {
     private let label: String?
     private let showsLabel: Bool

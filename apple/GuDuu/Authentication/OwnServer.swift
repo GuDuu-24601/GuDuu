@@ -150,6 +150,7 @@ struct ServerProbe {
     }
 
     var protocolClasses: [AnyClass]?
+    var retryDelay: Duration = .seconds(2)
 
     func connect(_ text: String) async throws -> Candidate {
         guard let origin = OwnServer.origin(from: text) else { throw Failure.address }
@@ -165,7 +166,12 @@ struct ServerProbe {
         func json(_ url: URL) async throws -> [String: Any] {
             let data: Data, response: URLResponse
             do { (data, response) = try await session.data(from: url) } catch {
-                throw observer.result.refused ? Failure.certificate : Failure.unreachable
+                if observer.result.refused { throw Failure.certificate }
+                // A domain pointed at the server moments ago often fails the first lookup; try once more.
+                try? await Task.sleep(for: retryDelay)
+                do { (data, response) = try await session.data(from: url) } catch {
+                    throw observer.result.refused ? Failure.certificate : Failure.unreachable
+                }
             }
             guard (response as? HTTPURLResponse)?.statusCode == 200, data.count < 200_000,
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.notGuDuu }

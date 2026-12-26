@@ -66,7 +66,7 @@ struct SlackConnectorView: View {
                         .accessibilityLabel(AuthCopy.interface("Connect Slack", language: language)).accessibilityIdentifier("connectors.slack.connect")
                 }
             }
-            if let error = model.slackError { Text(error).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if let error = model.slackError { GuDuuNotice(error) }
         }.padding(.horizontal, embedded ? 0 : 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(embedded ? Color.clear : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.ink.opacity(embedded ? 0 : 0.13), lineWidth: 0.75))
@@ -98,7 +98,7 @@ struct SlackChannels: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if busy { TerminalLoading(AuthCopy.interface("Loading…", language: language)) }
-                    if failed { Text(AuthCopy.interface("Could not load. Try again in about a minute. Only public channels you have joined are supported.", language: language)).foregroundStyle(TerminalTheme.error) }
+                    if failed { GuDuuNotice(AuthCopy.interface("Could not load. Try again in about a minute. Only public channels you have joined are supported.", language: language)) }
                     if !busy && !failed && items.isEmpty { Text(AuthCopy.interface("Nothing to show yet.", language: language)) }
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                         if channel.isEmpty {
@@ -170,7 +170,7 @@ struct DropboxConnectorView: View {
                         .accessibilityLabel(AuthCopy.interface("Connect Dropbox", language: language)).accessibilityIdentifier("connectors.dropbox.connect")
                 }
             }
-            if let error = model.dropboxError { Text(error).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if let error = model.dropboxError { GuDuuNotice(error) }
         }.padding(.horizontal, embedded ? 0 : 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(embedded ? Color.clear : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.ink.opacity(embedded ? 0 : 0.13), lineWidth: 0.75))
@@ -200,7 +200,7 @@ struct DropboxFiles: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if busy { TerminalLoading(AuthCopy.interface("Loading…", language: language)) }
-                    if failed { Text(AuthCopy.interface("Could not load the file list. Try again later.", language: language)).foregroundStyle(TerminalTheme.error) }
+                    if failed { GuDuuNotice(AuthCopy.interface("Could not load the file list. Try again later.", language: language)) }
                     if !busy && !failed && items.isEmpty { Text(AuthCopy.interface("This folder has no files.", language: language)) }
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                         Button { Task { await load(item["path"].text) } } label: {
@@ -275,7 +275,7 @@ struct NotionConnectorView: View {
             } message: {
                 Text(AuthCopy.interface("A separate sign-in window opens so you can choose an account and the pages to authorize. If you are connected now, that connection is removed first; if you cancel partway, you need to connect again.", language: language))
             }
-            if let error = model.notionError { Text(error).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if let error = model.notionError { GuDuuNotice(error) }
         }.padding(.horizontal, embedded ? 0 : 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(embedded ? Color.clear : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.ink.opacity(embedded ? 0 : 0.13), lineWidth: 0.75))
@@ -304,7 +304,7 @@ struct NotionAuthorizedPages: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if busy { TerminalLoading(AuthCopy.interface("Loading…", language: language)) }
-                    if failed { Text(AuthCopy.interface("Could not load. Check the connection and page authorization, then try again.", language: language)).foregroundStyle(TerminalTheme.error) }
+                    if failed { GuDuuNotice(AuthCopy.interface("Could not load. Check the connection and page authorization, then try again.", language: language)) }
                     if !busy && !failed && result["items"].items.isEmpty { Text(AuthCopy.interface("There is nothing to read.", language: language)) }
                     ForEach(Array(result["items"].items.enumerated()), id: \.offset) { _, item in
                         if selectedTitle == nil {
@@ -402,7 +402,7 @@ struct GoogleConnectorView: View {
                         .accessibilityLabel(gmail ? t("connector.gmail.title") : AuthCopy.interface("Connect Google", language: language)).accessibilityIdentifier("connectors.google.connect")
                 }
             }
-            if let error = model.googleError { Text(error).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if let error = model.googleError { GuDuuNotice(error) }
         }.padding(.horizontal, embedded ? 0 : 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(embedded ? Color.clear : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.ink.opacity(embedded ? 0 : 0.13), lineWidth: 0.75))
@@ -477,7 +477,7 @@ struct XConnectorView: View {
             }
             if readingRequested || package["status"].text == "active" { Button(AuthCopy.interface("Restore purchases", language: language)) { Task { await model.appleSubscriptions.restore(); await model.refreshXConnection() } }
                 .disabled(model.appleSubscriptions.busy || !model.appleSubscriptions.available) }
-            if let error = model.xError { Text(error).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if let error = model.xError { GuDuuNotice(error) }
             if model.appleSubscriptions.notice == "sync_pending" { Text(AuthCopy.interface("Your purchase is being verified. Do not purchase again.", language: language)).font(.footnote) }
         }.padding(.horizontal, embedded ? 0 : 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .background(embedded ? Color.clear : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))

@@ -84,7 +84,7 @@ struct RadioGenerationControls<Content: View>: View {
                 }
             } else { connectCard }
             if previewError { Text(AuthCopy.interface("Could not load public previews. Refresh from the radio menu.", language: language)).font(.caption).foregroundStyle(.secondary) }
-            if let error = model.radioGenerator.error { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+            if let error = model.radioGenerator.error { GuDuuNotice(error) }
         }.task { await loadPreviews() }
         .onChange(of: model.radioGenerator.connected, initial: true) { _, value in if value { wasConnected = true } }
         .sheet(isPresented: $showPreview) { RadioPublicPreview(items: previews) }
@@ -282,9 +282,9 @@ struct RadioSourceComposer: View {
                             }.padding(14).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
                         }
                     }
-                    if let message = model.radioGenerator.validationMessage { Text(message).font(.caption).foregroundStyle(TerminalTheme.error) }
-                    if let warning { Text(warning).font(.caption).foregroundStyle(TerminalTheme.error) }
-                    if let error = model.radioGenerator.error { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+                    if let message = model.radioGenerator.validationMessage { GuDuuNotice(message) }
+                    if let warning { GuDuuNotice(warning) }
+                    if let error = model.radioGenerator.error { GuDuuNotice(error) }
                 }.padding(20).frame(maxWidth: 760).frame(maxWidth: .infinity)
             }.background(TerminalTheme.background)
                 .safeAreaInset(edge: .bottom) {

@@ -22,6 +22,10 @@ struct LiveHomeView: View {
     /// on this device, one per line. The tour shows once per account, the first time it signs in.
     @AppStorage("guduu.onboarding.accounts.v1") private var touredAccounts = ""
     @State private var showTour = false
+    /// Signed in to the user's own server that nobody has set up yet: its settings open
+    /// first, and the welcome tour follows when they close.
+    @State private var serverSetup: ServerSetupModel?
+    @State private var tourAfterSetup = false
     let onSignOut: () -> Void
     let signOutBusy: Bool
     @Environment(\.scenePhase) private var scenePhase
@@ -44,10 +48,29 @@ struct LiveHomeView: View {
         HomePreviewView(onSignOut:onSignOut, signOutBusy:signOutBusy, model:home)
             .task(id:scenePhase) { if scenePhase == .active { async let notifications: Void = PhoneNotifications.shared.attach(home); await home.run(); await notifications } }
             .task { home.appleSubscriptions.attach(home) }
+            .task {
+                guard ServerChoice.shared.server != nil else { return }
+                let setup = ServerSetupModel(api: home.api)
+                await setup.load()
+                guard !Task.isCancelled else { return }
+                guard setup.needsSetup else {
+                    showPermissionIntroduction = !showTour && !permissionsIntroduced
+                    return
+                }
+                tourAfterSetup = showTour; showTour = false
+                serverSetup = setup
+            }
+            .sheet(isPresented: Binding(get: { serverSetup != nil }, set: { if !$0 { serverSetup = nil } }), onDismiss: {
+                if tourAfterSetup { tourAfterSetup = false; withAnimation(.easeInOut(duration: 0.3)) { showTour = true } }
+                else if !permissionsIntroduced && !showTour { showPermissionIntroduction = true }
+            }) {
+                if let serverSetup { ServerSetupSheet(setup: serverSetup) { self.serverSetup = nil } }
+            }
             .onAppear {
                 showTour = !touredAccounts.split(separator: "\n").contains(Substring(home.commandPreferenceKey))
                 // The tour asks for notifications itself; the general permission notes follow it.
-                showPermissionIntroduction = !showTour && !permissionsIntroduced
+                // On the user's own server they wait until its setup check below has answered.
+                if ServerChoice.shared.server == nil { showPermissionIntroduction = !showTour && !permissionsIntroduced }
             }
             .overlay {
                 if showTour {
@@ -110,7 +133,7 @@ struct HomeProfileView: View {
                 }
                 TextField(t("Nickname"),text:$name).textContentType(.nickname).padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:8))
                     .disabled(model.busy).submitLabel(.done)
-                if let error = model.error { Text(t(error)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let error = model.error { GuDuuNotice(t(error)) }
                 Button { Task { await model.saveProfile(name); if model.error == nil { if embedded { saved = true } else { dismiss() } } } } label: {
                     HStack { Text(saved ? (AuthCopy.text("dictionary.LiveHomeView.1", language: AuthCopy.languages.contains(language) ? language : "en")) : t(model.busy ? "Saving…" : "Save and continue")); Spacer(); Text("[ enter ↵ ]") }.padding(16)
                         .foregroundStyle(TerminalTheme.buttonInk).background(TerminalTheme.button,in:RoundedRectangle(cornerRadius:8))
@@ -129,7 +152,7 @@ struct HomeProfileView: View {
                         Label(PasskeyCopy.text("manage", language: language), systemImage: "person.badge.key")
                     }.disabled(!passkeysAvailable || model.number.isEmpty).opacity(passkeysAvailable ? 1 : 0.4)
                         .accessibilityIdentifier("account.passkeys")
-                    if let passkeyError { Text(AuthCopy.localized(passkeyError,language:language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                    if let passkeyError { GuDuuNotice(AuthCopy.localized(passkeyError,language:language)) }
                     Text(PasskeyCopy.text(passkeysAvailable ? "help" : "unavailable", language: language))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -204,7 +227,7 @@ struct HomeAuxiliaryPane: View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
                 Text("> " + model.selectedTab.lowercased() + "_").font(.system(size:27,weight:.semibold,design:.monospaced))
-                if let error = model.error { Text(t(error)).foregroundStyle(TerminalTheme.error).font(.footnote) }
+                if let error = model.error { GuDuuNotice(t(error)) }
                 Group {
                     if model.selectedTab == "Library" {
                         TextField(t("Search conversations and files"),text:$input).submitLabel(.search)
@@ -212,7 +235,7 @@ struct HomeAuxiliaryPane: View {
                     }
                     if model.resourceLoading { TerminalLoading(t("Loading…")) }
                     else if let error = model.resourceError {
-                        AuthComment { Text(t(error)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                        GuDuuNotice(t(error))
                         Button(t("Refresh")) { Task { await model.loadResource(model.selectedTab,query:input) } }
                     } else {
                         let key = model.selectedTab == "Goals" ? "task_overview" : "personal_library"
@@ -278,6 +301,8 @@ struct HomeRoomDirectory: View {
     var searchQuery: Binding<String>? = nil
     var workspaceSelection: Binding<String>? = nil
     var desk = false
+    /// Shown in the main area as a page of its own, laid out like Feed and Library.
+    var page = false
     @State private var localWorkspace = "personal"
     private var selectedWorkspace: String {
         get { workspaceSelection?.wrappedValue ?? localWorkspace }
@@ -350,7 +375,7 @@ struct HomeRoomDirectory: View {
     }
     private func finishSelection() { if embedded { onOpen?() } else { dismiss() } }
     var body: some View {
-        if desk { workspaceDesk } else { directory }
+        if desk { workspaceDesk } else if page { directoryActions(directoryPage).pageOptions { pageMenu } } else { directoryActions(directory) }
     }
 
     private var workspaceDesk: some View {
@@ -450,81 +475,14 @@ struct HomeRoomDirectory: View {
         VStack(alignment:.leading,spacing:16) {
             if !direct && showsWorkspaces {
                 ScrollView {
-                    LazyVGrid(columns:Array(repeating:GridItem(.flexible(minimum:0),spacing:8),count:workspaceColumns),spacing:14) {
-                        ForEach(shownWorkspaces,id: \.id) { item in
-                            Button {
-                                selectedWorkspace = item.id; if searchQuery == nil { query = "" }
-                            } label: {
-                                VStack(spacing:7) {
-                                    ZStack {
-                                        Circle().fill(activeWorkspaceID == item.id ? TerminalTheme.button.opacity(0.35) : TerminalTheme.accent.opacity(0.08))
-                                        let badge = model.rooms[item.id]?.content("co.guduu.workspace.badge") ?? .null
-                                        let mark = String(badge["text"].text.prefix(4))
-                                        if !mark.isEmpty {
-                                            Text(mark.count > 2 ? String(mark.prefix(2)) + "\n" + String(mark.dropFirst(2)) : mark)
-                                                .font(.system(size:12,weight:.semibold)).multilineTextAlignment(.center).lineLimit(2)
-                                        } else {
-                                            let symbol = badge["symbol"].text
-                                            Image(systemName:WorkspaceBadge.symbols.contains(symbol) ? symbol : (item.id == "personal" ? "person" : "rectangle.3.group"))
-                                                .font(.system(size:18,weight:.regular))
-                                        }
-                                    }.frame(width:40,height:40)
-                                        .overlay { if let room = model.rooms[item.id] { WorkspaceAvatar(model:model,room:room) } }
-                                        .clipShape(Circle())
-                                        .overlay(Circle().stroke(activeWorkspaceID == item.id ? (Dawn.active ? Dawn.ember : TerminalTheme.accent) : TerminalTheme.ink.opacity(0.1),lineWidth:activeWorkspaceID == item.id ? 2 : 1))
-                                    Text(item.id == "personal" ? (AuthCopy.text("Personal", language: language)) : item.name)
-                                        .font(.system(size:11,weight:activeWorkspaceID == item.id ? .medium : .regular))
-                                        .lineLimit(1).frame(maxWidth:.infinity)
-                                }.foregroundStyle(activeWorkspaceID == item.id ? TerminalTheme.accent : TerminalTheme.ink)
-                                    .frame(maxWidth:.infinity).padding(.vertical,3).contentShape(Rectangle())
-                            }.buttonStyle(.plain).accessibilityLabel(item.name)
-                                .accessibilityAddTraits(activeWorkspaceID == item.id ? .isSelected : [])
-                                .guduuContextMenu(isEnabled: model.rooms[item.id]?.canEditWorkspace(me:model.userID) == true) {
-                                    Button { selectedWorkspace = item.id; socialMode = "workspace-edit" } label: {
-                                        Label(AuthCopy.text("Edit workspace", language: language),systemImage:"pencil")
-                                    }
-                                }
-                        }
-                    GuDuuMenu {
-                        Button { socialMode = "workspace-create" } label: {
-                            Label(AuthCopy.text("Create workspace", language: language),systemImage:"plus")
-                        }
-                        Button { socialMode = "workspace-join" } label: {
-                            Label(AuthCopy.text("Join workspace", language: language),systemImage:"arrow.down.right")
-                        }
-                    } label: {
-                        VStack(spacing:7) {
-                            Image(systemName:"plus").font(.system(size:21,weight:.regular))
-                                .frame(width:40,height:40)
-                                .background(TerminalTheme.accent.opacity(0.05),in:Circle())
-                                .overlay(Circle().stroke(TerminalTheme.accent.opacity(0.25),lineWidth:1))
-                            Text(AuthCopy.text("Add", language: language)).font(.system(size:11))
-                        }.foregroundStyle(TerminalTheme.accent).frame(maxWidth:.infinity).padding(.vertical,3)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(AuthCopy.text("Add workspace", language: language))
-                    }.padding(3)
+                    workspaceGrid
                 }.padding(.vertical, Dawn.active ? 8 : 0)
                     .frame(maxHeight:expandedWorkspaces ? 270 : (workspaces.count + 1 > workspaceColumns ? 152 : 76) + (Dawn.active ? 16 : 0))
                     .dawnTile()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { workspaceGridWidth = $0 }
-                if workspaces.count > workspacePreviewLimit {
-                    Button { expandedWorkspaces.toggle() } label: {
-                        HStack {
-                            Text(AuthCopy.text(expandedWorkspaces ? "Show less" : "Show all", language: language))
-                            Image(systemName:expandedWorkspaces ? "chevron.up" : "chevron.down")
-                        }.font(.system(size:12,weight:.medium)).frame(maxWidth:.infinity)
-                    }.buttonStyle(.plain)
-                }
-
+                moreWorkspaces
             }
-            if searchQuery == nil {
-            HStack {
-                Image(systemName:"magnifyingglass")
-                TextField(t("Search"),text:Binding(get:{query},set:{query = $0})).textInputAutocapitalization(.never).autocorrectionDisabled()
-                if !query.isEmpty { Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }.accessibilityLabel(t("Clear search")) }
-            }.padding(14).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:8))
-            }
+            if searchQuery == nil { searchField }
             if !showsWorkspaces { listHeader }
             if direct {
                 Button { socialMode = "friends" } label: {
@@ -539,62 +497,7 @@ struct HomeRoomDirectory: View {
                 }.buttonStyle(.plain)
             }
             ScrollView {
-                LazyVStack(alignment:.leading,spacing:(showsWorkspaces || direct) ? 6 : 16) {
-                    if model.loading && model.rooms.isEmpty { TerminalLoading(t("Loading…")) }
-                    if let error = model.roomError ?? model.roomActionError ?? (showsWorkspaces && socialMode == nil && !invitations.isEmpty ? model.socialError : nil) {
-                        AuthComment { Text(t(error)).font(.footnote).foregroundStyle(TerminalTheme.error) }
-                        Button(t("Refresh")) { Task { await model.sync() } }.buttonStyle(TerminalActionStyle())
-                    }
-                    if !invitations.isEmpty {
-                        Text(AuthCopy.interface("Invitations", language: language)).font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
-                        ForEach(invitations) { room in
-                            VStack(alignment:.leading,spacing:12) {
-                                Label(room.title(me:model.userID), systemImage: room.isWorkspace ? "rectangle.3.group" : direct ? "person" : "number").fontWeight(.medium)
-                                if room.isWorkspace { Text(AuthCopy.interface("Workspace invitation", language: language)).font(.footnote).foregroundStyle(.secondary) }
-                                if room.encrypted { Text(t("Encrypted conversations are not supported on this device yet.")).font(.footnote) }
-                                HStack {
-                                    Button(direct ? t("Join conversation") : AuthCopy.text(room.isWorkspace ? "Join workspace" : "Join channel", language: language)) { Task { await accept(room) } }.disabled(model.roomActionBusy || model.socialBusy || room.encrypted)
-                                    Spacer()
-                                    Button(t("Decline"),role:.destructive) { decliningInvitation = room.id }.disabled(model.roomActionBusy || model.socialBusy)
-                                }.buttonStyle(TerminalActionStyle())
-                            }.padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : 12))
-                                .id("invitation:" + room.id)
-                        }
-                    }
-                    if showsWorkspaces { listHeader }
-                    if !showsWorkspaces && !direct { Text(AuthCopy.interface("Joined", language: language) + " · \(joined.count)").font(.system(size:14,weight:.medium)).foregroundStyle(.secondary) }
-                    ForEach(joined) { room in
-                        Button { guard !GuDuuContextDispatcher.swallowsTap else { return }; model.openRoom(room.id); finishSelection() } label: {
-                            HStack(alignment:.center,spacing:12) {
-                                if direct { HomePeerAvatar(model: model, room: room, size: 44) } else { Image(systemName:room.external ? "globe" : "number").frame(width:24).foregroundStyle(TerminalTheme.accent) }
-                                VStack(alignment:.leading,spacing:6) {
-                                    Text(model.conversationTitle(room)).font(.system(size:16,weight:room.badge.isUnread ? .semibold : .medium)).lineLimit(1)
-                                    Text(room.encrypted ? t("Encrypted conversation") : (room.messages().last?["content"]["body"].text.nonempty ?? t("No messages yet."))).font(.system(size:13)).lineLimit((showsWorkspaces || direct) ? 1 : 2)
-                                        .foregroundStyle(room.badge.isUnread ? TerminalTheme.ink.opacity(0.78) : Color.secondary)
-                                }.frame(maxWidth:.infinity,alignment:.leading)
-                                GuDuuUnreadBadgeView(badge: room.badge)
-                                if showsWorkspaces { Image(systemName:"chevron.right").font(.system(size:11,weight:.medium)).foregroundStyle(TerminalTheme.ink.opacity(0.35)) }
-                            }.padding(Dawn.desktop ? 14 : direct ? 12 : 16).frame(minHeight:Dawn.desktop ? 84 : 76)
-                                .background((showsWorkspaces || direct) && model.selectedRoom == room.id ? (Dawn.active ? TerminalTheme.selection : TerminalTheme.accent.opacity(0.1)) : TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : (showsWorkspaces || direct) ? 12 : 8))
-                        }.buttonStyle(.plain).id("joined:" + room.id)
-                            .accessibilityValue(room.badge.countText.map { AuthCopy.format("ui.HomePreviewView.4.yes", language: AuthCopy.languages.contains(language) ? language : "zh-Hant", $0) } ?? (room.badge.isUnread ? AuthCopy.text("ui.HomePreviewView.4.no", language: AuthCopy.languages.contains(language) ? language : "zh-Hant") : ""))
-                            .modifier(ChannelActionsMenu(model: model, room: room, pinned: isPinned(room)) { togglePin(room) })
-                    }
-                    if joined.isEmpty && showsWorkspaces && query.isEmpty && model.roomError == nil && !model.loading {
-                        VStack(alignment:.leading,spacing:12) {
-                            Text(AuthCopy.interface("No channels in this workspace yet", language: language)).font(.system(size:16,weight:.medium))
-                            Text(AuthCopy.interface("A channel keeps one topic and its people together.", language: language)).font(.footnote).foregroundStyle(.secondary)
-                            if canCreateChannel { Button(SocialCopy.text("Create channel",language:language)) { socialMode = "channel" }.buttonStyle(TerminalActionStyle(primary:true)) }
-                        }.padding(18).frame(maxWidth:.infinity,alignment:.leading).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : 12))
-                    } else if joined.isEmpty && invitations.isEmpty && model.roomError == nil && !model.loading {
-                        AuthComment {
-                            VStack(alignment:.leading,spacing:10) {
-                                Text(t(query.isEmpty ? "No conversations yet." : "No matching conversations."))
-                                if query.isEmpty { Text(t(direct ? "Existing direct conversations and invitations appear here." : "Joined channels and invitations appear here.")).font(.footnote).foregroundStyle(.secondary) }
-                            }
-                        }.padding(.vertical,20)
-                    }
-                }.frame(maxWidth:.infinity,alignment:.leading)
+                roomList
             }.terminalRefreshable {
                 await model.sync()
                 if direct { await model.refreshFriends() }
@@ -602,7 +505,175 @@ struct HomeRoomDirectory: View {
             if !showsWorkspaces && !direct {
                 Button { Task { await model.sync() } } label: { Label(t("Refresh"),systemImage:"arrow.clockwise").frame(maxWidth:.infinity,minHeight:44) }.buttonStyle(TerminalActionStyle())
             }
-        }.padding(Dawn.desktop && embedded ? 16 : 24).background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
+        }.padding(Dawn.desktop && embedded ? 16 : 24)
+    }
+
+    private var pageMenu: some View {
+        PageOptionsMenu(title: AuthCopy.text("Workspace", language: language), label: AuthCopy.interface("Workspace options", language: language),
+                        help: AuthCopy.text("Join your team in a shared workspace.", language: language) + "\n\n" + AuthCopy.text("Channels and members are organized within this workspace.", language: language)) {
+            Button { socialMode = "workspace-create" } label: { Label(AuthCopy.text("Create workspace", language: language), systemImage: "plus") }
+            Button { socialMode = "workspace-join" } label: { Label(AuthCopy.text("Join workspace", language: language), systemImage: "arrow.down.right") }
+            if model.rooms[activeWorkspaceID]?.canEditWorkspace(me: model.userID) == true {
+                Button { socialMode = "workspace-edit" } label: { Label(AuthCopy.text("Edit workspace", language: language), systemImage: "pencil") }
+            }
+            Button { Task { await model.sync() } } label: { Label(t("Refresh"), systemImage: "arrow.clockwise") }.disabled(model.loading)
+        }.accessibilityIdentifier("workspace.options")
+    }
+    /// Everything scrolls together, as on the other pages.
+    private var directoryPage: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        workspaceGrid.padding(.vertical, 8).dawnTile()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { workspaceGridWidth = $0 }
+                        moreWorkspaces
+                    }
+                    searchField
+                    roomList
+                }.frame(maxWidth: 1100, alignment: .leading)
+                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
+                    .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+            }.scrollDismissesKeyboard(.interactively).terminalRefreshable { await model.sync() }
+        }
+    }
+
+    private var workspaceGrid: some View {
+        LazyVGrid(columns:Array(repeating:GridItem(.flexible(minimum:0),spacing:8),count:workspaceColumns),spacing:14) {
+            ForEach(shownWorkspaces,id: \.id) { item in
+                Button {
+                    selectedWorkspace = item.id; if searchQuery == nil { query = "" }
+                } label: {
+                    VStack(spacing:7) {
+                        ZStack {
+                            Circle().fill(activeWorkspaceID == item.id ? TerminalTheme.button.opacity(0.35) : TerminalTheme.accent.opacity(0.08))
+                            let badge = model.rooms[item.id]?.content("co.guduu.workspace.badge") ?? .null
+                            let mark = String(badge["text"].text.prefix(4))
+                            if !mark.isEmpty {
+                                Text(mark.count > 2 ? String(mark.prefix(2)) + "\n" + String(mark.dropFirst(2)) : mark)
+                                    .font(.system(size:12,weight:.semibold)).multilineTextAlignment(.center).lineLimit(2)
+                            } else {
+                                let symbol = badge["symbol"].text
+                                Image(systemName:WorkspaceBadge.symbols.contains(symbol) ? symbol : (item.id == "personal" ? "person" : "rectangle.3.group"))
+                                    .font(.system(size:18,weight:.regular))
+                            }
+                        }.frame(width:40,height:40)
+                            .overlay { if let room = model.rooms[item.id] { WorkspaceAvatar(model:model,room:room) } }
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(activeWorkspaceID == item.id ? (Dawn.active ? Dawn.ember : TerminalTheme.accent) : TerminalTheme.ink.opacity(0.1),lineWidth:activeWorkspaceID == item.id ? 2 : 1))
+                        Text(item.id == "personal" ? (AuthCopy.text("Personal", language: language)) : item.name)
+                            .font(.system(size:11,weight:activeWorkspaceID == item.id ? .medium : .regular))
+                            .lineLimit(1).frame(maxWidth:.infinity)
+                    }.foregroundStyle(activeWorkspaceID == item.id ? TerminalTheme.accent : TerminalTheme.ink)
+                        .frame(maxWidth:.infinity).padding(.vertical,3).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(item.name)
+                    .accessibilityAddTraits(activeWorkspaceID == item.id ? .isSelected : [])
+                    .guduuContextMenu(isEnabled: model.rooms[item.id]?.canEditWorkspace(me:model.userID) == true) {
+                        Button { selectedWorkspace = item.id; socialMode = "workspace-edit" } label: {
+                            Label(AuthCopy.text("Edit workspace", language: language),systemImage:"pencil")
+                        }
+                    }
+            }
+        GuDuuMenu {
+            Button { socialMode = "workspace-create" } label: {
+                Label(AuthCopy.text("Create workspace", language: language),systemImage:"plus")
+            }
+            Button { socialMode = "workspace-join" } label: {
+                Label(AuthCopy.text("Join workspace", language: language),systemImage:"arrow.down.right")
+            }
+        } label: {
+            VStack(spacing:7) {
+                Image(systemName:"plus").font(.system(size:21,weight:.regular))
+                    .frame(width:40,height:40)
+                    .background(TerminalTheme.accent.opacity(0.05),in:Circle())
+                    .overlay(Circle().stroke(TerminalTheme.accent.opacity(0.25),lineWidth:1))
+                Text(AuthCopy.text("Add", language: language)).font(.system(size:11))
+            }.foregroundStyle(TerminalTheme.accent).frame(maxWidth:.infinity).padding(.vertical,3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AuthCopy.text("Add workspace", language: language))
+        }.padding(3)
+    }
+
+    @ViewBuilder private var moreWorkspaces: some View {
+        if workspaces.count > workspacePreviewLimit {
+            Button { expandedWorkspaces.toggle() } label: {
+                HStack {
+                    Text(AuthCopy.text(expandedWorkspaces ? "Show less" : "Show all", language: language))
+                    Image(systemName:expandedWorkspaces ? "chevron.up" : "chevron.down")
+                }.font(.system(size:12,weight:.medium)).frame(maxWidth:.infinity)
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private var searchField: some View {
+        HStack {
+            Image(systemName:"magnifyingglass")
+            TextField(t("Search"),text:Binding(get:{query},set:{query = $0})).textInputAutocapitalization(.never).autocorrectionDisabled()
+            if !query.isEmpty { Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }.accessibilityLabel(t("Clear search")) }
+        }.padding(14).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:8))
+    }
+
+    private var roomList: some View {
+        LazyVStack(alignment:.leading,spacing:(showsWorkspaces || direct) ? 6 : 16) {
+            if model.loading && model.rooms.isEmpty { TerminalLoading(t("Loading…")) }
+            if let error = model.roomError ?? model.roomActionError ?? (showsWorkspaces && socialMode == nil && !invitations.isEmpty ? model.socialError : nil) {
+                GuDuuNotice(text: t(error), boxed: true) { Button(t("Refresh")) { Task { await model.sync() } } }
+            }
+            if !invitations.isEmpty {
+                Text(AuthCopy.interface("Invitations", language: language)).font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
+                ForEach(invitations) { room in
+                    VStack(alignment:.leading,spacing:12) {
+                        Label(room.title(me:model.userID), systemImage: room.isWorkspace ? "rectangle.3.group" : direct ? "person" : "number").fontWeight(.medium)
+                        if room.isWorkspace { Text(AuthCopy.interface("Workspace invitation", language: language)).font(.footnote).foregroundStyle(.secondary) }
+                        if room.encrypted { Text(t("Encrypted conversations are not supported on this device yet.")).font(.footnote) }
+                        HStack {
+                            Button(direct ? t("Join conversation") : AuthCopy.text(room.isWorkspace ? "Join workspace" : "Join channel", language: language)) { Task { await accept(room) } }.disabled(model.roomActionBusy || model.socialBusy || room.encrypted)
+                            Spacer()
+                            Button(t("Decline"),role:.destructive) { decliningInvitation = room.id }.disabled(model.roomActionBusy || model.socialBusy)
+                        }.buttonStyle(TerminalActionStyle())
+                    }.padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : 12))
+                        .id("invitation:" + room.id)
+                }
+            }
+            if showsWorkspaces { listHeader }
+            if !showsWorkspaces && !direct { Text(AuthCopy.interface("Joined", language: language) + " · \(joined.count)").font(.system(size:14,weight:.medium)).foregroundStyle(.secondary) }
+            ForEach(joined) { room in
+                Button { guard !GuDuuContextDispatcher.swallowsTap else { return }; model.openRoom(room.id); finishSelection() } label: {
+                    HStack(alignment:.center,spacing:12) {
+                        if direct { HomePeerAvatar(model: model, room: room, size: 44) } else { Image(systemName:room.external ? "globe" : "number").frame(width:24).foregroundStyle(TerminalTheme.accent) }
+                        VStack(alignment:.leading,spacing:6) {
+                            Text(model.conversationTitle(room)).font(.system(size:16,weight:room.badge.isUnread ? .semibold : .medium)).lineLimit(1)
+                            Text(room.encrypted ? t("Encrypted conversation") : (room.messages().last?["content"]["body"].text.nonempty ?? t("No messages yet."))).font(.system(size:13)).lineLimit((showsWorkspaces || direct) ? 1 : 2)
+                                .foregroundStyle(room.badge.isUnread ? TerminalTheme.ink.opacity(0.78) : Color.secondary)
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                        GuDuuUnreadBadgeView(badge: room.badge)
+                        if showsWorkspaces { Image(systemName:"chevron.right").font(.system(size:11,weight:.medium)).foregroundStyle(TerminalTheme.ink.opacity(0.35)) }
+                    }.padding(Dawn.desktop ? 14 : direct ? 12 : 16).frame(minHeight:Dawn.desktop ? 84 : 76)
+                        .background((showsWorkspaces || direct) && model.selectedRoom == room.id ? (Dawn.active ? TerminalTheme.selection : TerminalTheme.accent.opacity(0.1)) : TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : (showsWorkspaces || direct) ? 12 : 8))
+                }.buttonStyle(.plain).id("joined:" + room.id)
+                    .accessibilityValue(room.badge.countText.map { AuthCopy.format("ui.HomePreviewView.4.yes", language: AuthCopy.languages.contains(language) ? language : "zh-Hant", $0) } ?? (room.badge.isUnread ? AuthCopy.text("ui.HomePreviewView.4.no", language: AuthCopy.languages.contains(language) ? language : "zh-Hant") : ""))
+                    .modifier(ChannelActionsMenu(model: model, room: room, pinned: isPinned(room)) { togglePin(room) })
+            }
+            if joined.isEmpty && showsWorkspaces && query.isEmpty && model.roomError == nil && !model.loading {
+                VStack(alignment:.leading,spacing:12) {
+                    Text(AuthCopy.interface("No channels in this workspace yet", language: language)).font(.system(size:16,weight:.medium))
+                    Text(AuthCopy.interface("A channel keeps one topic and its people together.", language: language)).font(.footnote).foregroundStyle(.secondary)
+                    if canCreateChannel { Button(SocialCopy.text("Create channel",language:language)) { socialMode = "channel" }.buttonStyle(TerminalActionStyle(primary:true)) }
+                }.padding(18).frame(maxWidth:.infinity,alignment:.leading).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Dawn.active ? Dawn.tileRadius : 12))
+            } else if joined.isEmpty && invitations.isEmpty && model.roomError == nil && !model.loading {
+                AuthComment {
+                    VStack(alignment:.leading,spacing:10) {
+                        Text(t(query.isEmpty ? "No conversations yet." : "No matching conversations."))
+                        if query.isEmpty { Text(t(direct ? "Existing direct conversations and invitations appear here." : "Joined channels and invitations appear here.")).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                }.padding(.vertical,20)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+
+    private func directoryActions(_ content: some View) -> some View {
+        content.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
             .modifier(AuthAppearance())
             .actionConfirmation(.declineChannelInvitation, language: language, item: $decliningInvitation, busy: model.roomActionBusy || model.socialBusy) { id in
                 Task { if model.rooms[id]?.isWorkspace == true { await model.declineWorkspace(id) } else { await model.respondToInvitation(id, accept: false) } }
@@ -792,7 +863,7 @@ struct HomeSocialView: View {
                     }
                 }
                 if model.socialBusy { TerminalLoading(t("Loading…")) }
-                if let error = model.socialError { AuthComment { Text(t(error)).font(.footnote).foregroundStyle(TerminalTheme.error) } }
+                if let error = model.socialError { GuDuuNotice(t(error)) }
                 if let notice = model.socialNotice { AuthComment { Text(t(notice)).font(.footnote).foregroundStyle(TerminalTheme.accent) } }
             }.padding(24).frame(maxWidth:.infinity,alignment:.leading)
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent).modifier(AuthAppearance())

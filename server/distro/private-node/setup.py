@@ -218,7 +218,9 @@ def _single_address(directory, host, own_authority, federation_config, port=443,
         'postgres': {'image':pinned('postgres'), 'env_file':[str(state / 'postgres.env')], 'volumes':[str(state / 'pg-init')+':/docker-entrypoint-initdb.d:ro','pgdata:/var/lib/postgresql/data'], 'healthcheck':{'test':['CMD-SHELL','pg_isready -h 127.0.0.1 -U postgres'],'interval':'5s','timeout':'5s','retries':30}},
         'identity-schema': {**identity_service, 'build':{'context':str(ROOT),'dockerfile':'distro/identity/Dockerfile'}, 'command':['python','-m','guduu_node_identity.serve','--install-schema','--install-federation-schema']},
         'identity': {**identity_service, 'depends_on':{'identity-schema':{'condition':'service_completed_successfully'}}},
-        **({'numbers': {**identity_service, 'command': ['python', '-m', 'guduu_node_identity.number_refill', '--config', '/state/numbers.json'],
+        # init: the refill loop is a plain Python process, which as process 1 ignores the stop
+        # signal, so without an init process every stop or restart waits 10 seconds for a kill.
+        **({'numbers': {**identity_service, 'init': True, 'command': ['python', '-m', 'guduu_node_identity.number_refill', '--config', '/state/numbers.json'],
                         'depends_on': {'identity-schema': {'condition': 'service_completed_successfully'}}}} if numbers else {}),
         'mas': local({'image':project + '-mas:local','build':{'context':str(state/'mas-build'),'dockerfile':'distro/staging/mas-locales/Dockerfile','args':{'GUDUU_IDENTITY_ORIGIN':identity}},'user':uid,'environment':{'MAS_CONFIG':'/state/mas.yaml'},'command':['server'],'volumes':[mount+':ro'],'depends_on':{'postgres':{'condition':'service_healthy'}}}),
         'synapse': local({'image':pinned('synapse'),'entrypoint':['python','/state/modules/synapse_runner.py'],'environment':{'SYNAPSE_CONFIG_PATH':'/state/homeserver.yaml','PYTHONPATH':'/state/modules','UID':str(os.getuid()),'GID':str(os.getgid())},'volumes':[mount+':ro',str(state/'synapse-data')+':/data'],'depends_on':{'postgres':{'condition':'service_healthy'}}}),
@@ -424,10 +426,10 @@ def main_domain(args):
         # Federation can be turned on later, so say now how other servers will find it.
         print(federation_route(domain, port))
     print('The server name is ' + domain + ' and cannot be changed later; accounts look like @name:' + domain + '.')
-    print('Configure the sign-in code mail service in the private secrets/smtp.json; without it nobody can sign in.')
-    print('Back up the installation directory (including secrets/ and the signing keys) and the database; without the signing key other servers can no longer recognise this one.')
+    print('Sign-in codes are sent with the mail settings in the private secrets/smtp.json; without them nobody can sign in.')
+    print('Back up the installation directory (including secrets/ and the signing keys) and the database; without the signing key other servers can no longer recognise this one, and GuDuu gives no numbers to a new installation with the same name.')
     print('Federation with other servers: ' + json.loads((state/'federation.json').read_text())['mode'] +
-          '; change it later on the setup page or with distro/private-node/federation.py.')
+          '; change it later in the App\'s Server settings, on the setup page or with distro/private-node/federation.py.')
     if args.start:
         doctor_spec = importlib.util.spec_from_file_location('private_node_doctor', Path(__file__).with_name('doctor.py'))
         doctor = importlib.util.module_from_spec(doctor_spec)
@@ -440,7 +442,7 @@ def main_domain(args):
         if network:
             print(network_address(state, domain, network))
     print('')
-    print('In the GuDuu App sign-in screen choose "Connect to your own server" and enter: ' + address)
+    print('In the GuDuu App sign-in screen tap the server button, choose "Your own server" and enter: ' + address)
     if args.start:
         print_setup_link(state)
 
@@ -481,14 +483,22 @@ def install_smtp(state, source):
 
 
 def print_setup_link(state):
-    """The single-use link to the node's model-provider page (valid 30 minutes)."""
-    command = ['docker','compose','-f',str(state/'compose.json'),'exec','-T','personal-api','python','-c','import app; app.setup_link()']
+    """The single-use App setup code and web setup link (both valid 30 minutes)."""
+    command = ['docker','compose','-f',str(state/'compose.json'),'exec','-T','personal-api','python','-c','import app; app.setup_code()']
     result = subprocess.run(command, capture_output=True, text=True, timeout=120)
-    if result.returncode:
-        print('The setup link is not available yet; once the services are up, run:', ' '.join(command[:-1]), repr(command[-1]))
+    try:
+        value = json.loads(result.stdout.strip().splitlines()[-1]) if not result.returncode else None
+    except (IndexError, ValueError):
+        value = None
+    if not isinstance(value, dict) or not value.get('code'):
+        print('The setup code is not available yet; once the services are up, run:', ' '.join(command[:-1]), repr(command[-1]))
         return
-    print('Model provider setup page (single use, valid for 30 minutes): ' + result.stdout.strip())
-    print('To change it later, run on this machine:', ' '.join(command[:-1]), repr(command[-1]))
+    print('')
+    print('Set up this server in the GuDuu App: sign in, then enter this setup code (single use, valid for 30 minutes):')
+    print('    ' + value['code'])
+    print('The account that enters it becomes this server\'s administrator.')
+    print('Without the App, use the setup page instead (single use, valid for 30 minutes): ' + value['link'])
+    print('For a new code later, run on this machine:', ' '.join(command[:-1]), repr(command[-1]))
 
 
 def main_address(args):
@@ -518,7 +528,7 @@ def main_address(args):
     if args.start:
         start(state)
     print('')
-    print('In the GuDuu App sign-in screen choose "Connect to your own server" and enter: ' + host)
+    print('In the GuDuu App sign-in screen tap the server button, choose "Your own server" and enter: ' + host)
     print('The App shows the server certificate fingerprint on first connection; check that it matches:')
     print(fingerprint)
     if args.start:

@@ -840,6 +840,51 @@ final class MainAIControlTests: XCTestCase {
         XCTAssertTrue(command.summary(state: state, language: "zh-Hant").contains("保留所有檔案"))
     }
 
+    func testFriendInvitationKeepsItsWholeTextInEveryLink() throws {
+        let invitation = FriendInvitation(number: "100 234&5", language: "en")
+        XCTAssertEqual(invitation.text, "Join me on GuDuu: https://www.guduu.co/\nMy GuDuu number: 100 234&5")
+        let whatsApp = try XCTUnwrap(invitation.whatsApp.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
+        XCTAssertEqual(whatsApp.host, "wa.me")
+        XCTAssertEqual(whatsApp.queryItems, [URLQueryItem(name: "text", value: invitation.text)])
+        XCTAssertEqual(invitation.messages?.absoluteString.components(separatedBy: "&body=").last?.removingPercentEncoding, invitation.text)
+        XCTAssertFalse(FriendInvitation(number: "", language: "en").text.contains("number"))
+    }
+
+    func testGoalRemindersOfferOnlyConversationsTheServerAccepts() {
+        func room(_ kind: String, _ members: [String: String], encrypted: Bool = false) -> HomeRoom {
+            var room = HomeRoom(id: "!room:test")
+            room.state["m.room.create|"] = .object(["type": .string("m.room.create"), "content": .object(["co.guduu.kind": .string(kind)])])
+            if encrypted { room.state["m.room.encryption|"] = .object(["type": .string("m.room.encryption")]) }
+            for (user, membership) in members {
+                room.state["m.room.member|" + user] = .object(["type": .string("m.room.member"), "state_key": .string(user), "content": .object(["membership": .string(membership)])])
+            }
+            return room
+        }
+        let me = "@owner:test", ai = "@ai:test"
+        let mine: [NodeJSON] = [.object(["owner": .string(me), "user_id": .string(ai)])]
+        let pair = [me: "join", ai: "join"]
+        XCTAssertTrue(GoalReminder.accepts(room("personal", pair), me: me, identities: mine))
+        XCTAssertTrue(GoalReminder.accepts(room("personal", pair), me: me, identities: nil), "Not read yet: the server decides")
+        XCTAssertTrue(GoalReminder.accepts(room("personal", pair.merging(["@left:test": "leave"]) { $1 }), me: me, identities: mine))
+        XCTAssertFalse(GoalReminder.accepts(room("personal", pair.merging(["@friend:test": "join"]) { $1 }), me: me, identities: mine))
+        XCTAssertFalse(GoalReminder.accepts(room("personal", pair.merging(["@friend:test": "invite"]) { $1 }), me: me, identities: mine))
+        XCTAssertFalse(GoalReminder.accepts(room("personal", [me: "join", "@friend:test": "join"]), me: me, identities: mine), "A person is not the AI")
+        XCTAssertFalse(GoalReminder.accepts(room("personal", pair), me: me, identities: []))
+        XCTAssertFalse(GoalReminder.accepts(room("personal", pair, encrypted: true), me: me, identities: mine))
+        for kind in ["direct.v1", "channel"] { XCTAssertFalse(GoalReminder.accepts(room(kind, pair), me: me, identities: mine)) }
+    }
+
+    func testGoalReminderStatusAndQuietHours() {
+        XCTAssertEqual(GoalReminder.phone("Device registered"), .on)
+        XCTAssertEqual(GoalReminder.phone("Disabled in iOS Settings"), .blocked)
+        XCTAssertEqual(GoalReminder.phone("Push registration failed. Try again."), .off)
+        XCTAssertEqual(GoalReminder.quietHours(.object(["quiet_start": .number(22), "quiet_end": .number(8)])), "22:00–08:00")
+        XCTAssertNil(GoalReminder.quietHours(.object(["quiet_start": .number(9), "quiet_end": .number(9)])))
+        XCTAssertNil(GoalReminder.quietHours(.null))
+        let refused = NodeFailure(status: 409, code: "PRIVATE_PAIR_REQUIRED")
+        for language in ["zh-Hant", "en", "ja", "ko"] { XCTAssertFalse(NodeErrorCopy.message(refused, language: language).contains("PRIVATE_PAIR")) }
+    }
+
     func testScheduledMailBindsExactPreviewTimeRecipientsAndAttachments() async throws {
         let model = try makeModel()
         let turn: NodeJSON = .object(["id": .string("draft1"), "email_draft": .object(["revision": .string("draft-rev"), "state": .string("draft"), "to": .string("to@example.com"), "cc": .array([.string("cc@example.com")]), "attachments": .array([.object(["id": .string("file1"), "digest": .string("hash")])])])])

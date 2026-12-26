@@ -114,7 +114,6 @@
 "terminal.local.choose_folder" = "選擇資料夾";
 "terminal.local.default_folder_use" = "改用私有工作區";
 "terminal.local.model" = "模型";
-"terminal.local.close" = "關閉";
 "terminal.local.running" = "運行中";
 "terminal.local.stopped" = "已停止";
 "terminal.local.duplicate_window" = "GuDuu 已在另一個視窗開啟。";
@@ -150,6 +149,7 @@
 "terminal.local.hide" = "收起";
 "terminal.local.show_code" = "顯示配對代碼";
 "terminal.local.pair_heading" = "在這裡接著 Mac 編程";
+"terminal.local.page_help" = "用這台裝置接著 Mac 上的 GuDuu Code 編程。兩台裝置需登入相同帳號、連接相同 Wi-Fi。\n\n離開這一頁不會結束會話；點「中斷連接」才會斷開。";
 "terminal.local.pair_step1" = "在 Mac 的 GuDuu 開啟 CLI";
 "terminal.local.pair_step2" = "點「連接手機」";
 "terminal.local.pair_step3" = "掃描畫面上的 QR 碼";

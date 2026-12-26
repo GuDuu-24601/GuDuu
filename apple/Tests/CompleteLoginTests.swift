@@ -54,7 +54,40 @@ final class CompleteLoginProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
+/// A reinstalled server: its sign-in page refuses the client this device registered before.
+final class ForgottenClientProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let url = request.url!
+        var status = 200, body = "{}", type = "application/json"
+        switch url.path {
+        case "/_matrix/client/v1/auth_metadata":
+            body = #"{"issuer":"https://app.guduu.co/auth/","authorization_endpoint":"https://app.guduu.co/auth/authorize","token_endpoint":"https://app.guduu.co/auth/oauth2/token","registration_endpoint":"https://app.guduu.co/auth/oauth2/registration","revocation_endpoint":"https://app.guduu.co/auth/oauth2/revoke","code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"]}"#
+        case "/auth/authorize":
+            status = 400; type = "text/html"; body = "<main><h1>Could not find client</h1></main>"
+        default: status = 404
+        }
+        client?.urlProtocol(self,didReceive:HTTPURLResponse(url:url,statusCode:status,httpVersion:nil,headerFields:["Content-Type":type])!,cacheStoragePolicy:.notAllowed)
+        client?.urlProtocol(self,didLoad:Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
 @MainActor final class CompleteLoginTests: XCTestCase {
+    func testARefusedSignInPageForgetsTheSavedClient() async throws {
+        let store = CredentialStore(service:"co.guduu.complete-login.tests." + UUID().uuidString)
+        defer { try? store.remove(account:"client"); try? store.remove(account:"session") }
+        try store.save(ClientRegistration(clientID:"from-the-old-install",issuer:AuthConfiguration.production.issuer,callback:AuthConfiguration.production.callback),account:"client")
+        let flow = NativeEmailAuthentication(protocolClasses:[ForgottenClientProtocol.self])
+        let model = AuthenticationModel(api:AuthAPI(protocolClasses:[ForgottenClientProtocol.self]),store:store,nativeEmail:flow)
+        do { try await model.login(identifier:"fixture@example.test"); XCTFail("The refused page must not sign in") } catch {}
+        XCTAssertNil(model.account)
+        XCTAssertEqual(model.loginFailureStage, "authorization")
+        XCTAssertNil(try store.load(ClientRegistration.self,account:"client"), "Starting again registers a new client")
+    }
+
     func testEmailConsentTokenAndIdentityExposeHomeOnlyAfterConsent() async throws {
         let store = CredentialStore(service:"co.guduu.complete-login.tests." + UUID().uuidString)
         defer { try? store.remove(account:"client"); try? store.remove(account:"session") }

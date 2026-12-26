@@ -85,17 +85,17 @@ struct ScheduleCenter: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    header
                     if let notice { noticeRow(notice) }
                     radioSection
                     RoutineScheduleSection(model: model, language: language) { ask($0) }
                     mailSection
                     moreSection
                 }.frame(maxWidth: 900, alignment: .leading).padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                    .padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity)
+                    .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
             }
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink)
             .task { while !Task.isCancelled { await refresh(); try? await Task.sleep(for: .seconds(10)) } }
+            .pageOptions { options }
             .sheet(item: $draft) { RadioScheduleEditor(model: model, existing: $0.rule) }
             .sheet(isPresented: Binding(get: { episode != nil }, set: { if !$0 { episode = nil } })) {
                 NavigationStack { if let episode { RadioHistoryEpisode(model: model, id: episode) { self.episode = nil } } }
@@ -131,34 +131,24 @@ struct ScheduleCenter: View {
         if radio.schedules.count >= RadioSchedule.limit { limitReached = true } else { draft = Draft(rule: nil) }
     }
 
-    private var header: some View {
-        HStack {
-            PersonalSectionHeader(path: "schedules", title: t("Schedules"), subtitle: t("Choose when things start, or when they should be ready.") + "\n\n" + t("Runs in the cloud even when the app is closed. Completed episodes appear in Library. Ready-by times are targets, not guarantees."))
-            Spacer(minLength: 8)
-            GuDuuMenu {
-                Button { create() } label: { Label(t("Radio schedule"), systemImage: "waveform") }
-                    .disabled(!radio.connected).accessibilityIdentifier("schedule.new")
-                if model.routinesSupported {
-                    Button { ask(t("I want to set up a routine. Ask me what it should do, on which days and at what time, then show me the card to confirm.")) } label: {
-                        Label(t("Routine, with Main AI"), systemImage: "clock.arrow.circlepath")
-                    }.accessibilityIdentifier("schedule.new.routine")
-                }
-            } label: { Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                .buttonStyle(.plain).accessibilityLabel(t("New schedule")).accessibilityIdentifier("schedule.add")
-            GuDuuMenu {
-                Button { Task { await refresh() } } label: { Label(t("Refresh"), systemImage: "arrow.clockwise") }
-                Button { showConnection = true } label: { Label(t("Radio settings"), systemImage: "slider.horizontal.3") }
-            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                .buttonStyle(.plain).accessibilityLabel(t("Schedule options")).accessibilityIdentifier("schedule.options")
-        }
+    private var options: some View {
+        PageOptionsMenu(title: t("Schedules"), label: t("Schedule options"),
+                        help: t("Choose when things start, or when they should be ready.") + "\n\n" + t("Runs in the cloud even when the app is closed. Completed episodes appear in Library. Ready-by times are targets, not guarantees.")) {
+            Button { create() } label: { Label(t("Radio schedule"), systemImage: "plus") }
+                .disabled(!radio.connected).accessibilityIdentifier("schedule.new")
+            if model.routinesSupported {
+                Button { ask(t("I want to set up a routine. Ask me what it should do, on which days and at what time, then show me the card to confirm.")) } label: {
+                    Label(t("Routine, with Main AI"), systemImage: "plus")
+                }.accessibilityIdentifier("schedule.new.routine")
+            }
+            Button { Task { await refresh() } } label: { Label(t("Refresh"), systemImage: "arrow.clockwise") }
+            Button { showConnection = true } label: { Label(t("Radio settings"), systemImage: "slider.horizontal.3") }
+        }.accessibilityIdentifier("schedule.options")
     }
     private func noticeRow(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(text).foregroundStyle(TerminalTheme.error).accessibilityIdentifier("schedule.error")
-            Spacer(minLength: 0)
+        GuDuuNotice(text: text, boxed: true) {
             Button(t("Refresh")) { radio.clearScheduleNotice(); Task { await refresh() } }
-                .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
-        }.font(.system(size: 13))
+        }.accessibilityIdentifier("schedule.error")
     }
 
     @ViewBuilder private var radioSection: some View {
@@ -406,7 +396,7 @@ struct RadioScheduleEditor: View {
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } header: {
                     // Above the button, so the reason is read before the button that waits for it.
-                    if attempted, let error = radio.scheduleError { Text(error).font(.system(size: 13)).foregroundStyle(TerminalTheme.error).textCase(nil).accessibilityIdentifier("schedule.editor.error") }
+                    if attempted, let error = radio.scheduleError { GuDuuNotice(error).textCase(nil).accessibilityIdentifier("schedule.editor.error") }
                     else if let missing { Text(t(missing)).font(.system(size: 13)).textCase(nil).accessibilityIdentifier("schedule.missing") }
                 }
             }.scrollContentBackground(.hidden).background(TerminalTheme.background).scrollDismissesKeyboard(.interactively)

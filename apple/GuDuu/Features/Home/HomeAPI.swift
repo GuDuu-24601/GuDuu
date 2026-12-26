@@ -185,6 +185,8 @@ final class HomeAPI {
         if path == "/personal-ai/api/v1/chat" {
             request.setValue("keys-v1", forHTTPHeaderField: "X-GuDuu-Error-Format")
         }
+        // Signing out waits for this one; a server that is gone must not hold it for half a minute.
+        if path == "/_matrix/client/v3/pushers/set" { request.timeoutInterval = 8 }
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

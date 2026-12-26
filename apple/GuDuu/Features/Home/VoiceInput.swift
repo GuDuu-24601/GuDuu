@@ -353,7 +353,7 @@ struct VoiceComposerPanel: View {
                 Text(languageName + " · 60s").font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
             }
             if let issue = voice.issue {
-                Text(t(issue)).font(.system(size: 12)).foregroundStyle(TerminalTheme.error)
+                GuDuuNotice(t(issue))
                 if issue == "permission" {
                     Button(t("settings")) { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
                 }
@@ -382,9 +382,11 @@ struct VoiceHoldOverlay: View {
                         .frame(width: size.width - 48)
                         .position(x: size.width / 2, y: size.height * 0.35)
                 }
-                Circle().fill(Color(red: 0.58, green: 0.92, blue: 0.32))
+                Circle().fill(TerminalTheme.button)
                     .frame(width: size.width * 0.11, height: size.width * 0.11)
-                    .shadow(color: Color.green.opacity(0.55), radius: 14 + level * 12)
+                    .shadow(color: TerminalTheme.button.opacity(0.75), radius: 14 + level * 12)
+                    // The screen behind is always dimmed, so use the brighter blue made for dark surfaces.
+                    .environment(\.colorScheme, .dark)
                     .scaleEffect(reduceMotion ? 1 : 1 + level * 0.3)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: level)
                     .position(x: size.width / 2, y: size.height * 0.46)
@@ -540,7 +542,7 @@ struct VoiceHistoryCard: View {
                         CopyButton(value: content["co.guduu.transcript"].text, size: 14).padding(.vertical, -12).padding(.trailing, -14)
                     }
                 }
-                if failure { Text(AuthCopy.text("無法播放，請稍後重試。", language: AuthCopy.language)).font(.caption).foregroundStyle(TerminalTheme.error) }
+                if failure { GuDuuNotice(AuthCopy.text("無法播放，請稍後重試。", language: AuthCopy.language)) }
             }.padding(14).frame(maxWidth:280).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Duet.active ? Duet.radius : 12))
             if !own { Spacer(minLength:44) }
         }.onDisappear { generation = UUID(); loading = false; stop() }

@@ -4,13 +4,34 @@
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from .number_registry import NumberRegistry
 
 
-def main():
+# A refusal is printed as one line with what to check, not as a traceback.
+HINTS = {
+    'ACCOUNT_NOT_FOUND': 'no account has that --address on this server',
+    'NUMBER_NOT_IN_POOL': 'that number is not in this server\'s pool; install its signed batch with --input',
+    'NUMBER_TAKEN': 'another account already has that number',
+    'NUMBER_FROZEN': 'that number was taken off an account less than 90 days ago',
+    'REASON_REQUIRED': 'give --reason',
+}
+
+
+def main(argv=None):
+    try:
+        run(argv)
+    except ValueError as error:
+        hint = HINTS.get(str(error))
+        print('Refused: %s%s' % (error, ' (%s)' % hint if hint else ''), file=sys.stderr)
+        return 1
+    return 0
+
+
+def run(argv=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['initialize','legacy','issue','import','give','rebind'])
@@ -19,7 +40,7 @@ def main():
     parser.add_argument('--count',type=int,default=1000)
     parser.add_argument('--numbers', help='give: comma-separated numbers kept in the ledger')
     parser.add_argument('--address'); parser.add_argument('--number'); parser.add_argument('--reason')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.action == 'rebind':
         # Run on the node: optionally install the signed batch that holds the number, then
         # move the account to it. The old number is frozen for 90 days.
@@ -62,4 +83,4 @@ def main():
             Path(args.output).write_text(json.dumps(envelope))
     print('Number ledger operation completed')
 
-if __name__ == '__main__': main()
+if __name__ == '__main__': sys.exit(main())

@@ -104,7 +104,7 @@ struct MainAICapabilityCatalogView: View {
                 Text(AuthCopy.interface("Capabilities for this account. Opening a screen does not execute its operations; remote access still needs verification.", language: language)).font(.caption).foregroundStyle(.secondary)
                 TextField(AuthCopy.interface("Search capabilities", language: language), text:$query)
                 Button(AuthCopy.interface("MainAIControlViews.Check again", language: language)) { Task { await model.loadMainAICapabilities() } }.disabled(model.mainAICapabilitiesBusy)
-                if let error = model.mainAICapabilitiesError { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+                if let error = model.mainAICapabilitiesError { GuDuuNotice(error) }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(Array(rows.enumerated()),id: \.offset) { _, item in
@@ -151,7 +151,7 @@ struct HistoryRecallSettingsView: View {
                 if model.ai["history_recall"]["requires_review"].flag {
                     Text(AuthCopy.interface("Memory preferences changed, so historical recall stopped. Re-enabling excludes earlier history affected by this change.", language: language)).font(.caption)
                 }
-                if let error = model.goalWorkflowError { Text(error).font(.caption).foregroundStyle(TerminalTheme.error) }
+                if let error = model.goalWorkflowError { GuDuuNotice(error) }
             }.padding(16).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:12))
         }
     }

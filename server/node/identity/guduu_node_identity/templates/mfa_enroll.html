@@ -1,10 +1,10 @@
 {% extends "account_security_base.html" %}
-{% block title %}{{ t('mfa.title') }} | GuDuu OS{% endblock %}
+{% block title %}{{ t('mfa.title') }} | GuDuu{% endblock %}
 {% block content %}
 <h2 class="login-body-card-title">{{ t('mfa.begin') }}</h2>
 <p class="auth-description">{{ t('mfa.enrollHelp') }}</p>
 <h3>{{ t('mfa.scanTitle') }}</h3>
-<p>{{ email }} · GuDuu OS</p>
+<p>{{ email }} · GuDuu</p>
 <div class="auth-mfa-qr" id="mfa-qr" data-secret="{{ secret }}" data-account="{{ email }}" data-label="{{ t('mfa.qrLabel') }}"></div>
 <p id="mfa-qr-fallback" class="auth-note">{{ t('mfa.qrFallback') }}</p>
 <details class="auth-mfa-manual"><summary>{{ t('mfa.manual') }}</summary><code class="auth-address">{{ secret }}</code><p class="auth-note">{{ t('mfa.manualHelp') }}</p></details>

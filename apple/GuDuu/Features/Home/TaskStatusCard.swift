@@ -420,8 +420,8 @@ struct LiveTaskStatusCard: View {
                         .font(ChatCardFont.meta(13)).foregroundStyle(TerminalTheme.accent).buttonStyle(.plain)
                 }
             }
-            if let notice = controller.notice { Text(notice).font(.footnote).foregroundStyle(TerminalTheme.error).fixedSize(horizontal:false,vertical:true) }
-            if let operation = controller.operationNotice { Text(operation).font(ChatCardFont.body(14)).foregroundStyle(TerminalTheme.error) }
+            if let notice = controller.notice { GuDuuNotice(notice).fixedSize(horizontal:false,vertical:true) }
+            if let operation = controller.operationNotice { GuDuuNotice(operation) }
             if let support = controller.operationSupport ?? controller.supportCode {
                 GuDuuDisclosure(AuthCopy.text("問題詳情", language: AuthCopy.language)) { Text(support).font(ChatCardFont.meta(11, mono: true)).textSelection(.enabled) }.font(ChatCardFont.meta(13))
             }
@@ -491,7 +491,7 @@ struct LiveTaskStatusCard: View {
                         VStack(alignment:.leading,spacing:4) {
                             Text(step["title"].text).font(ChatCardFont.body(14))
                             Text(stepLabel(step["status"].text)).font(.footnote).foregroundStyle(.secondary)
-                            if !step["error_code"].text.isEmpty { Text(step["error_code"].text).font(.caption.monospaced()).foregroundStyle(TerminalTheme.error) }
+                            if !step["error_code"].text.isEmpty { GuDuuNotice(step["error_code"].text) }
                         }
                     }
                     ForEach(Array(value.execution["agent"]["remaining"].items.enumerated()),id:\.offset) { _, item in Text(AuthCopy.text("待處理：", language: AuthCopy.language) + item.text).font(.footnote) }
@@ -557,7 +557,7 @@ struct NativeTaskStartCard: View {
                 if notice.contains("TASK_MAIN_AI_NOT_JOINED") {
                     Text(AuthCopy.text("主 AI 尚未連接到此任務，任務沒有開始。連接恢復後可繼續原請求。", language: AuthCopy.language)).font(ChatCardFont.body(14)).lineSpacing(4).foregroundStyle(.secondary)
                     GuDuuDisclosure(AuthCopy.text("問題詳情", language: AuthCopy.language)) { Text(notice).font(ChatCardFont.meta(11, mono: true)).conversationText() }.font(ChatCardFont.meta(13))
-                } else { Text(notice).font(ChatCardFont.meta(13)).foregroundStyle(TerminalTheme.error).conversationText() }
+                } else { GuDuuNotice(notice).conversationText() }
             }
             if sent || model.taskStartNotices[turn.turnID] != nil {
                 Button(AuthCopy.text("核對並恢復原請求", language: AuthCopy.language)) { Task { await model.startTask(turnID:turn.turnID) } }.buttonStyle(TaskPrimaryActionStyle()).disabled(model.chatRunning)

@@ -75,7 +75,7 @@ struct NativeAuthorityHubView: View {
             }
 
             if let error = model.controlError {
-                Text(HomeCopy.text(error, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error)
+                GuDuuNotice(HomeCopy.text(error, language: language))
             }
             if serviceUnavailable {
                 Label(AuthCopy.interface("This feature isn't available on your node yet.", language: language), systemImage: "circle.slash")
@@ -324,7 +324,7 @@ struct ChannelManageBrokerForm: View {
                     Task { await review(operation, trimmed) }
                 }.disabled(trimmed.isEmpty || trimmed.count > 300)
             }
-            if let notice { Text(notice).font(.system(size: 11.5)).foregroundStyle(TerminalTheme.error) }
+            if let notice { GuDuuNotice(notice) }
         }
     }
 }
@@ -372,7 +372,7 @@ struct NativeChannelsSupervisorView: View {
             }
 
             if let error = model.controlError {
-                Text(HomeCopy.text(error, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error)
+                GuDuuNotice(HomeCopy.text(error, language: language))
             }
             if serviceUnavailable {
                 Label(AuthCopy.interface("This feature isn't available on your node yet.", language: language), systemImage: "circle.slash")
@@ -563,7 +563,7 @@ struct NativeChannelAuthoritySheet: View {
                             .font(.subheadline).foregroundStyle(subtle)
                     }
                     HeartbeatOverview(value: model.ai["goal_heartbeat"], language: language)
-                    if let error = model.controlError { Text(HomeCopy.text(error, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                    if let error = model.controlError { GuDuuNotice(HomeCopy.text(error, language: language)) }
                     if let notice = model.controlNotice { Text(HomeCopy.text(notice, language: language)).font(.footnote).foregroundStyle(TerminalTheme.accent) }
 
                     // Periodic Watch section

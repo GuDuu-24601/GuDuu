@@ -39,8 +39,10 @@ struct HomePreviewView: View {
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     #if DEBUG
     @State private var showConversations = ProcessInfo.processInfo.arguments.contains("--preview-sidebar")
+    @State private var showInvite = ProcessInfo.processInfo.arguments.contains("--preview-invite")
     #else
     @State private var showConversations = false
+    @State private var showInvite = false
     #endif
     @State private var previewDraft = ""
     @StateObject private var voice = VoiceInputModel()
@@ -48,6 +50,7 @@ struct HomePreviewView: View {
     @Environment(\.scenePhase) private var voiceScenePhase
     @State private var previewCLI = false
     @State private var showTerminal = false
+    @State private var keyboardShown = false
     @State private var manualMentionPicker = false
     @State private var showCommands = false
     @State private var expandedComposer = false
@@ -140,17 +143,17 @@ struct HomePreviewView: View {
                 }
                 primaryContent(safeInsets: geometry.safeAreaInsets)
                     .background(TerminalTheme.background)
-                    .accessibilityHidden((!isWide && showConversations) || (isWide && (!isHorizontal || sidebarCollapsed || showingWorkspace) && roomDirectory != nil))
+                    .accessibilityHidden((!isWide && showConversations) || (isWide && (!isHorizontal || sidebarCollapsed || showingWorkspace) && roomDirectory != nil && !workspacePage))
                     .overlay {
                         if isWide && isHorizontal && !sidebarCollapsed && showingWorkspace, let model {
                             HomeRoomDirectory(model: model, direct: false, showsWorkspaces: true, embedded: true,
                                 onOpen: { roomDirectory = nil }, searchQuery: $search,
                                 workspaceSelection: $selectedWorkspace, desk: true)
-                        } else if isWide && (!isHorizontal || sidebarCollapsed), let directory = roomDirectory, let model {
-                            HomeRoomDirectory(model:model, direct:directory == "direct", showsWorkspaces:directory == "workspaces", embedded:true, onOpen:{ roomDirectory = nil }, searchQuery:$search, workspaceSelection:$selectedWorkspace).id(directory)
+                        } else if isWide && (!isHorizontal || sidebarCollapsed) && !workspacePage, let directory = roomDirectory, let model {
+                            HomeRoomDirectory(model:model, direct:directory == "direct", embedded:true, onOpen:{ roomDirectory = nil }, searchQuery:$search).id(directory)
                                 .safeAreaInset(edge:.top, spacing:0) {
                                     HStack {
-                                        Text(directory == "workspaces" ? (AuthCopy.text("Workspace", language: language)) : text(directory == "direct" ? "Direct messages" : "Channels"))
+                                        Text(text(directory == "direct" ? "Direct messages" : "Channels"))
                                             .font(.system(size:24,weight:.semibold))
                                         Spacer()
                                         iconButton("xmark",label:"Close") { roomDirectory = nil }
@@ -188,6 +191,7 @@ struct HomePreviewView: View {
                 .onChange(of: isHorizontal) { _, value in horizontalLayout = value }
                 .onChange(of: isWide) { _, value in wideLayout = value; showConversations = false }
                 .onChange(of: model?.destination) { _, _ in
+                    if workspacePage, model?.selectedRoom != nil { roomDirectory = nil }
                     showCommands = false; voice.cancel(); voice.panel = false; quickVoice.cancel(); quickVoice.quickNotice = nil }
                 .onChange(of: voice.phase) { _, phase in
                     if phase == .review, model?.destination == voice.destination {
@@ -202,7 +206,7 @@ struct HomePreviewView: View {
                 // Keep moving bubble frames local to the gesture observer during scrolling.
                 .backgroundPreferenceValue(QuickMenuExclusions.self) { menuExclusions in
                     BlankAreaLongPress(exclusions: menuExclusions,
-                        enabled: !showCompanionSpace && !expandedComposer && !showHistory && !showConversations && !showProfile && !showAttachments && chatTool == nil && roomDirectory == nil && localPreviewURL == nil,
+                        enabled: !showCompanionSpace && !expandedComposer && !showHistory && !showConversations && !showProfile && !showAttachments && chatTool == nil && (roomDirectory == nil || workspacePage) && localPreviewURL == nil,
                         canBegin: { menuCenter == nil }) { point, phase in
                         switch phase {
                         case .began:
@@ -310,8 +314,8 @@ struct HomePreviewView: View {
         if QuickMenuLayout.settingActions.contains(tab) { settingsInitialPage = tab; settingsInitialFeature = nil; showProfile = true; return }
         if tab == "Settings" { settingsInitialPage = "Settings"; settingsInitialFeature = nil; showProfile = true; return }
         if tab == "History" { showHistory = true; return }
-        // The terminal opens as its own pop-up; the current page stays as it is.
-        if tab == "CLI" { togglePanel(false); showTerminal = true; return }
+        // Mac opens the terminal in its own window; iPhone and iPad show it as a page, like Feed.
+        if tab == "CLI", TerminalWindowHub.usesSeparateWindow { togglePanel(false); showTerminal = true; return }
         guard let model else { if tab == "CLI" { togglePanel(false); previewCLI = true } else if tab == "Main chat" { togglePanel(false); previewCLI = false } else { notice = true }; return }
         togglePanel(false)
         if tab == "Main chat" { Task { await model.openAI() } }
@@ -345,9 +349,24 @@ struct HomePreviewView: View {
         Dawn.desktop && roomDirectory == "workspaces" && model != nil
     }
 
+    /// The workspace is a page in the main area, like Feed, wherever no list column sits beside it.
+    private var workspacePage: Bool {
+        roomDirectory == "workspaces" && model != nil && (!wideLayout || !horizontalLayout || sidebarCollapsed)
+    }
+
+    private func showsTab(_ tab: String) -> Bool {
+        guard !workspacePage else { return false }
+        return model?.selectedTab == tab || (model == nil && tab == "CLI" && previewCLI)
+    }
+
+    private var terminalSelected: Bool { showsTab("CLI") || showTerminal || TerminalWindowHub.shared.windowOpen }
+
+    /// The main AI chat fills the page, so its composer and options apply.
+    private var showsMainAIChat: Bool { showsTab("Main chat") && model?.selectedRoom == nil }
+
     private var duetSelection: Int? {
         if duetMake { return 2 }
-        if tabletDirectory != nil { return nil }
+        if tabletDirectory != nil || (model == nil && previewCLI) { return nil }
         if model?.selectedTab == "Goals" { return 1 }
         return model == nil || model?.selectedTab == "Main chat" ? 0 : nil
     }
@@ -419,7 +438,7 @@ struct HomePreviewView: View {
     }
 
     private var paperWelcome: Bool {
-        guard Dawn.active else { return false }
+        guard Dawn.active, !workspacePage else { return false }
         guard let model else { return !previewCLI }
         return model.switchingThreadID == nil && model.selectedTab == "Main chat" && !hasConversation(model)
     }
@@ -429,7 +448,7 @@ struct HomePreviewView: View {
         if model == nil && ProcessInfo.processInfo.arguments.contains("--preview-skeleton") { return true }
         #endif
         guard let model else { return false }
-        guard DuetSkeleton.enabled, model.selectedTab == "Main chat", model.selectedRoom == nil else { return false }
+        guard DuetSkeleton.enabled, !workspacePage, model.selectedTab == "Main chat", model.selectedRoom == nil else { return false }
         return DuetSkeleton.needsHistory(
             switching: model.switchingThreadID != nil, loading: model.loading,
             hasContent: !model.turns.isEmpty || model.pending[model.destination] != nil ||
@@ -443,6 +462,9 @@ struct HomePreviewView: View {
                 DuetSkeleton(layout: .history, label: text("Loading…"))
                     .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24).clipped()
                     .accessibilityIdentifier("composer.loading")
+            } else if workspacePage, let model {
+                HomeRoomDirectory(model: model, direct: false, showsWorkspaces: true, embedded: true,
+                    onOpen: { roomDirectory = nil }, workspaceSelection: $selectedWorkspace, page: true)
             } else if let model, let target = model.switchingThreadID {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(model.ai["threads"].items.first { $0["id"].text == target }?["title"].text ?? "GuDuu")
@@ -513,9 +535,21 @@ struct HomePreviewView: View {
                 header.blocksQuickMenu().background { featheredGlass(top: true, safeInset: safeInsets.top) }.zIndex(20)
             }
         }
+        .showsPageOptions {
+            if showsMainAIChat {
+                iconButton("ellipsis", label: ChatToolsCopy.text("Chat options", language: language)) {
+                    composing = false; chatTool = "menu"
+                }.topBarControl()
+            }
+        } always: {
+            iconButton("square.and.arrow.up", label: AuthCopy.interface("Invite friends", language: language)) {
+                composing = false; showInvite = true
+            }.topBarControl().accessibilityIdentifier("home.invite")
+        }
+        .sheet(isPresented: $showInvite) { InviteFriendsSheet(number: model?.number ?? "") }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-            if (model == nil && !previewCLI) || model?.selectedTab == "Main chat" {
+            if (model == nil && !previewCLI) || showsTab("Main chat") {
                 if let model, let roomID = model.selectedRoom, let room = model.currentRoom, !room.encrypted {
                     let activeQ = ChannelMentionFormat.activeQuery(in: draft)
                     if manualMentionPicker || activeQ != nil {
@@ -550,7 +584,7 @@ struct HomePreviewView: View {
                         .padding(.horizontal, 18).padding(.top, 8).blocksQuickMenu()
                 }
             }
-            if Duet.active && (!horizontalLayout || sidebarCollapsed) && !composing && !voice.panel && !previewCLI {
+            if Duet.active && (!horizontalLayout || sidebarCollapsed) && !composing && !keyboardShown && !voice.panel {
                 DuetNavigation(language: language, vertical: false, selected: duetSelection, activate: duetTab)
                     .frame(maxWidth: 336).padding(.horizontal, 32).padding(.top, 6).padding(.bottom, 6)
                     .blocksQuickMenu()
@@ -558,7 +592,7 @@ struct HomePreviewView: View {
             }
             }.frame(maxWidth: wideLayout ? (Duet.active ? Duet.maxWidth : Dawn.desktop ? Dawn.column : 820) : .infinity).frame(maxWidth:.infinity)
             // The tab bar folds away with the keyboard instead of vanishing first, so the composer never drops.
-            .animation(.easeOut(duration: 0.25), value: composing)
+            .animation(.easeOut(duration: 0.25), value: composing || keyboardShown)
             .padding(.top, 6).background {
                 if voice.panel {
                     voicePanelBackdrop(safeInset: safeInsets.bottom)
@@ -568,6 +602,9 @@ struct HomePreviewView: View {
             }
         }
         .sheet(isPresented: $duetMake) { duetCreate }
+        .onChange(of: model?.selectedTab) { _, _ in if workspacePage { roomDirectory = nil } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .sheet(item: $nativePermissionRequest) { request in
             PhonePermissionIntroduction()
                 .onAppear { model?.acknowledgeNativePresentation(request) }
@@ -609,8 +646,8 @@ struct HomePreviewView: View {
                 else { HomeSocialView(model: model, mode: socialEntry ?? "search", onOpen: { socialEntry = nil; togglePanel(false) }) }
             }
         }
-        .sheet(isPresented:Binding(get:{ roomDirectory != nil && !wideLayout },set:{ if !$0 { roomDirectory = nil } })) {
-            if let model { HomeRoomDirectory(model:model, direct:roomDirectory == "direct", showsWorkspaces:roomDirectory == "workspaces") }
+        .sheet(isPresented:Binding(get:{ roomDirectory != nil && !wideLayout && !workspacePage },set:{ if !$0 { roomDirectory = nil } })) {
+            if let model { HomeRoomDirectory(model:model, direct:roomDirectory == "direct") }
         }
         .sheet(isPresented: Binding(get: { chatTool != nil }, set: { if !$0 { chatTool = nil } })) {
             if let model { AIChatTools(model: model, initialPage: chatTool ?? "menu") }
@@ -800,7 +837,7 @@ struct HomePreviewView: View {
             activity: companionActivity,
             stageWidth: Dawn.active ? 72 : width,
             size: Dawn.active ? 60 : 72,
-            onOpen: model?.selectedRoom == nil && (model == nil || model?.selectedTab == "Main chat") ? {
+            onOpen: showsMainAIChat || (model == nil && !previewCLI) ? {
                 composing = false
                 dismissQuickMenu()
                 showGoalWorkbench = true
@@ -815,16 +852,10 @@ struct HomePreviewView: View {
                         iconButton("line.3.horizontal", label: "Open conversations") { togglePanel(true) }.dawnCircle()
                     } else if sidebarCollapsed { sidebarToggle.dawnCircle() }
                     Spacer()
-                    if let model, model.selectedTab == "Main chat", model.selectedRoom == nil {
-                        iconButton("ellipsis", label: ChatToolsCopy.text("Chat options", language: language)) {
-                            composing = false; chatTool = "menu"
-                        }.dawnCircle()
-                    }
-                    iconButton("person", label: "Settings") { choose("Settings") }.dawnCircle()
                 }.padding(.horizontal, 16)
                 companionPortrait(width: 72).frame(width: 72, height: 72)
             }.frame(height: 82)
-        } else if Dawn.desktop && wideLayout, let model, model.selectedTab == "Main chat", model.selectedRoom == nil {
+        } else if Dawn.desktop && wideLayout, showsMainAIChat, let model {
             let current = model.switchingThreadID ?? model.ai["thread"].text
             let title = model.recentAIThreads.first { $0["id"].text == current }?["title"].text.nonempty
             HStack(spacing: 16) {
@@ -847,7 +878,7 @@ struct HomePreviewView: View {
                 HStack(spacing: 0) {
                     if !wideLayout { iconButton("line.3.horizontal", label: "Open conversations") { togglePanel(true) }.dawnCircle() }
                     Spacer()
-                    if let model, model.selectedTab == "Main chat", model.selectedRoom == nil {
+                    if showsMainAIChat {
                         iconButton("ellipsis", label: ChatToolsCopy.text("Chat options", language: language)) { composing = false; chatTool = "menu" }.dawnCircle()
                     }
                 }.padding(.horizontal, 14).zIndex(1)
@@ -919,7 +950,7 @@ struct HomePreviewView: View {
                 }
             }
             if model.attachmentBusy { TerminalActivity(command: "sync_attachment", label: text("Loading…")) }
-            if let error = model.attachmentError { Text(AttachmentCopy.text(error, language: language)).font(.caption).foregroundStyle(TerminalTheme.error) }
+            if let error = model.attachmentError { GuDuuNotice(AttachmentCopy.text(error, language: language)) }
             if let suggestion = model.replySuggestion, draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                dismissedSuggestion != model.ai["thread"].text + suggestion {
                 HStack(alignment: .center, spacing: 4) {
@@ -1210,16 +1241,15 @@ struct HomePreviewView: View {
                 }
             }
             if let error = model?.error {
-                Text(HomeCopy.text(error, language: language))
-                    .font(.footnote)
-                    .foregroundStyle(error == HomeModel.checkingDelivery ? TerminalTheme.secondary : TerminalTheme.error)
+                GuDuuNotice(text: HomeCopy.text(error, language: language),
+                            symbol: error == HomeModel.checkingDelivery ? "clock" : "exclamationmark.circle") { EmptyView() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).padding(.bottom, 6)
                     .accessibilityIdentifier("home.composer.error")
             }
             if let issue = quickVoice.quickNotice {
                 HStack(alignment: .top) {
-                    Text(voiceCopy(issue, language)).font(.system(size: 12)).foregroundStyle(TerminalTheme.error)
+                    GuDuuNotice(voiceCopy(issue, language))
                     Spacer(minLength: 4)
                     Button { quickVoice.quickNotice = nil } label: { TerminalControlIcon(symbol: "xmark") }
                         .accessibilityLabel(voiceCopy("close", language))
@@ -1319,14 +1349,14 @@ struct HomePreviewView: View {
                     navigationIcon(AuthCopy.text("Workspace", language: language),icon:"rectangle.3.group",selected:tabletDirectory == "workspaces",badge:model?.navigationBadge(direct:false) ?? .none) { composing = false; roomDirectory = "workspaces" }
                     navigationIcon("Direct chats",icon:"bubble.left.and.bubble.right",selected:tabletDirectory == "direct",badge:model?.navigationBadge(direct:true) ?? .none) { composing = false; roomDirectory = "direct" }
                     Rectangle().fill(line).frame(height:1).padding(.vertical, 8)
-                    navigationIcon("Feed",icon:"rectangle.on.rectangle",selected:model?.selectedTab == "Feed",available:model != nil) { choose("Feed") }
-                    navigationIcon("Ideas",icon:"lightbulb",selected:model?.selectedTab == "Ideas",available:model != nil) { choose("Ideas") }
+                    navigationIcon("Feed",icon:"rectangle.on.rectangle",selected:showsTab("Feed"),available:model != nil) { choose("Feed") }
+                    navigationIcon("Ideas",icon:"lightbulb",selected:showsTab("Ideas"),available:model != nil) { choose("Ideas") }
                     if !Duet.active || sidebarCollapsed {
-                        navigationIcon("Goals",icon:"checkmark.square",selected:model?.selectedTab == "Goals",available:model != nil) { choose("Goals") }
+                        navigationIcon("Goals",icon:"checkmark.square",selected:showsTab("Goals"),available:model != nil) { choose("Goals") }
                     }
-                    navigationIcon(AuthCopy.interface("ui.HomePreviewView.conditional.1", language: language),icon:"clock",selected:model?.selectedTab == "Schedules",available:model != nil) { choose("Schedules") }
-                    navigationIcon("Library",icon:"square.grid.2x2",selected:model?.selectedTab == "Library",available:model != nil) { choose("Library") }
-                    navigationIcon("CLI",icon:"apple.terminal",selected:showTerminal || TerminalWindowHub.shared.windowOpen) { choose("CLI") }
+                    navigationIcon(AuthCopy.interface("ui.HomePreviewView.conditional.1", language: language),icon:"clock",selected:showsTab("Schedules"),available:model != nil) { choose("Schedules") }
+                    navigationIcon("Library",icon:"square.grid.2x2",selected:showsTab("Library"),available:model != nil) { choose("Library") }
+                    navigationIcon("CLI",icon:"apple.terminal",selected: terminalSelected) { choose("CLI") }
                 }.padding(.horizontal, sidebarCollapsed ? 4 : 12).padding(.vertical, 16)
             }
             if ServerChoice.shared.server == nil {
@@ -1493,7 +1523,7 @@ struct HomePreviewView: View {
     private var conversationMainSection: AnyView {
         AnyView(VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 0) {
-                        menuRow("Main chat", icon: "bubble.left", selected: model == nil ? !previewCLI : (model?.selectedTab == "Main chat" && model?.showingMainChat == true)) { chooseMainChat() }
+                        menuRow("Main chat", icon: "bubble.left", selected: model == nil ? !previewCLI : (showsTab("Main chat") && model?.showingMainChat == true)) { chooseMainChat() }
                         // A new conversation joins the list under Main chat; the main one stays as it is.
                         iconButton("square.and.pencil", label: "New conversation") { startNewChat() }
                             .accessibilityIdentifier("sidebar.main.new")
@@ -1512,7 +1542,7 @@ struct HomePreviewView: View {
 
     private func sidebarThread(_ thread: NodeJSON, model: HomeModel) -> some View {
         menuRow(thread["title"].text.nonempty ?? "GuDuu", icon: "text.bubble",
-                selected: model.selectedTab == "Main chat" && model.selectedRoom == nil && model.ai["thread"].text == thread["id"].text) {
+                selected: showsMainAIChat && model.ai["thread"].text == thread["id"].text) {
             roomDirectory = nil; togglePanel(false)
             Task { await model.openAI(thread["id"].text) }
         }.modifier(ChatDeletionMenu(model: model, thread: thread["id"].text))
@@ -1521,12 +1551,12 @@ struct HomePreviewView: View {
     /// Same order as the iPad and Mac navigation.
     private var conversationToolsSection: AnyView {
         AnyView(VStack(alignment: .leading, spacing: 0) {
-                    menuRow("Feed", icon: "rectangle.on.rectangle", selected:model?.selectedTab == "Feed") { choose("Feed") }
-                    menuRow("Ideas", icon: "lightbulb", selected:model?.selectedTab == "Ideas") { choose("Ideas") }
-                    menuRow("Goals", icon: "checkmark.square", selected:model?.selectedTab == "Goals") { choose("Goals") }
-                    menuRow(AuthCopy.interface("ui.HomePreviewView.conditional.2", language: language), icon: "clock", selected:model?.selectedTab == "Schedules") { choose("Schedules") }
-                    menuRow("Library", icon: "square.grid.2x2", selected:model?.selectedTab == "Library") { choose("Library") }
-                    menuRow("CLI", icon: "apple.terminal", selected: showTerminal || TerminalWindowHub.shared.windowOpen) { choose("CLI") }
+                    menuRow("Feed", icon: "rectangle.on.rectangle", selected:showsTab("Feed")) { choose("Feed") }
+                    menuRow("Ideas", icon: "lightbulb", selected:showsTab("Ideas")) { choose("Ideas") }
+                    menuRow("Goals", icon: "checkmark.square", selected:showsTab("Goals")) { choose("Goals") }
+                    menuRow(AuthCopy.interface("ui.HomePreviewView.conditional.2", language: language), icon: "clock", selected:showsTab("Schedules")) { choose("Schedules") }
+                    menuRow("Library", icon: "square.grid.2x2", selected:showsTab("Library")) { choose("Library") }
+                    menuRow("CLI", icon: "apple.terminal", selected: terminalSelected) { choose("CLI") }
                     menuRow(AuthCopy.text("dictionary.HomePreviewView.1", language: AuthCopy.languages.contains(language) ? language : "en"), icon: "rectangle.3.group", selected: roomDirectory == "workspaces", available:model != nil,
                             badge: model?.hasInvitation(direct: false) == true ? .alert : .none) {
                         composing = false; roomDirectory = "workspaces"; togglePanel(false)
@@ -1680,7 +1710,7 @@ struct HomePreviewView: View {
         Text(title).font(.system(size: 11)).foregroundStyle(muted).padding(.horizontal, 12).padding(.top, 4)
     }
     private func sidebarRoom(_ room: HomeRoom, model: HomeModel, direct: Bool) -> some View {
-        menuRow(model.conversationTitle(room), icon: direct ? "bubble.left.and.bubble.right" : "number", selected: model.selectedRoom == room.id, avatarRoom: direct ? room : nil, badge: room.badge) { if !horizontalLayout { roomDirectory = nil }; model.openRoom(room.id); togglePanel(false) }
+        menuRow(model.conversationTitle(room), icon: direct ? "bubble.left.and.bubble.right" : "number", selected: model.selectedRoom == room.id && !workspacePage, avatarRoom: direct ? room : nil, badge: room.badge) { if !horizontalLayout { roomDirectory = nil }; model.openRoom(room.id); togglePanel(false) }
             .modifier(ChannelActionsMenu(model: model, room: room, pinned: roomPinned(room, model: model)) { togglePin(room, model: model) })
     }
     private func togglePanel(_ visible: Bool) {

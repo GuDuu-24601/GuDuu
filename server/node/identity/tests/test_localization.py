@@ -5,7 +5,7 @@ from helpers import Harness
 from guduu_node_identity.localization import MESSAGES
 
 
-@pytest.mark.parametrize('header,expected,title', [('zh-CN','zh-TW','建立你的 GuDuu OS 帳號'),('zh-Hant-HK','zh-TW','建立你的 GuDuu OS 帳號'),('ja-JP','ja','GuDuu OS アカウントを作成'),('ko-KR','ko','GuDuu OS 계정 만들기'),('de-DE','en','Create your GuDuu OS account')])
+@pytest.mark.parametrize('header,expected,title', [('zh-CN','zh-TW','建立你的 GuDuu 帳號'),('zh-Hant-HK','zh-TW','建立你的 GuDuu 帳號'),('ja-JP','ja','GuDuu アカウントを作成'),('ko-KR','ko','GuDuu 계정 만들기'),('de-DE','en','Create your GuDuu account')])
 def test_supported_browser_languages(header, expected, title):
     h = Harness()
     response = h.get('/signup', headers={'Accept-Language':header})

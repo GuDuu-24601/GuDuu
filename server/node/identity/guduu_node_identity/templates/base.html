@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>{% block title %}{{ t('創建帳戶') if signup else t('登錄') }} | GuDuu OS{% endblock %}</title>
+<title>{% block title %}{{ t('創建帳戶') if signup else t('登錄') }} | GuDuu{% endblock %}</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/guduu-icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
 <script src="{{ url_for('static', filename='language.js') }}" defer></script>
@@ -26,12 +26,12 @@
 </div>
 {% endif %}
 <header class="hfroute-header"><div class="header-main">
-  <a class="header-logo-link" href="{{ '/' if account_security else '/login' }}" aria-label="{{ t('GuDuu 首頁') }}"><img src="{{ node_brand_logo|default(url_for('static', filename='images/guduu-icon.svg'),true) }}" alt=""><span>{{ node_brand_name|default("GuDuu OS") }}</span></a>
+  <a class="header-logo-link" href="{{ '/' if account_security else '/login' }}" aria-label="{{ t('GuDuu 首頁') }}"><img src="{{ node_brand_logo|default(url_for('static', filename='images/guduu-icon.svg'),true) }}" alt=""><span>{{ node_brand_name|default("GuDuu") }}</span></a>
   {% if account_security %}<a href="/">{{ t('mfa.back') }}</a>{% endif %}
 </div></header>
 <main class="{{ layout }}-body"><div class="{{ layout }}-body-content">
   {% if not account_security %}<section class="{{ layout }}-body-message">
-    <h1 class="{{ layout }}-body-message-title">{% block headline %}{% if signup %}{{ t('從這裡') }}<br>{{ t('開始協作') }}{% else %}{{ t('歡迎回到') }}<br>{{ node_brand_name|default("GuDuu OS") }}{% endif %}{% endblock %}</h1>
+    <h1 class="{{ layout }}-body-message-title">{% block headline %}{% if signup %}{{ t('從這裡') }}<br>{{ t('開始協作') }}{% else %}{{ t('歡迎回到') }}<br>{{ node_brand_name|default("GuDuu") }}{% endif %}{% endblock %}</h1>
     <p class="{{ layout }}-body-message-subtitle">{% block subtitle %}{{ t('與你的團隊和 AI，一起交流、協作。') }}{% endblock %}</p>
   </section>{% endif %}
   <div class="{{ layout }}-body-action"><section class="{{ layout }}-body-card"><div class="{{ layout }}-body-card-content">

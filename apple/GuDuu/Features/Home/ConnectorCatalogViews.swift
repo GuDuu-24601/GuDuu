@@ -65,7 +65,7 @@ struct LiveConnectorCatalogView: View {
                         TerminalControlIcon(symbol: "arrow.clockwise")
                     }
                 }
-                if let error = model.controlError { Text(HomeCopy.text(error, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let error = model.controlError { GuDuuNotice(HomeCopy.text(error, language: language)) }
                 if let notice = model.controlNotice { Text(HomeCopy.text(notice, language: language)).font(.footnote).foregroundStyle(TerminalTheme.accent) }
 
                 HStack(spacing: 8) {

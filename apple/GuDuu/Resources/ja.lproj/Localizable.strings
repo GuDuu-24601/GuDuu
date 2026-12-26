@@ -114,7 +114,6 @@
 "terminal.local.choose_folder" = "フォルダを選択";
 "terminal.local.default_folder_use" = "プライベートワークスペースを使用";
 "terminal.local.model" = "モデル";
-"terminal.local.close" = "閉じる";
 "terminal.local.running" = "実行中";
 "terminal.local.stopped" = "停止中";
 "terminal.local.duplicate_window" = "GuDuu は別のウインドウで開いています。";
@@ -150,6 +149,7 @@
 "terminal.local.hide" = "隠す";
 "terminal.local.show_code" = "ペアリングコードを表示";
 "terminal.local.pair_heading" = "Mac のコーディングをここで続ける";
+"terminal.local.page_help" = "Mac の GuDuu Code をこのデバイスで続けられます。両方で同じ GuDuu アカウントと同じ Wi-Fi を使ってください。\n\nこのページを離れてもセッションは続きます。切断するには「切断」をタップします。";
 "terminal.local.pair_step1" = "Mac の GuDuu で CLI を開く";
 "terminal.local.pair_step2" = "「スマートフォンを接続」を選ぶ";
 "terminal.local.pair_step3" = "表示されたコードをスキャン";

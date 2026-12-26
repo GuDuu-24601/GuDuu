@@ -51,13 +51,16 @@ final class AuthAPI {
         return value.enabled
     }
 
-    func googleAvailable() async throws -> Bool {
+    /// The accounts this server accepts now; its sign-in page disables the others.
+    func socialProviders() async throws -> Set<OutsideAccount> {
         var request = URLRequest(url:configuration.origin.appendingPathComponent("identity/login"))
         request.setValue("text/html",forHTTPHeaderField:"Accept")
         let bytes = try await data(request)
         guard let html = String(data:bytes,encoding:.utf8) else { throw AuthFailure.invalidResponse }
         let page = try SwiftSoup.parse(html)
-        return try page.select("form[action$='/social/start/google'] button").array().contains { !$0.hasAttr("disabled") }
+        return Set(try OutsideAccount.allCases.filter { provider in
+            try page.select("form[action$='\(provider.startPath)'] button").array().contains { !$0.hasAttr("disabled") }
+        })
     }
 
     func metadata() async throws -> AuthMetadata {

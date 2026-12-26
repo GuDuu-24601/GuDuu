@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GUDUUOS INC.
 # SPDX-License-Identifier: AGPL-3.0-only
-"""全球版包：策略、SMTP 配置校驗、郵件內容與裝配。"""
+"""Global edition package: policy, SMTP file checks, mail content and wiring."""
 
 from __future__ import annotations
 

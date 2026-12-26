@@ -13,7 +13,7 @@
     "mas": {
       "consent": {
         "continue_to": "繼續前往 <span>%(client_name)s</span>？",
-        "this_will_setup": "使用此 GuDuu OS 帳號繼續前往 %(client_name)s（%(client_uri)s）。",
+        "this_will_setup": "使用此 GuDuu 帳號繼續前往 %(client_name)s（%(client_uri)s）。",
         "use_another_account": "使用其他帳號"
       },
       "login": {
@@ -27,17 +27,17 @@
       "tagline": "與你的團隊和 AI，一起交流、協作。",
       "welcome": "歡迎回到",
       "language": "語言",
-      "account": "GuDuu OS 帳號",
+      "account": "GuDuu 帳號",
       "login_error_title": "無法完成登入",
       "login_error_help": "登入流程可能已過期或中斷。請重新登入，系統會建立新的安全驗證流程。",
-      "login_restart": "重新登入 GuDuu OS",
+      "login_restart": "重新登入 GuDuu",
       "licenses_source": "授權與原始碼",
       "select_verified_account": "使用已驗證的帳號",
       "select_verified_help": "請繼續，以剛剛驗證的帳號完成登入。"
     },
     "app": {
-      "human_name": "GuDuu OS 帳號",
-      "name": "GuDuu OS"
+      "human_name": "GuDuu 帳號",
+      "name": "GuDuu"
     }
   },
   "ja": {
@@ -54,7 +54,7 @@
     "mas": {
       "consent": {
         "continue_to": "<span>%(client_name)s</span> に進みますか？",
-        "this_will_setup": "この GuDuu OS アカウントで %(client_name)s（%(client_uri)s）に進みます。",
+        "this_will_setup": "この GuDuu アカウントで %(client_name)s（%(client_uri)s）に進みます。",
         "use_another_account": "別のアカウントを使う"
       },
       "login": {
@@ -68,17 +68,17 @@
       "tagline": "チームや AI とつながり、協力しましょう。",
       "welcome": "おかえりなさい",
       "language": "言語",
-      "account": "GuDuu OS アカウント",
+      "account": "GuDuu アカウント",
       "login_error_title": "ログインを完了できませんでした",
       "login_error_help": "ログインの有効期限が切れたか、中断された可能性があります。もう一度ログインして、新しい安全な認証を開始してください。",
-      "login_restart": "GuDuu OS に再ログイン",
+      "login_restart": "GuDuu に再ログイン",
       "licenses_source": "ライセンスとソース",
       "select_verified_account": "確認済みアカウントを使用",
       "select_verified_help": "続行して、先ほど確認したアカウントでログインしてください。"
     },
     "app": {
-      "human_name": "GuDuu OS アカウント",
-      "name": "GuDuu OS"
+      "human_name": "GuDuu アカウント",
+      "name": "GuDuu"
     }
   },
   "ko": {
@@ -95,7 +95,7 @@
     "mas": {
       "consent": {
         "continue_to": "<span>%(client_name)s</span>로 계속하시겠습니까?",
-        "this_will_setup": "이 GuDuu OS 계정으로 %(client_name)s(%(client_uri)s)에 계속합니다.",
+        "this_will_setup": "이 GuDuu 계정으로 %(client_name)s(%(client_uri)s)에 계속합니다.",
         "use_another_account": "다른 계정 사용"
       },
       "login": {
@@ -109,17 +109,17 @@
       "tagline": "팀 및 AI와 소통하고 협업하세요.",
       "welcome": "다시 만나 반가워요",
       "language": "언어",
-      "account": "GuDuu OS 계정",
+      "account": "GuDuu 계정",
       "login_error_title": "로그인을 완료할 수 없습니다",
       "login_error_help": "로그인 과정이 만료되었거나 중단되었을 수 있습니다. 다시 로그인하여 새로운 보안 인증을 시작하세요.",
-      "login_restart": "GuDuu OS에 다시 로그인",
+      "login_restart": "GuDuu에 다시 로그인",
       "licenses_source": "라이선스 및 소스",
       "select_verified_account": "인증한 계정 사용",
       "select_verified_help": "계속하여 방금 인증한 계정으로 로그인하세요."
     },
     "app": {
-      "human_name": "GuDuu OS 계정",
-      "name": "GuDuu OS"
+      "human_name": "GuDuu 계정",
+      "name": "GuDuu"
     }
   },
   "en": {
@@ -128,21 +128,21 @@
       "tagline": "Connect and collaborate with your team and AI.",
       "welcome": "Welcome back to",
       "language": "Language",
-      "account": "GuDuu OS account",
+      "account": "GuDuu account",
       "login_error_title": "Unable to complete sign-in",
       "login_error_help": "The sign-in flow may have expired or been interrupted. Sign in again to start a new secure verification flow.",
-      "login_restart": "Sign in to GuDuu OS again",
+      "login_restart": "Sign in to GuDuu again",
       "licenses_source": "Licenses and source",
       "select_verified_account": "Use your verified account",
       "select_verified_help": "Continue to finish signing in with the account you just verified."
     },
     "app": {
-      "human_name": "GuDuu OS account",
-      "name": "GuDuu OS"
+      "human_name": "GuDuu account",
+      "name": "GuDuu"
     },
     "mas": {
       "consent": {
-        "this_will_setup": "Continue to %(client_name)s (%(client_uri)s) with this GuDuu OS account."
+        "this_will_setup": "Continue to %(client_name)s (%(client_uri)s) with this GuDuu account."
       }
     }
   }

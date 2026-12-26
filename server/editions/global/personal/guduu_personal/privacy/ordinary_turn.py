@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The user's own main-chat turn authorizes its routine platform steps.
 
-Owner decision (2026-12-10): asking an ordinary question must not raise a
+Asking an ordinary question must not raise a
 privacy card for every background step. While a foreground main-chat turn is
 running, these requests skip the per-request review:
 

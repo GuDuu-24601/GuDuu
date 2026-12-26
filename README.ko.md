@@ -12,6 +12,7 @@
 </picture>
 
 ![상태: 공개 베타](https://img.shields.io/badge/%EC%83%81%ED%83%9C-%EA%B3%B5%EA%B0%9C%20%EB%B2%A0%ED%83%80-7EDC9A?labelColor=2B2F36)
+[![TestFlight: 1.96.67 (147)](https://img.shields.io/badge/TestFlight-1.96.67%20%28147%29-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](https://testflight.apple.com/join/1FxhUgFM)
 [![macOS: 오픈 소스](https://img.shields.io/badge/macOS-%EC%98%A4%ED%94%88%20%EC%86%8C%EC%8A%A4-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#로드맵)
 [![iOS: 오픈 소스](https://img.shields.io/badge/iOS-%EC%98%A4%ED%94%88%20%EC%86%8C%EC%8A%A4-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#로드맵)
 [![Windows: 2027년 1월](https://img.shields.io/badge/Windows-2027%EB%85%84%201%EC%9B%94-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#로드맵)
@@ -39,6 +40,20 @@ Mac, iPhone, iPad 앱이 들어 있습니다. Windows와 Android 앱은 2027년 
 
 > **공개 베타.** [설치 프로그램](server/distro/private-node/README.md)으로 내 서버에서 GuDuu를 사용해 볼 수
 > 있습니다. 설치하려면 명령줄 사용 경험이 필요하고, 기능은 바뀔 수 있으니 백업해 두세요. [현재 상태](#현재-상태)를 확인하세요.
+
+## 앱 사용해 보기
+
+앱은 아직 App Store에 출시되지 않았습니다. iOS 17 이상의 iPhone 또는 iPad에서 테스트에 참여할 수 있습니다.
+
+**[TestFlight로 테스트 참여하기](https://testflight.apple.com/join/1FxhUgFM)** · 현재 테스트 버전: **1.96.67 (147)**
+
+1. App Store에서 Apple의 무료 TestFlight 앱을 설치한 다음 위 링크를 엽니다.
+2. 설치하기 전에 TestFlight에 표시된 GuDuu 버전이 **1.96.67 (147)** 인지 확인하세요.
+   "이전 빌드"에서 옛 버전을 선택하지 마세요.
+3. 옛 버전이 이미 설치되어 있다면 TestFlight에서 "업데이트"를 누르세요.
+
+참여 인원은 제한되며 각 버전은 90일 후 만료됩니다. 이 앱은 GuDuu 공식 앱입니다. 로그인 화면에서 내 서버를 선택하지 않으면
+공식 서비스를 사용하며, 이 저장소에 없는 일부 내용이 포함됩니다. Mac에서는 [소스에서 빌드](apple/README.md)하세요.
 
 ## 주요 기능
 

@@ -12,6 +12,7 @@
 </picture>
 
 ![状態: パブリックベータ](https://img.shields.io/badge/%E7%8A%B6%E6%85%8B-%E3%83%91%E3%83%96%E3%83%AA%E3%83%83%E3%82%AF%E3%83%99%E3%83%BC%E3%82%BF-7EDC9A?labelColor=2B2F36)
+[![TestFlight: 1.96.67 (147)](https://img.shields.io/badge/TestFlight-1.96.67%20%28147%29-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](https://testflight.apple.com/join/1FxhUgFM)
 [![macOS: 公開済み](https://img.shields.io/badge/macOS-%E5%85%AC%E9%96%8B%E6%B8%88%E3%81%BF-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#ロードマップ)
 [![iOS: 公開済み](https://img.shields.io/badge/iOS-%E5%85%AC%E9%96%8B%E6%B8%88%E3%81%BF-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#ロードマップ)
 [![Windows: 2027年1月](https://img.shields.io/badge/Windows-2027%E5%B9%B41%E6%9C%88-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#ロードマップ)
@@ -39,6 +40,20 @@ Mac、iPhone、iPad のアプリを収録しています。Windows と Android �
 
 > **パブリックベータ。** [インストーラー](server/distro/private-node/README.md)を使って、自分のサーバーで GuDuu を
 > 試せます。設定にはコマンドラインの経験が必要です。機能は今後変わることがあるため、バックアップを取ってください。[現在の状況](#現在の状況)をご覧ください。
+
+## アプリを試す
+
+アプリはまだ App Store で公開していません。iOS 17 以降の iPhone または iPad でテストに参加できます。
+
+**[TestFlight でテストに参加する](https://testflight.apple.com/join/1FxhUgFM)** · 現在のテストバージョン：**1.96.67 (147)**
+
+1. Apple の無料アプリ TestFlight を App Store からインストールし、上のリンクを開きます。
+2. インストールする前に、TestFlight で GuDuu のバージョンが **1.96.67 (147)** であることを確認してください。
+   「以前のビルド」から古いバージョンを選ばないでください。
+3. すでに古いバージョンが入っている場合は、TestFlight で「アップデート」をタップします。
+
+参加人数には上限があり、各バージョンは 90 日で期限切れになります。これは GuDuu の公式アプリです。ログイン画面で自分のサーバーを
+選ばない限り公式サービスを使い、このリポジトリにない部分も一部含まれます。Mac では[ソースからビルド](apple/README.md)してください。
 
 ## 主な機能
 

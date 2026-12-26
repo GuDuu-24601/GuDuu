@@ -2,7 +2,7 @@
 
 # GuDuu: Your Personal AI, on a Server You Control
 
-**[🌐 Website](https://www.guduu.co) · [Quick start](#quick-start) · [What is coming](#what-is-coming) · [Roadmap](#roadmap) · [Contact](CONTACT.md)**
+**[🌐 Website](https://www.guduu.co) · [📖 Install guide](docs/selfhost/guide.en.md) · [Quick start](#quick-start) · [What is coming](#what-is-coming) · [Roadmap](#roadmap) · [Contact](CONTACT.md)**
 
 English · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 

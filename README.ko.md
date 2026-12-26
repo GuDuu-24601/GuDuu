@@ -2,7 +2,7 @@
 
 # GuDuu: 내가 관리하는 서버에서 실행되는 나만의 개인 AI
 
-**[🌐 공식 웹사이트](https://www.guduu.co) · [빠른 시작](#빠른-시작) · [예정된 기능](#예정된-기능) · [로드맵](#로드맵) · [문의하기](CONTACT.md#한국어)**
+**[🌐 공식 웹사이트](https://www.guduu.co) · [📖 설치 안내](docs/selfhost/guide.ko.md) · [빠른 시작](#빠른-시작) · [예정된 기능](#예정된-기능) · [로드맵](#로드맵) · [문의하기](CONTACT.md#한국어)**
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · 한국어
 

@@ -95,7 +95,7 @@ struct CloudBrowserLiveCard: View {
             Text(status).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("cloudBrowser.status")
             if let picture { page(picture) }
             if mine { controls }
-            if !notice.isEmpty { Text(notice).font(.footnote).foregroundStyle(TerminalTheme.error) }
+            if !notice.isEmpty { GuDuuNotice(notice) }
         }
         .foregroundStyle(TerminalTheme.ink)
         .chatCard(legacyRadius: 16, legacyMaxWidth: 640)

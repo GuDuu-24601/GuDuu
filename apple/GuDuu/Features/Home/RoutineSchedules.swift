@@ -77,10 +77,10 @@ struct RoutineScheduleSection: View {
         if model.routinesSupported {
             VStack(alignment: .leading, spacing: 12) {
                 Text(copy("Routines")).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                if let error = model.routineError { Text(copy(error)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error).accessibilityIdentifier("routine.error") }
+                if let error = model.routineError { GuDuuNotice(copy(error)).accessibilityIdentifier("routine.error") }
                 let availability = model.routineState["value"]["availability"]
                 if !availability["state"].text.isEmpty, availability["state"].text != "available" {
-                    Text(copy("Routines cannot run: metered account usage is unavailable.")).font(.system(size: 13)).foregroundStyle(TerminalTheme.error)
+                    GuDuuNotice(copy("Routines cannot run: metered account usage is unavailable."))
                 }
                 if model.routineState == .null, model.routineError == nil { TerminalLoading(copy("Loading…")) }
                 if items.isEmpty, model.routineState != .null {

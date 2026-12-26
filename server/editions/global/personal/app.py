@@ -104,6 +104,7 @@ from guduu_personal.billing import apple_subscriptions
 from guduu_personal.accounts import node_mode
 from guduu_personal.accounts import node_provider
 from guduu_personal.accounts import operator_setup
+from guduu_personal.accounts import server_setup
 from platform_endpoint import approved_endpoint
 from guduu_personal.billing.weekly_usage import Journal
 from guduu_personal.billing.usage_transport import MeteredCall, ReservationQuotaDenied
@@ -634,6 +635,8 @@ def boundary():
         return
     if node_mode.SELF_HOSTED and operator_setup.allowed(request.path):
         return
+    if node_mode.SELF_HOSTED and request.path == server_setup.PATH:
+        return
     if WEEKLY_USAGE and request.path == usage_admin.PATH:
         return
     if WEEKLY_USAGE and request.path == "/personal-ai/internal/unified-accounting/v1":
@@ -766,6 +769,7 @@ chat = bind_chat(sys.modules[__name__])
 app.register_blueprint(create_chat_blueprint(chat))
 if node_mode.SELF_HOSTED:
     app.register_blueprint(operator_setup.blueprint(sys.modules[__name__]))
+    app.register_blueprint(server_setup.blueprint(sys.modules[__name__]))
 
 
 def provider_endpoint(provider):
@@ -777,6 +781,14 @@ def setup_link():
     if not node_mode.SELF_HOSTED:
         raise RuntimeError('The setup page exists only on a self-hosted node')
     print(operator_setup.create_link(ROOT, ORIGIN))
+
+
+def setup_code():
+    """Operator command on a self-hosted node: a single-use code that makes the account
+    entering it in the GuDuu App this server's administrator, plus the web setup link."""
+    if not node_mode.SELF_HOSTED:
+        raise RuntimeError('Server setup exists only on a self-hosted node')
+    print(json.dumps({"code": server_setup.create_code(ROOT), "link": operator_setup.create_link(ROOT, ORIGIN)}))
 
 
 if __name__ == "__main__":

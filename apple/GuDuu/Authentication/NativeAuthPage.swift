@@ -86,6 +86,9 @@ struct NativeAuthPage {
             if let source {
                 let presentation = try SwiftSoup.parse(source.outerHtml())
                 try presentation.select("h1, h2, button, input[type=submit]").remove()
+                // The display name step's only text outside the form is its description; the field label
+                // is shown with the field itself.
+                if isDisplayNameStep(url) { try presentation.select("form").remove() }
                 message = try presentation.text()
                 if message.hasPrefix(title) {
                     message = String(message.dropFirst(title.count)).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -121,7 +124,12 @@ struct NativeAuthPage {
                     hidden[name] = try input.attr("value")
                 } else if ["text", "email", "tel", "number", "", "checkbox"].contains(type) {
                     let inputID = try input.attr("id")
-                    let label = try form.select("label").array().first(where: { try $0.attr("for") == inputID })?.text() ?? name
+                    // MAS sets its own id on some inputs, so the label's "for" may not match: then use the
+                    // label in the same field box.
+                    let label = try form.select("label").array().first(where: { try $0.attr("for") == inputID })?.text()
+                        ?? [input.parent(), input.parent()?.parent()].compactMap { $0 }.lazy
+                            .compactMap { try? $0.select("label").first()?.text() }.first
+                        ?? name
                     let kind = type == "checkbox" ? "checkbox" : name == "code" ? (target.path == "/login/mfa" ? "mfa" : "code") : (name == "email" && !target.path.hasPrefix("/auth/")) ? "identifier" : "text"
                     fields.append(Field(name: name, label: label, kind: kind, value: try input.attr("value"), required: input.hasAttr("required"), readOnly: input.hasAttr("readonly")))
                 } else if type != "submit" { supported = false }

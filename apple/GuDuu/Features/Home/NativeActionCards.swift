@@ -332,7 +332,7 @@ struct NativeHarnessActionCard: View {
                         .disabled(model.ideasBusy || busy)
                 }
                 if let failureMessage {
-                    Text(HomeCopy.text(failureMessage, language: language)).font(ChatCardFont.caption).foregroundStyle(TerminalTheme.error)
+                    GuDuuNotice(HomeCopy.text(failureMessage, language: language))
                 }
                 if let summary = completedSummary {
                     Label(summary, systemImage: completedStatus == "verified" ? "checkmark.circle.fill" : "info.circle")

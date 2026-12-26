@@ -138,3 +138,46 @@ class HistoryTools(fixture.Recall):
             value=reader.tasks({})
         self.assertEqual(value['state'],'unavailable');self.assertEqual(value['items'],[])
         self.assertIn('recovery',value);self.assertNotIn('tasks',reader.results)
+
+
+class NumberTool(fixture.Recall):
+    def reader(self):
+        return HistoryTools.reader(self)
+
+    def test_number_is_always_offered_and_says_when_the_node_has_no_service(self):
+        import httpx as raw
+        with service.app.test_request_context():
+            self.assertIn('number_details', [t.name for t in self.reader().tools({})])
+
+        def absent(request):
+            raise raw.ConnectError('no service', request=request)
+        real = reads.httpx.Client
+        with patch.object(reads.httpx, 'Client', lambda **kw: real(transport=raw.MockTransport(absent), **kw)), \
+                service.app.test_request_context(headers={'Authorization': 'Bearer owner-token'}):
+            result = self.reader().number({})
+        self.assertEqual(result['state'], 'unavailable')
+        self.assertIn('not available on this server', result['recovery'])
+
+    def test_number_reads_with_the_owner_bearer_and_checks_the_answer(self):
+        import httpx as raw
+        seen = []
+
+        def answer(request):
+            seen.append(request)
+            return raw.Response(200, json={'number': '58213', 'changes': [
+                {'at': 1000, 'old': '61234', 'new': '58213', 'reason': 'Birthday gift'}]})
+        real = reads.httpx.Client
+        with patch.object(reads.httpx, 'Client', lambda **kw: real(transport=raw.MockTransport(answer), **kw)), \
+                service.app.test_request_context(headers={'Authorization': 'Bearer owner-token'}):
+            result = self.reader().number({})
+        self.assertEqual(seen[0].headers['Authorization'], 'Bearer owner-token')
+        self.assertEqual(str(seen[0].url), 'http://node-numbers-admin:8093/people/number')
+        self.assertEqual(result['state'], 'ok')
+        self.assertEqual(result['number'], '58213')
+        self.assertEqual(result['changes'], [{'at': 1000, 'old': '61234', 'new': '58213', 'reason': 'Birthday gift'}])
+
+        def broken(request):
+            return raw.Response(200, json={'number': 58213})
+        with patch.object(reads.httpx, 'Client', lambda **kw: real(transport=raw.MockTransport(broken), **kw)), \
+                service.app.test_request_context(headers={'Authorization': 'Bearer owner-token'}):
+            self.assertEqual(self.reader().number({})['state'], 'unavailable')

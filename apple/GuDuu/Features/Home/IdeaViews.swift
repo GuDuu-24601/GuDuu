@@ -36,7 +36,6 @@ struct PersonalIdeasPane: View {
         return GeometryReader { geometry in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    header
                     if !model.ideas.isEmpty || !search.isEmpty { searchField }
                     if !searching {
                         GuDuuSegmented(AuthCopy.interface("IdeaViews.Ideas", language: language), selection: $stage, options: [
@@ -56,10 +55,11 @@ struct PersonalIdeasPane: View {
                     } else if !failed { emptyState }
                     if stage == "inbox" && !searching && !waiting { starters }
                 }.frame(maxWidth: 900, alignment: .leading).padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                    .padding(.top, 20).padding(.bottom, 24).frame(maxWidth: .infinity)
+                    .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
             }
                 .background(TerminalTheme.background)
         }.foregroundStyle(TerminalTheme.ink)
+            .pageOptions { options }
             .task { await model.refreshIdeas(force: false) }
             .sheet(item: $selectedIdea, onDismiss: { let action = afterDetail; afterDetail = nil; action?() }) { detail($0) }
             .sheet(item: $editingIdea) { idea in
@@ -76,18 +76,15 @@ struct PersonalIdeasPane: View {
                 Button(AuthCopy.interface("OK", language: language)) { chatUnavailable = false }
             } message: { Text(AuthCopy.interface("It is still answering or sending. Try again when it finishes.", language: language)) }
     }
-    private var header: some View {
-        HStack(alignment: .top) {
-            PersonalSectionHeader(path: "ideas", title: AuthCopy.interface("IdeaViews.Ideas", language: language), subtitle: AuthCopy.interface("Keep a thought and explore its next step with GuDuu.", language: language) + "\n\n" + AuthCopy.interface("Use the plus button or a prompt below to explore an idea in chat.", language: language))
-            Spacer(minLength: 8)
+    private var options: some View {
+        PageOptionsMenu(title: AuthCopy.interface("IdeaViews.Ideas", language: language), label: AuthCopy.interface("Idea options", language: language),
+                        help: AuthCopy.interface("Keep a thought and explore its next step with GuDuu.", language: language) + "\n\n"
+                            + AuthCopy.interface("Use the menu at the top right or a prompt below to explore an idea in chat.", language: language)) {
             Button { openConversation(AuthCopy.interface("I want to create an idea. Ask what I want to explore, help shape it, and save the concrete idea.", language: language)) } label: {
-                Image(systemName: "plus").frame(width: 44, height: 44)
-            }.buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Create an idea in chat", language: language)).accessibilityIdentifier("ideas.create")
-            GuDuuMenu {
-                Button { Task { await model.refreshIdeas() } } label: { Label(AuthCopy.interface("Sync ideas", language: language), systemImage: "arrow.clockwise") }.disabled(model.ideasBusy)
-            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                .accessibilityLabel(AuthCopy.interface("Idea options", language: language)).accessibilityIdentifier("ideas.options")
-        }
+                Label(AuthCopy.interface("Create an idea in chat", language: language), systemImage: "plus")
+            }
+            Button { Task { await model.refreshIdeas() } } label: { Label(AuthCopy.interface("Sync ideas", language: language), systemImage: "arrow.clockwise") }.disabled(model.ideasBusy)
+        }.accessibilityIdentifier("ideas.options")
     }
     private var searchField: some View {
         HStack(spacing: 10) {
@@ -119,7 +116,7 @@ struct PersonalIdeasPane: View {
         } else if stage == "converted" {
             emptyMessage("flag", AuthCopy.interface("No converted ideas yet", language: language), AuthCopy.interface("Converted ideas stay here, with a link to their goal.", language: language))
         } else {
-            emptyMessage("lightbulb", AuthCopy.interface("An idea is worth keeping, even before it is ready.", language: language), AuthCopy.interface("Use the plus button or a prompt below to explore an idea in chat.", language: language))
+            emptyMessage("lightbulb", AuthCopy.interface("An idea is worth keeping, even before it is ready.", language: language), AuthCopy.interface("Use the menu at the top right or a prompt below to explore an idea in chat.", language: language))
         }
     }
     private func emptyMessage(_ symbol: String, _ title: String, _ detail: String) -> some View {
@@ -131,12 +128,9 @@ struct PersonalIdeasPane: View {
     }
     @ViewBuilder private var syncStatus: some View {
         if let message = model.ideasError ?? model.ideasNotice {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(HomeCopy.text(message, language: language)).foregroundStyle(TerminalTheme.error)
-                Spacer(minLength: 0)
-                Button(AuthCopy.interface("Retry sync", language: language)) { Task { await model.refreshIdeas() } }
-                    .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).disabled(model.ideasBusy)
-            }.font(.system(size: 13))
+            GuDuuNotice(text: HomeCopy.text(message, language: language), boxed: true) {
+                Button(AuthCopy.interface("Retry sync", language: language)) { Task { await model.refreshIdeas() } }.disabled(model.ideasBusy)
+            }
         }
     }
     private func ideaRow(_ idea: HomeIdea) -> some View {
@@ -314,7 +308,7 @@ struct IdeaTextEditor: View {
                 TextEditor(text: $text).font(.body).scrollContentBackground(.hidden).padding(8).frame(minHeight: 200)
                     .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("idea.editor.text")
                 Text("\(text.count) / 4000").font(.caption).foregroundStyle(.secondary)
-                if let error = model.ideasNotice ?? model.ideasError { Text(HomeCopy.text(error, language: language)).foregroundStyle(TerminalTheme.error) }
+                if let error = model.ideasNotice ?? model.ideasError { GuDuuNotice(HomeCopy.text(error, language: language)) }
             }.padding(24).background(TerminalTheme.background)
                 .guduuSheetBar(AuthCopy.interface("IdeaViews.Edit idea", language: language)) {
                     Button(AuthCopy.interface("IdeaViews.Cancel", language: language), action: close).buttonStyle(GuDuuBarButtonStyle(role: .cancel)).disabled(model.ideasBusy)

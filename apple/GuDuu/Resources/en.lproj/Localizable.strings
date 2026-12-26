@@ -116,7 +116,6 @@
 "terminal.local.choose_folder" = "Choose folder";
 "terminal.local.default_folder_use" = "Use private workspace";
 "terminal.local.model" = "Model";
-"terminal.local.close" = "Close";
 "terminal.local.running" = "Running";
 "terminal.local.stopped" = "Stopped";
 "terminal.local.duplicate_window" = "GuDuu is already open in another window.";
@@ -152,6 +151,7 @@
 "terminal.local.hide" = "Hide";
 "terminal.local.show_code" = "Show pairing code";
 "terminal.local.pair_heading" = "Continue your Mac coding here";
+"terminal.local.page_help" = "Continue GuDuu Code from your Mac on this device. Both need the same GuDuu account and the same Wi-Fi.\n\nLeaving this page keeps the session open. Use Disconnect to end the connection.";
 "terminal.local.pair_step1" = "On your Mac, open CLI in GuDuu";
 "terminal.local.pair_step2" = "Choose Connect phone";
 "terminal.local.pair_step3" = "Scan the code shown there";

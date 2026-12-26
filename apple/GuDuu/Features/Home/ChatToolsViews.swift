@@ -343,7 +343,7 @@ struct AIChatTools: View {
                             }.padding(14).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 8))
                         }
                     }
-                    if fileError { Text(t("Could not open file. Refresh and try again.")).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                    if fileError { GuDuuNotice(t("Could not open file. Refresh and try again.")) }
                 } else if page == "search" {
                     AuthComment { FeatureHelp(text: t("Search loaded messages only.")).font(.footnote).foregroundStyle(.secondary) }
                     TextField(t("Search chat"), text: $query).padding(14).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 8))
@@ -363,7 +363,7 @@ struct AIChatTools: View {
                         HStack { Text(t("Save")); Spacer(); Text("[ enter ↵ ]") }.font(.system(size: 14, design: .monospaced)).padding(16).foregroundStyle(TerminalTheme.buttonInk).background(TerminalTheme.button, in: RoundedRectangle(cornerRadius: 8))
                     }.disabled(model.chatRunning || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80)
                 }
-                if let error = model.error ?? model.aiError { Text(HomeCopy.text(error, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let error = model.error ?? model.aiError { GuDuuNotice(HomeCopy.text(error, language: language)) }
             }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent).modifier(AuthAppearance())
             .modifier(TerminalSheetNavigation(title: title, onBack: page != initialPage && page != "menu" ? { page = "menu"; query = "" } : nil))

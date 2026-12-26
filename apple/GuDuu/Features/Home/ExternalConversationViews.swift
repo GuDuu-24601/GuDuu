@@ -33,7 +33,7 @@ struct HomeExternalStart: View {
                 .buttonStyle(TerminalActionStyle(primary: true)).disabled(model.socialBusy || !valid)
                 .accessibilityIdentifier("external.start")
                 if let error = model.socialError {
-                    Text(AuthCopy.interface(error, language: language)).font(.footnote).foregroundStyle(TerminalTheme.error)
+                    GuDuuNotice(AuthCopy.interface(error, language: language))
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("external.error")
                 }
             }.padding(24)

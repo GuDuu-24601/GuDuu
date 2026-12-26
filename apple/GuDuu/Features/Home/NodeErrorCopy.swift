@@ -12,6 +12,7 @@ enum NodeErrorCopy {
         "FORBIDDEN": "access.denied",
         "CHANGED": "state.changed",
         "NOT_READY": "operation.pending",
+        "PRIVATE_PAIR_REQUIRED": "conversation.private_only",
         "NOT_FOUND": "resource.missing",
         "MEMORY_CONFLICT": "memory.conflict",
         "MEMORY_DUPLICATE": "memory.duplicate",

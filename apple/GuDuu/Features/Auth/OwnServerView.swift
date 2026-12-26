@@ -40,6 +40,8 @@ struct OwnServerView: View {
     @State private var busy = false
     @State private var failure: ServerProbe.Failure?
     @State private var candidate: ServerProbe.Candidate?
+    /// Which card is chosen in this sheet; the address field belongs to "Your own server".
+    @State private var picksOwn = ServerChoice.shared.server != nil
     @FocusState private var focused: Bool
     private var choice: ServerChoice { ServerChoice.shared }
     private func t(_ key: String) -> String { OwnServerCopy.text(key, language) }
@@ -61,14 +63,20 @@ struct OwnServerView: View {
 
     @ViewBuilder private var entry: some View {
         // GuDuu's own service first: the default most people keep.
-        option(selected: choice.server == nil, symbol: "cloud", title: t("officialNode"), detail: t("officialDetail")) {
-            if choice.server != nil {
+        option(selected: !picksOwn, symbol: "cloud", title: t("officialNode"), detail: t("officialDetail"),
+               identifier: "ownServer.pickOfficial", choose: { picksOwn = false; failure = nil; focused = false }) {
+            if choice.server != nil && !picksOwn {
                 Button(t("switch")) { choice.useOfficial(); dismiss() }
                     .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("ownServer.official")
             }
         }
-        option(selected: choice.server != nil, symbol: "server.rack", title: t("title"),
-               detail: choice.server.map { t("inUse") + " · " + $0.name } ?? t("ownDetail")) { EmptyView() }
+        option(selected: picksOwn, symbol: "server.rack", title: t("title"),
+               detail: choice.server.map { t("inUse") + " · " + $0.name } ?? t("ownDetail"),
+               identifier: "ownServer.pickOwn", choose: { picksOwn = true; focused = true }) { EmptyView() }
+        if picksOwn { ownAddress }
+    }
+
+    @ViewBuilder private var ownAddress: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t(choice.server == nil ? "address" : "otherAddress")).font(.system(size: 13, weight: .medium))
             TextField("192.168.1.20", text: $address)
@@ -82,9 +90,8 @@ struct OwnServerView: View {
             Text(t("addressHelp")).font(.system(size: 12)).foregroundStyle(TerminalTheme.secondary)
         }
         if let failure {
-            Label(t("error." + String(describing: failure)), systemImage: "exclamationmark.circle")
-                .font(.system(size: 14)).foregroundStyle(TerminalTheme.error)
-                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("ownServer.error")
+            GuDuuNotice(t("error." + String(describing: failure)))
+                .accessibilityIdentifier("ownServer.error")
         }
         Button { connect() } label: {
             Group { if busy { TerminalLoading(color: TerminalTheme.buttonInk) } else { Text(t("connect")) } }
@@ -131,8 +138,9 @@ struct OwnServerView: View {
         }
     }
 
-    /// One server choice: the current one is outlined and checked.
+    /// One server choice: tapping it chooses it; the chosen one is outlined and checked.
     private func option<Trailing: View>(selected: Bool, symbol: String, title: String, detail: String,
+                                        identifier: String, choose: @escaping () -> Void,
                                         @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 18, weight: .medium))
@@ -148,8 +156,13 @@ struct OwnServerView: View {
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? TerminalTheme.accent : TerminalTheme.border, lineWidth: selected ? 1.5 : 1))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { choose() } }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { choose() }
+        .accessibilityIdentifier(identifier)
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -199,7 +212,7 @@ enum OwnServerCopy {
         "compareHelp": "This server uses its own certificate. Compare it with the fingerprint shown when installation finished; continue only if every part matches.",
         "mismatch": "If they differ, someone may be impersonating your server. Do not continue.",
         "publicCertificate": "This server uses a publicly trusted certificate.",
-        "separate": "Accounts on this server are separate from GuDuu accounts; you'll sign in again after switching. The server's administrator sets its model and API on the server.",
+        "separate": "Accounts on this server are separate from GuDuu accounts; you'll sign in again after switching. After signing in, the server's administrator sets its model in Server settings.",
         "trust": "Fingerprint matches — trust and use",
         "use": "Use this server",
         "back": "Back",

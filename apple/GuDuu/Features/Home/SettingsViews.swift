@@ -24,7 +24,7 @@ struct HomeSubscriptionDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if snapshot.sandbox { Text(AuthCopy.interface("inline.SettingsViews.Test plan · not a live bill", language: language)).foregroundStyle(TerminalTheme.accent) }
-            if stale { Text(AuthCopy.interface("Disconnected · last confirmed information", language: language)).foregroundStyle(TerminalTheme.error) }
+            if stale { GuDuuNotice(AuthCopy.interface("Disconnected · last confirmed information", language: language)) }
             switch snapshot.status {
             case "active":
                 Text(AuthCopy.interface("inline.SettingsViews.Current plan", language: language) + (snapshot.plan.isEmpty ? "" : " · " + snapshot.plan.uppercased()))
@@ -72,6 +72,9 @@ struct HomeSettingsView: View {
     @State private var replayTour = false
     @State private var membershipPresented = false
     @State private var confirmSignOut = false
+    @State private var serverSetup: ServerSetupModel?
+    /// The administrator's settings of the user's own server (owner decision 2026-12-26).
+    private var serverPage: String { ServerSetupCopy.text("title", language) }
     private var subtle: Color { TerminalTheme.ink.opacity(0.50) }
     private func sidebarLimitControl(_ title: String, value: Binding<Int>) -> some View {
         GuDuuStepper(title, value: value, in: 1...20).padding(18)
@@ -98,10 +101,14 @@ struct HomeSettingsView: View {
                     }.buttonStyle(TerminalControlStyle()).padding(24)
                     if Dawn.active && !Duet.active { DawnHorizon().padding(.horizontal, 24) } else { Divider().opacity(0.4) }
                     if chatEntryFailed {
-                        Text(AuthCopy.interface("ui.SettingsViews.conditional.1", language: language))
-                            .font(.footnote).foregroundStyle(TerminalTheme.error).padding(.horizontal, 24)
+                        GuDuuNotice(AuthCopy.interface("ui.SettingsViews.conditional.1", language: language)).padding(.horizontal, 24)
                     }
-                    if page == "Plan" {
+                    if page == serverPage, let model, ownServer != nil {
+                        ScrollView {
+                            serverSettings(model: model).frame(maxWidth: 800, alignment: .leading)
+                                .frame(maxWidth: .infinity).padding(24)
+                        }
+                    } else if page == "Plan" {
                         if ownServer == nil { HomeMembershipView(model: model, language: language, embedded: true) }
                         else { ScrollView { ownServerCard.padding(24) } }
                     } else if page == "Account", let model {
@@ -161,6 +168,7 @@ struct HomeSettingsView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     navigationItem("Account", "person.crop.circle", enabled: model != nil) { page = "Account" }
                     if ownServer == nil { navigationItem("Plan", "chart.bar") { page = "Plan" } }
+                    else { navigationItem(serverPage, "server.rack", enabled: model != nil) { page = serverPage } }
                     Divider().padding(.vertical, 12)
                     navigationItem("GuDuu AI", "sparkle", enabled: model != nil) { page = "GuDuu AI" }
                     navigationItem("Channels", "list.bullet.clipboard", enabled: model != nil) { page = "Channels" }
@@ -225,6 +233,10 @@ struct HomeSettingsView: View {
         else if page == "Language" { return AnyView(languageSettings()) }
         return AnyView(EmptyView())
     }
+    private func serverSettings(model: HomeModel) -> some View {
+        let setup = serverSetup ?? ServerSetupModel(api: model.api)
+        return ServerSetupView(setup: setup).onAppear { if serverSetup == nil { serverSetup = setup } }
+    }
     private func membershipSettings() -> some View {
         VStack(alignment: .leading, spacing: 20) {
                         HomeMembershipView(model: model, language: language, embedded: true)
@@ -233,7 +245,7 @@ struct HomeSettingsView: View {
     private func settingsOverview() -> some View {
         VStack(alignment: .leading, spacing: 20) {
                         if ownServer == nil { Button { page = "Plan" } label: { planCard }.buttonStyle(.plain) }
-                        else { ownServerCard }
+                        else { Button { if model != nil { page = serverPage } } label: { ownServerCard }.buttonStyle(.plain) }
                         ViewThatFits(in: .horizontal) {
                             if Dawn.desktop {
                                 HStack(alignment: .top, spacing: 22) {
@@ -458,6 +470,10 @@ struct HomeSettingsView: View {
                 .font(.system(size: 14, weight: .medium))
             Text(AuthCopy.interface("This server's administrator chose the AI model. GuDuu plans and credits do not apply here.", language: language))
                 .font(.system(size: 13)).foregroundStyle(subtle).fixedSize(horizontal: false, vertical: true)
+            if model != nil {
+                HStack { Text(serverPage); Spacer(); Image(systemName: "chevron.right") }
+                    .font(.system(size: 12)).foregroundStyle(TerminalTheme.accent).padding(.top, 4)
+            }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .dawnCard(legacyRadius: 10, legacyOpacity: 0.55)
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.ink.opacity(Dawn.active ? 0 : 0.13), lineWidth: 0.75))

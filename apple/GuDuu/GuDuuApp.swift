@@ -32,13 +32,28 @@ struct GuDuuApp: App {
                     "daily_claim": .object(["claims_enabled": .bool(false), "reason": .string("unavailable"), "rules": .object(["daily_claim": .number(ProcessInfo.processInfo.arguments.contains("--preview-updated-rules") ? 30 : 40), "balance_cap": .number(ProcessInfo.processInfo.arguments.contains("--preview-updated-rules") ? 120 : 100)])])
                 ]))
             } else if ProcessInfo.processInfo.arguments.contains("--preview-chat-cards") {
-                ChatCardsPreview()
+                ChatCardsPreview().overlay {
+                    if ProcessInfo.processInfo.arguments.contains("--offline-notice") {
+                        ConnectionNotice(server: "192.168.1.20", busy: false, onClose: {}, onSwitch: {}) {}
+                            .padding(.horizontal, 16).padding(.top, 88).frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--voice-hold") {
+                        VoiceHoldPreview(action: ProcessInfo.processInfo.arguments.dropFirst(index + 1).first ?? "")
+                    }
+                }
+            } else if ProcessInfo.processInfo.arguments.contains("--preview-recovery") {
+                // --own shows a removed self-hosted server; without it, GuDuu's own service.
+                TerminalLoginView(onContinue: { _ in }, recovery: SignInRecovery(
+                    server: ProcessInfo.processInfo.arguments.contains("--own") ? "192.168.1.20" : nil,
+                    errorKey: "auth.error.network", busy: false) {})
             } else if ProcessInfo.processInfo.arguments.contains("--preview-mcp") {
                 MCPServersPreview()
             } else if ProcessInfo.processInfo.arguments.contains("--preview-connectors") {
                 HomeSettingsView(model: nil, initialPage: ProcessInfo.processInfo.arguments.contains("--skills") ? "Skills" : "Connectors")
             } else if ProcessInfo.processInfo.arguments.contains("--preview-ai-data") {
                 AIDataNoticeView(language: AuthCopy.language, agree: { false })
+            } else if ProcessInfo.processInfo.arguments.contains("--preview-goal-reminders") {
+                GoalReminderPreview()
             } else if ProcessInfo.processInfo.arguments.contains("--preview-permissions") {
                 PhonePermissionIntroduction()
             } else if ProcessInfo.processInfo.arguments.contains("--preview-social") {
@@ -52,7 +67,7 @@ struct GuDuuApp: App {
             } else if ProcessInfo.processInfo.arguments.contains("--preview-sage-login") {
                 SageLoginPreview(isDark: ProcessInfo.processInfo.arguments.contains("--sage-dark"), isOcean: ProcessInfo.processInfo.arguments.contains("--ocean"))
             } else if ProcessInfo.processInfo.arguments.contains("--preview-terminal-login") {
-                TerminalLoginView()
+                TerminalLoginView(providers: ProcessInfo.processInfo.arguments.contains("--apple") ? [.google, .apple] : [.google])
             } else if ProcessInfo.processInfo.arguments.contains("--preview-dawn-reader") {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Dawn.sectionGap) {

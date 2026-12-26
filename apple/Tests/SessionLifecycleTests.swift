@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 GUDUUOS INC.
 // SPDX-License-Identifier: AGPL-3.0-only
 import XCTest
+import os
 @testable import GuDuu
 
 class SessionProtocol: URLProtocol, @unchecked Sendable {
@@ -187,8 +188,19 @@ extension SessionLifecycleTests {
 
     func testServiceFailureCannotReportConnected() async {
         let monitor = ServiceConnection(api: AuthAPI(protocolClasses: [NodeDeniedProtocol.self]))
+        monitor.retryDelay = .milliseconds(1)
         await monitor.check()
         XCTAssertEqual(monitor.phase, .offline)
+    }
+
+    func testOneDroppedAnswerDoesNotLookOffline() async {
+        OneDropProtocol.dropped.withLock { $0 = false }
+        let monitor = ServiceConnection(api: AuthAPI(protocolClasses: [OneDropProtocol.self]))
+        monitor.retryDelay = .milliseconds(1)
+        monitor.phase = .connected
+        await monitor.check()
+        XCTAssertTrue(OneDropProtocol.dropped.withLock { $0 })
+        XCTAssertEqual(monitor.phase, .connected)
     }
 
     func testPreviewNeverProbesOrInventsAConnection() async {
@@ -197,7 +209,7 @@ extension SessionLifecycleTests {
         XCTAssertEqual(monitor.phase, .unchecked)
     }
 
-    func testColdStartOutageShowsRecoveryInsteadOfLoginAndCanRestore() async throws {
+    func testColdStartOutageKeepsTheSignInAndCanRestore() async throws {
         let store = isolatedStore()
         ToggleOutageProtocol.setOutage(true)
         defer { try? store.remove(account: "session"); ToggleOutageProtocol.setOutage(false) }
@@ -210,6 +222,63 @@ extension SessionLifecycleTests {
         await model.restore()
         XCTAssertFalse(model.shouldShowSessionRecovery)
         XCTAssertEqual(model.account?.userID, "@fixture:example.test")
+    }
+
+    /// A removed own server must name itself and suggest another one; GuDuu's service only waits.
+    @MainActor func testRecoveryOnTheSignInPageNamesTheServer() {
+        let own = SignInRecovery(server: "192.168.1.20", errorKey: "auth.error.network", busy: false) {}
+        XCTAssertEqual(own.title("zh-Hant"), "連不上 192.168.1.20")
+        XCTAssertTrue(own.detail("zh-Hant").contains("切換"))
+        let official = SignInRecovery(server: nil, errorKey: "auth.error.server", busy: false) {}
+        XCTAssertEqual(official.title("en"), "Can’t reach GuDuu")
+        XCTAssertFalse(official.detail("en").contains("removed"))
+        XCTAssertEqual(SignInRecovery(server: nil, errorKey: nil, busy: true) {}.title("en"), "Still connecting to GuDuu")
+    }
+
+    func testNewMessagesStartAfterWhatWasAlreadyLast() {
+        let seen = ConversationArrivals(destination: "ai:a", ids: ["1", "2"])
+        XCTAssertEqual(ConversationArrivals(destination: "ai:a", ids: ["1", "2", "3", "4"]).firstNew(since: seen), "3")
+        XCTAssertNil(ConversationArrivals(destination: "ai:a", ids: ["0", "1", "2"]).firstNew(since: seen), "Older history is not new")
+        XCTAssertNil(ConversationArrivals(destination: "ai:b", ids: ["1", "2", "3"]).firstNew(since: seen), "Another conversation")
+        XCTAssertNil(seen.firstNew(since: ConversationArrivals(destination: "ai:a", ids: [])), "The first load is not new")
+    }
+
+    @MainActor func testTheEndOfAConversationCountsTheHeader() {
+        // Measured at the very bottom on an iPhone with the header and composer in place.
+        XCTAssertTrue(ConversationScrollTracking.reachesEnd(offset: 3548, container: 564, top: 144, content: 4272))
+        XCTAssertFalse(ConversationScrollTracking.reachesEnd(offset: 3300, container: 564, top: 144, content: 4272))
+    }
+
+    @MainActor func testOnboardingFitsShortWindowsAndKeepsItsButtonOffTheEdge() {
+        XCTAssertEqual(OnboardingMetrics.scale(CGSize(width: 402, height: 700)), 1)
+        XCTAssertEqual(OnboardingMetrics.scale(CGSize(width: 1330, height: 900)), 1.3)
+        XCTAssertEqual(OnboardingMetrics.scale(CGSize(width: 800, height: 480)), 0.8, accuracy: 0.001)
+        XCTAssertEqual(OnboardingMetrics.bottomMargin(width: 1330, safeArea: 0), 44)
+        XCTAssertEqual(OnboardingMetrics.bottomMargin(width: 402, safeArea: 34), 0)
+        // The Back button is 36 pt tall in a 28 pt row, so a sheet without a safe area needs room above it.
+        XCTAssertEqual(OnboardingMetrics.topMargin(safeArea: 0), 16)
+        XCTAssertEqual(OnboardingMetrics.topMargin(safeArea: 59), 0)
+    }
+
+    @MainActor func testReplyStepsFollowReportedWork() throws {
+        func turn(_ json: String) throws -> NodeJSON { try JSONDecoder().decode(NodeJSON.self, from: Data(json.utf8)) }
+        XCTAssertEqual(ReplyStep(turn: try turn(#"{"status":"pending"}"#)), .thinking)
+        XCTAssertEqual(ReplyStep(turn: try turn(#"{"attachments":[{"id":"a"}]}"#)), .files(1))
+        let making = ReplyStep(turn: try turn(#"{"generation_progress":{"phase":"generating","completed":1,"total":4}}"#))
+        XCTAssertEqual(making.label("en"), "Writing the file, part 2 of 4")
+        XCTAssertEqual(ReplyStep.making(done: 4, total: 4).label("en"), "Writing the file, part 4 of 4")
+
+        let log = ReplyProgressLog(), start = Date(timeIntervalSince1970: 1000)
+        log.note(.sending, for: "sent", at: start)
+        log.note(.making(done: 0, total: 4), for: "sent", at: start.addingTimeInterval(3))
+        log.note(.making(done: 1, total: 4), for: "sent", at: start.addingTimeInterval(9))
+        XCTAssertEqual(log.entries["sent"]?.count, 2, "A new count is the same step")
+        XCTAssertEqual(log.entries["sent"]?.last?.started, start.addingTimeInterval(3))
+        XCTAssertEqual(log.start("sent"), start)
+        log.note(.thinking, for: "elsewhere", at: start)
+        XCTAssertNil(log.start("elsewhere"), "No time for a message sent from another device")
+        XCTAssertEqual(ReplyProgressLog.duration(217, language: "zh-Hant"), "3 分 37 秒")
+        XCTAssertEqual(ReplyProgressLog.duration(9, language: "en"), "9 s")
     }
 
     func testTransientOutagePreservesAlreadyVerifiedHomeSession() async throws {
@@ -249,6 +318,7 @@ private final class DelayedConnectionProtocol: URLProtocol, @unchecked Sendable 
 extension SessionLifecycleTests {
     func testBackgroundProbeKeepsVerifiedColorUntilFailure() async throws {
         let monitor = ServiceConnection(api: AuthAPI(protocolClasses: [DelayedConnectionProtocol.self]))
+        monitor.retryDelay = .milliseconds(1)
         monitor.phase = .connected
         let pending = Task { await monitor.check() }
         try await Task.sleep(for: .milliseconds(50))
@@ -365,5 +435,22 @@ extension RefreshScheduleTests {
     func testFailedRefreshRetryBackoffIsBounded() {
         XCTAssertEqual([1, 2, 3, 4, 5, 6, 50].map(AuthenticationModel.refreshRetryDelay(failures:)), [5, 10, 20, 40, 60, 60, 60])
         XCTAssertEqual(AuthenticationModel.refreshRetryDelay(failures: 0), 5)
+    }
+}
+
+/// Fails the first request, then answers like a healthy server.
+final class OneDropProtocol: URLProtocol, @unchecked Sendable {
+    static let dropped = OSAllocatedUnfairLock(initialState: false)
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        if !Self.dropped.withLock({ old in defer { old = true }; return old }) {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut)); return
+        }
+        let body = #"{"issuer":"https://app.guduu.co/auth/","authorization_endpoint":"https://app.guduu.co/auth/authorize","token_endpoint":"https://app.guduu.co/auth/oauth2/token","registration_endpoint":"https://app.guduu.co/auth/oauth2/registration","revocation_endpoint":"https://app.guduu.co/auth/oauth2/revoke","code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"]}"#
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

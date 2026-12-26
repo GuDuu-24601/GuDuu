@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The model provider a self-hosted node's operator configured for every account.
 
-Owner decision (2026-12-24): on a self-hosted node the API is chosen when the node is
-installed or later on its setup page, never in the App. Accounts without their own
-legacy custom settings use this node provider. The key is sealed with the node's data
-key, never returned, and only the operator's setup page can change it.
+On a self-hosted node the API is chosen by the
+server's administrator, in the App's server settings (server_setup) or on the setup page;
+ordinary members never choose one. Accounts without their own legacy custom settings use
+this node provider. The key is sealed with the node's data key and never returned.
 """
 import hashlib
 import ipaddress

@@ -15,6 +15,22 @@ spec.loader.exec_module(setup)
 
 
 class SetupTests(unittest.TestCase):
+    def test_setup_code_is_printed_for_the_app(self):
+        done = type('Done', (), {'returncode': 0, 'stdout': 'noise\n{"code": "ABCDE-FGHJK", "link": "https://x.example/personal-ai/setup/start/t"}\n'})
+        out = io.StringIO()
+        with patch.object(setup.subprocess, 'run', return_value=done) as run, redirect_stdout(out):
+            setup.print_setup_link(Path('/srv/node'))
+        self.assertIn('import app; app.setup_code()', run.call_args[0][0])
+        text = out.getvalue()
+        self.assertIn('    ABCDE-FGHJK', text)
+        self.assertIn('administrator', text)
+        self.assertIn('https://x.example/personal-ai/setup/start/t', text)
+        failed = type('Failed', (), {'returncode': 1, 'stdout': ''})
+        out = io.StringIO()
+        with patch.object(setup.subprocess, 'run', return_value=failed), redirect_stdout(out):
+            setup.print_setup_link(Path('/srv/node'))
+        self.assertIn('not available yet', out.getvalue())
+
     def test_domain_node_is_one_address_with_public_certificates(self):
         with tempfile.TemporaryDirectory() as root:
             state = setup.generate(str(Path(root)/'node'), 'Chat.Private.Example')
@@ -394,6 +410,7 @@ class PrivateNetworkTests(unittest.TestCase):
             self.assertEqual(numbers['command'][-2:], ['--config', '/state/numbers.json'])
             self.assertEqual(numbers['depends_on'], {'identity-schema': {'condition': 'service_completed_successfully'}})
             self.assertEqual(numbers['restart'], 'unless-stopped')
+            self.assertIs(numbers['init'], True)
             self.assertNotIn('ports', numbers)
 
     def test_without_number_service_nothing_is_added(self):

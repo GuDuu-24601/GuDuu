@@ -290,8 +290,7 @@ struct AppleSubscriptionView: View {
                                         .accessibilityIdentifier("subscription.period.end")
                                 }
                                 if store.usageReadFailed {
-                                    Text(AuthCopy.interface("Disconnected · last confirmed information", language: language))
-                                        .font(.system(size: 12)).foregroundStyle(TerminalTheme.error)
+                                    GuDuuNotice(AuthCopy.interface("Disconnected · last confirmed information", language: language))
                                 }
                                 if store.subscription["cancel_at_period_end"].flag {
                                     Text(AuthCopy.interface("Renewal cancelled; access continues until this period ends", language: language))

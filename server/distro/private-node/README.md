@@ -6,19 +6,36 @@
 `setup.py` prepares a server on a Linux or Mac machine, or on Windows inside WSL2, and starts it with Docker: sign-in,
 chat and Main AI. It never changes your DNS, firewall or router.
 
-The GuDuu apps use the hosted GuDuu service by default. To use your own server, choose
-**Connect to your own server** on the sign-in page.
+The GuDuu apps use the hosted GuDuu service by default. To use your own server, tap the
+server button at the top left of the sign-in screen, choose **Your own server** and enter
+its address. After installation the server's administrator sets the model in the App's
+**Server settings**; other accounts never choose an API.
 
 ## Before you start
 
-- Docker with the Compose plugin.
-- Python 3.12. Ubuntu and Debian also need `sudo apt install python3-venv`. From `server/`,
-  install the locked packages:
+A step-by-step guide with screenshots, in English, 繁體中文, 日本語 and 한국어, is in
+[docs/selfhost](../../../docs/selfhost/README.md). This page is the reference.
+
+- **A machine.** At least 2 CPU cores, 4 GiB of memory for Docker (8 GiB recommended) and
+  15 GiB of free disk. A small cloud server works (tested on 2 cores, 8 GiB, Ubuntu 24.04),
+  and so does a home computer (see *On a home computer*). The first install builds the
+  services and takes 5 to 15 minutes.
+- **Docker with the Compose plugin.** On Linux follow
+  [Docker's install guide](https://docs.docker.com/engine/install/) and add your user to the
+  `docker` group (`sudo usermod -aG docker $USER`, then sign in again). On a Mac or Windows,
+  use Docker Desktop (on Windows, inside WSL2). `docker compose version` must work.
+- **Python 3.11 or later and Git.** Ubuntu and Debian also need `sudo apt install python3-venv`.
+  Get the source and install the installer's two packages, pinned with hashes:
 
   ```bash
-  python3.12 -m venv .venv
-  .venv/bin/python -m pip install --require-hashes -r requirements-ci.lock.txt
+  git clone https://github.com/GuDuu-24601/GuDuu.git
+  cd GuDuu/server
+  python3 -m venv ~/guduu-installer
+  . ~/guduu-installer/bin/activate
+  pip install --require-hashes -r distro/private-node/requirements.lock.txt
   ```
+
+  Run every command below from `server/`, with the environment activated.
 
 - An email account that can send mail. Sign-in codes are sent by email, and nobody can sign
   in without it. Save its settings in a file that only you can read (`chmod 600`):
@@ -35,9 +52,12 @@ The GuDuu apps use the hosted GuDuu service by default. To use your own server, 
   }
   ```
 
-  `security` is `ssl` (usually port 465) or `starttls` (usually port 587).
-  To change these settings later, edit `secrets/smtp.json` in the installation directory and
-  restart the `identity` service.
+  `security` is `ssl` (usually port 465) or `starttls` (usually port 587); plain SMTP is
+  refused. Many providers want an app password or an SMTP password rather than the account
+  password (Gmail allows app passwords only with 2-Step Verification, and some Google
+  Workspace accounts do not offer them). To change these settings later, edit
+  `secrets/smtp.json` in the installation directory and run
+  `docker compose -f /absolute/new/directory/compose.json restart identity`.
 
 ## With a domain
 
@@ -45,7 +65,7 @@ Recommended for a server on the internet. Point the domain at the server and ope
 and 443 first. Then, from `server/`:
 
 ```bash
-PYTHONPATH=node/identity .venv/bin/python distro/private-node/setup.py \
+python3 distro/private-node/setup.py \
   --directory /absolute/new/directory --domain chat.example.com \
   --smtp-config /absolute/smtp.json --start
 ```
@@ -58,7 +78,7 @@ PYTHONPATH=node/identity .venv/bin/python distro/private-node/setup.py \
 For a server on your local network:
 
 ```bash
-PYTHONPATH=node/identity .venv/bin/python distro/private-node/setup.py \
+python3 distro/private-node/setup.py \
   --directory /absolute/new/directory --address 192.168.1.20 \
   --smtp-config /absolute/smtp.json --start
 ```
@@ -74,7 +94,7 @@ An install with an IP address works on your home network. To reach the server fr
 first check how the internet can reach your computer:
 
 ```bash
-PYTHONPATH=node/identity .venv/bin/python distro/private-node/doctor.py \
+python3 distro/private-node/doctor.py \
   --directory /absolute/new/directory --domain home.example.com --reach
 ```
 
@@ -106,16 +126,62 @@ registered. The blocks given out, with the server names, are in a public log.
 - Until the first block arrives, accounts work but have no number.
 - A server with only an IP address makes its own numbers. They work on that server only.
 
+GuDuu remembers which key each server name uses. **Keep the installation directory**: if you
+install again into a new directory, the new installation has a new key, and GuDuu gives it no
+numbers for the same name (`doctor.py` reports `KEY_CHANGED`). Restore the earlier directory
+instead. A lost key cannot be moved to a new installation yet, so the only other way is a new
+domain.
+
+### Number adjustment orders
+
+GuDuu cannot change your server's numbers. When it needs to (taking back numbers your server
+never gave to anyone, or giving it a kept number such as a gift), it sends a signed order for
+your server only. The `numbers` service collects orders but never carries one out;
+`doctor.py --runtime` tells you when one waits. You decide (`DIR` is the installation
+directory):
+
+```bash
+docker compose -f DIR/compose.json exec -T numbers python -m guduu_node_identity.number_inbox list
+docker compose -f DIR/compose.json exec -T numbers python -m guduu_node_identity.number_inbox accept ORDER
+docker compose -f DIR/compose.json exec -T numbers python -m guduu_node_identity.number_inbox refuse ORDER --reason "Still in use"
+```
+
+An order is open for 30 days; a refused or expired one changes nothing.
+
 ## If the installation stops
 
 Run the same command again without `--smtp-config`. It continues with the files it already
 created and keeps your data.
 
-## Choose your model
+## Check the server
 
-The installer prints a link that works once, for 30 minutes. Open it and enter an
-OpenAI-compatible address, model and key, for example OpenAI, or Ollama on the same machine
-at `http://host.docker.internal:11434/v1`. Every account on the server uses it.
+```bash
+python3 distro/private-node/doctor.py --directory /absolute/new/directory --online --runtime
+```
+
+It changes nothing and says what to fix for each check that fails.
+
+## Set up the server in the App
+
+At the end the installer prints a setup code, single use and valid for 30 minutes.
+
+1. In the App, choose **Your own server**, enter the address and sign in with your email.
+   A newly pointed domain may not be reachable for a minute or two; try again then.
+2. The App asks for the setup code. The account that enters it becomes the server's
+   administrator, and only it sees **Server settings**.
+3. Choose the model: an OpenAI-compatible address, model and key. For example OpenAI;
+   another OpenAI-compatible service under **Other**, such as Google Gemini at
+   `https://generativelanguage.googleapis.com/v1beta/openai`; or Ollama on the same machine at
+   `http://host.docker.internal:11434/v1`. Every account on the server uses it, and the key is
+   never shown again after saving.
+
+Without the App, open the setup page link printed next to the code. For a new code (a new
+administrator, or a lost account):
+
+```bash
+docker compose -f /absolute/new/directory/compose.json exec -T personal-api \
+  python -c 'import app; app.setup_code()'
+```
 
 Notes for a model on your own machine:
 
@@ -128,12 +194,7 @@ Notes for a model on your own machine:
   containers can reach it, and keep its port (11434) closed to the internet.
 - Small models may answer poorly. For a small server without a GPU, use a hosted API.
 
-To change it later, print a new link:
-
-```bash
-docker compose -f /absolute/new/directory/compose.json exec -T personal-api \
-  python -c 'import app; app.setup_link()'
-```
+To change the model later, open **Server settings** in the App.
 
 ## Back up
 
@@ -142,10 +203,11 @@ in that directory, saved data cannot be read.
 
 ## Chat with other servers
 
-Off by default, and only for servers with a domain. Turn it on in the setup page, or run:
+Off by default, and only for servers with a domain. Turn it on in the App's **Server settings**,
+on the setup page, or run:
 
 ```bash
-.venv/bin/python distro/private-node/federation.py --directory /absolute/new/directory --mode open
+python3 distro/private-node/federation.py --directory /absolute/new/directory --mode open
 ```
 
 Use `--mode allowlist --server partner.example` to allow only servers you name. Only

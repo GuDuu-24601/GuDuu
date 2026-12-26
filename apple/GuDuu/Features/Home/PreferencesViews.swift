@@ -155,7 +155,7 @@ struct NativeAIPreferences: View {
                 } label: { Image(systemName: "arrow.clockwise").font(.system(size: 15, weight: .medium)).frame(width: 44, height: 44).background(TerminalTheme.panel, in: Circle()) }
                 .disabled(model.busy).accessibilityLabel(AuthCopy.interface("Reload", language: language))
             }
-            if let error = model.aiError { noticeBanner(error, icon: "exclamationmark.triangle.fill", tint: TerminalTheme.error) }
+            if let error = model.aiError { GuDuuNotice(error, boxed: true) }
             if let notice = model.preferenceNotice { noticeBanner(notice, icon: "info.circle.fill", tint: TerminalTheme.accent) }
 
             sectionHeader("identity", title: AuthCopy.interface("Identity", language: language))

@@ -114,7 +114,6 @@
 "terminal.local.choose_folder" = "폴더 선택";
 "terminal.local.default_folder_use" = "개인 작업 공간 사용";
 "terminal.local.model" = "모델";
-"terminal.local.close" = "닫기";
 "terminal.local.running" = "실행 중";
 "terminal.local.stopped" = "중지됨";
 "terminal.local.duplicate_window" = "GuDuu가 이미 다른 창에서 열려 있습니다.";
@@ -150,6 +149,7 @@
 "terminal.local.hide" = "숨기기";
 "terminal.local.show_code" = "페어링 코드 보기";
 "terminal.local.pair_heading" = "Mac 코딩을 여기서 이어서 하기";
+"terminal.local.page_help" = "Mac의 GuDuu Code를 이 기기에서 이어서 사용하세요. 두 기기 모두 같은 GuDuu 계정과 같은 Wi-Fi가 필요합니다.\n\n이 페이지를 나가도 세션은 유지됩니다. 연결을 끊으려면 ‘연결 해제’를 탭하세요.";
 "terminal.local.pair_step1" = "Mac의 GuDuu에서 CLI 열기";
 "terminal.local.pair_step2" = "“휴대폰 연결” 선택";
 "terminal.local.pair_step3" = "표시된 코드 스캔";

@@ -131,7 +131,7 @@ struct GoalActionControls: View {
                         }
                     }
                 }
-                if failed { Text(AuthCopy.interface("Action unconfirmed. State was refreshed without repeating the operation.", language: language)).foregroundStyle(TerminalTheme.error).font(.caption) }
+                if failed { GuDuuNotice(AuthCopy.interface("Action unconfirmed. State was refreshed without repeating the operation.", language: language)) }
             }
         }
         .buttonStyle(TerminalActionStyle())
@@ -282,7 +282,7 @@ struct GoalResultReview: View {
                             }.disabled(model.controlBusy)
                         }
                     } else if !failed { TerminalLoading() }
-                    if failed { Text(AuthCopy.interface("Result or access could not be verified. Close and reopen to check again.", language: language)).foregroundStyle(TerminalTheme.error) }
+                    if failed { GuDuuNotice(AuthCopy.interface("Result or access could not be verified. Close and reopen to check again.", language: language)) }
                 }.padding()
             }.guduuSheetBar(AuthCopy.interface("Step result", language: language)) {
                 Button(AuthCopy.interface("Close", language: language)) { dismiss() }.buttonStyle(GuDuuBarButtonStyle(role: .cancel))
@@ -367,7 +367,7 @@ struct GoalInvestigationCard: View {
                 }
             }
             if failed {
-                Text(AuthCopy.interface("Result or access could not be verified. State is retained without replaying work.", language: language)).font(.caption).foregroundStyle(TerminalTheme.error)
+                GuDuuNotice(AuthCopy.interface("Result or access could not be verified. State is retained without replaying work.", language: language))
                 HStack { Spacer(); Button(AuthCopy.interface("inline.GoalActionControls.Check again", language: language)) { Task { await load() } } }
             }
         }

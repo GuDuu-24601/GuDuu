@@ -28,6 +28,29 @@ final class OwnNodeProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
+/// Fails the first request with a network error, as a freshly pointed domain often does.
+final class FlakyNodeProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var failures = 0
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        if Self.failures > 0 {
+            Self.failures -= 1
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost)); return
+        }
+        let body: [String: Any] = switch request.url!.path {
+        case "/.well-known/guduu-node": OwnNodeProtocol.node
+        case "/_matrix/client/v1/auth_metadata": ["issuer": OwnNodeProtocol.issuer]
+        default: [:]
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: body.isEmpty ? 404 : 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: body))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 final class OwnServerTests: XCTestCase {
     func testAddressesBecomeHttpsOrigins() {
         XCTAssertEqual(OwnServer.origin(from: " 192.168.1.20 ")?.absoluteString, "https://192.168.1.20")
@@ -56,8 +79,9 @@ final class OwnServerTests: XCTestCase {
     }
 
     @MainActor func testAppleIsHiddenOnAnOwnServer() {
-        XCTAssertTrue(TerminalLoginView.showsApple(ownServer: false))
-        XCTAssertFalse(TerminalLoginView.showsApple(ownServer: true))
+        XCTAssertTrue(TerminalLoginView.showsApple(available: nil, ownServer: false))
+        XCTAssertTrue(TerminalLoginView.showsApple(available: true, ownServer: true))
+        XCTAssertFalse(TerminalLoginView.showsApple(available: false, ownServer: true))
     }
 
     @MainActor func testGoogleIsOfferedOnAnOwnServerOnlyOnceConfirmed() {
@@ -120,6 +144,17 @@ final class OwnServerTests: XCTestCase {
         await assertFailure(.notGuDuu) { try await probe.connect("10.0.0.5") }
 
         await assertFailure(.address) { try await probe.connect("http://10.0.0.5") }
+    }
+
+    func testProbeRetriesOnceWhenTheAddressIsNotReachableYet() async throws {
+        var probe = ServerProbe(protocolClasses: [FlakyNodeProtocol.self]); probe.retryDelay = .zero
+        OwnNodeProtocol.node = OwnNodeProtocol.single("https://10.0.0.5"); OwnNodeProtocol.issuer = "https://10.0.0.5/auth/"
+        FlakyNodeProtocol.failures = 1
+        let candidate = try await probe.connect("10.0.0.5")
+        XCTAssertEqual(candidate.server.origin.absoluteString, "https://10.0.0.5")
+        FlakyNodeProtocol.failures = 2
+        await assertFailure(.unreachable) { try await probe.connect("10.0.0.5") }
+        FlakyNodeProtocol.failures = 0
     }
 
     private func assertFailure(_ expected: ServerProbe.Failure, _ body: () async throws -> ServerProbe.Candidate,

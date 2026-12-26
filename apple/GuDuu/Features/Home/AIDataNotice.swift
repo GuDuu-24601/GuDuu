@@ -78,7 +78,7 @@ struct AIDataNoticeView: View {
                         }.font(.system(size: 14, weight: .medium)).foregroundStyle(TerminalTheme.accent)
                     }
                     if failed {
-                        Text(t(9)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error)
+                        GuDuuNotice(t(9))
                             .accessibilityIdentifier("ai.data.failed")
                     }
                 }.padding(24).frame(maxWidth: 560, alignment: .leading).frame(maxWidth: .infinity)

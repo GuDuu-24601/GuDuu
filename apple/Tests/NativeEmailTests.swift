@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 GUDUUOS INC.
 // SPDX-License-Identifier: AGPL-3.0-only
+import os
 import XCTest
 import UIKit
 @testable import GuDuu
@@ -137,11 +138,46 @@ private final class GoogleExistingAccountProtocol: GoogleFlowProtocol, @unchecke
     }
 }
 
+private final class AppleFlowProtocol: GoogleFlowProtocol, @unchecked Sendable {
+    override func startLoading() {
+        let url = request.url!
+        var type = "text/html", status = 200, headers: [String: String] = [:]
+        let body: String
+        switch url.path {
+        case "/auth/authorize", "/identity/login":
+            headers["Set-Cookie"] = "google_fixture=bound; Path=/; Secure; HttpOnly"
+            body = #"<form method="post" action="/social/start/google"><input type="hidden" name="csrf" value="fixture"><button disabled>Google</button></form><form method="post" action="/social/start/apple"><input type="hidden" name="csrf" value="fixture"><button>Apple</button></form>"#
+        case "/social/start/apple":
+            type = "application/json"
+            body = #"{"continuation":"https://appleid.apple.com/auth/authorize?state=fixture&response_mode=form_post&redirect_uri=https%3A%2F%2Fapp.guduu.co%2Fsocial%2Fcallback%2Fapple"}"#
+        case "/social/callback/apple":
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Cookie"), "google_fixture=bound")
+            XCTAssertTrue(url.query?.contains("native_return=1") == true)
+            status = 303; headers["Location"] = "/auth/consent/fixture"; body = ""
+        default: super.startLoading(); return
+        }
+        emailRequests.add(request)
+        headers["Content-Type"] = type
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8)); client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
 @MainActor
-private final class GoogleBrowserFixture: GoogleAuthenticationBrowser {
+private final class AppleBrowserFixture: SocialAuthenticationBrowser {
+    var hosts: [String?] = []
+    func authenticateSocial(url: URL, state: String) async throws -> URL {
+        hosts.append(url.host)
+        return URL(string: "co.guduu.mobile://social-callback?state=\(state)&code=apple-code#guduu-auth-return")!
+    }
+    func cancel(error: AuthFailure) {}
+}
+
+@MainActor
+private final class GoogleBrowserFixture: SocialAuthenticationBrowser {
     var calls = 0
     var wrongState = false
-    func authenticateGoogle(url: URL, state: String, large: Bool) async throws -> URL {
+    func authenticateSocial(url: URL, state: String) async throws -> URL {
         calls += 1
         XCTAssertEqual(url.host, "accounts.google.com")
         XCTAssertEqual(state, "fixture")
@@ -156,7 +192,7 @@ final class NativeEmailTests: XCTestCase {
         emailRequests.reset()
         let browser = GoogleBrowserFixture()
         let flow = NativeEmailAuthentication(protocolClasses: [GoogleFlowProtocol.self])
-        let result = Task { try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", googleBrowser: browser) }
+        let result = Task { try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", socialBrowser: browser) }
         defer { flow.cancel() }
         for _ in 0..<200 { if flow.page != nil && !flow.busy { break }; try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(browser.calls, 1)
@@ -170,10 +206,58 @@ final class NativeEmailTests: XCTestCase {
         XCTAssertEqual(emailRequests.snapshot().filter { $0.1 == "/social/callback/google" }.count, 1)
     }
 
+    func testAppleUsesTheSameBoundFlowAndItsOwnAddresses() async throws {
+        emailRequests.reset()
+        let browser = AppleBrowserFixture()
+        let flow = NativeEmailAuthentication(protocolClasses: [AppleFlowProtocol.self])
+        let result = Task { try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", socialBrowser: browser, provider: .apple) }
+        defer { flow.cancel() }
+        for _ in 0..<200 { if flow.page != nil && !flow.busy { break }; try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(browser.hosts, ["appleid.apple.com"])
+        let consent = try XCTUnwrap(flow.page)
+        XCTAssertEqual(consent.step, .consent)
+        await flow.submit(try XCTUnwrap(consent.actions.first), values: [:])
+        let callback = try await result.value
+        XCTAssertEqual(callback.absoluteString, "co.guduu.mobile:/oauth/callback?code=fixture-code&state=original-pkce-state")
+        XCTAssertEqual(emailRequests.snapshot().filter { $0.1 == "/social/callback/apple" }.count, 1)
+        XCTAssertFalse(emailRequests.snapshot().contains { $0.1.contains("google") })
+    }
+
+    func testAppleAuthorizationRejectsOtherAddresses() throws {
+        let base = "https://appleid.apple.com/auth/authorize?state=fixture&redirect_uri=https%3A%2F%2Fapp.guduu.co%2Fsocial%2Fcallback%2Fapple"
+        func state(_ value: String, _ provider: OutsideAccount = .apple) throws -> String {
+            try NativeEmailAuthentication.authorizationState(URL(string: value)!, provider: provider, configuration: .production)
+        }
+        XCTAssertEqual(try state(base), "fixture")
+        XCTAssertThrowsError(try state(base, .google))
+        for (from, to) in [("appleid.apple.com", "appleid.apple.com.evil.example"), ("callback%2Fapple", "callback%2Fgoogle"), ("https://appleid", "http://appleid")] {
+            XCTAssertThrowsError(try state(base.replacingOccurrences(of: from, with: to)))
+        }
+    }
+
+    func testOnlyProvidersTheServerEnabledAreOffered() async throws {
+        let api = AuthAPI(protocolClasses: [AppleFlowProtocol.self])
+        let providers = try await api.socialProviders()
+        XCTAssertEqual(providers, [.apple])
+    }
+
+    @MainActor func testAFailedProviderCheckKeepsTheLastAnswer() async {
+        let model = AuthenticationModel(api: AuthAPI(protocolClasses: [ProviderOutageProtocol.self]))
+        ProviderOutageProtocol.down.withLock { $0 = true }
+        await model.checkProviders()
+        XCTAssertNil(model.socialProviders)
+        ProviderOutageProtocol.down.withLock { $0 = false }
+        await model.checkProviders()
+        XCTAssertEqual(model.socialProviders, [.apple])
+        ProviderOutageProtocol.down.withLock { $0 = true }
+        await model.checkProviders()
+        XCTAssertEqual(model.socialProviders, [.apple])
+    }
+
     func testGoogleConflictPreservesServerExplanationWithoutReplay() async throws {
         emailRequests.reset()
         let flow = NativeEmailAuthentication(protocolClasses: [GoogleConflictProtocol.self])
-        let result = Task { try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", googleBrowser: GoogleBrowserFixture()) }
+        let result = Task { try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", socialBrowser: GoogleBrowserFixture()) }
         for _ in 0..<200 { if flow.page != nil && !flow.busy { break }; try await Task.sleep(for: .milliseconds(10)) }
         let page = try XCTUnwrap(flow.page)
         XCTAssertEqual(page.error, "Account linking is required.")
@@ -202,7 +286,7 @@ final class NativeEmailTests: XCTestCase {
     func testGoogleExistingAccountRequiresCodeLinkAndAppConsent() async throws {
         emailRequests.reset()
         let flow = NativeEmailAuthentication(protocolClasses:[GoogleExistingAccountProtocol.self])
-        let result = Task { try await flow.authenticate(url:URL(string:"https://app.guduu.co/auth/authorize")!, identifier:"", googleBrowser:GoogleBrowserFixture()) }
+        let result = Task { try await flow.authenticate(url:URL(string:"https://app.guduu.co/auth/authorize")!, identifier:"", socialBrowser:GoogleBrowserFixture()) }
         defer { flow.cancel() }
         for _ in 0..<200 { if flow.page != nil && !flow.busy { break }; try await Task.sleep(for:.milliseconds(10)) }
         XCTAssertEqual(emailRequests.snapshot().filter { $0.0 == "POST" }.count, 1)
@@ -227,7 +311,7 @@ final class NativeEmailTests: XCTestCase {
         let browser = GoogleBrowserFixture(); browser.wrongState = true
         let flow = NativeEmailAuthentication(protocolClasses: [GoogleFlowProtocol.self])
         do {
-            _ = try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", googleBrowser: browser)
+            _ = try await flow.authenticate(url: URL(string: "https://app.guduu.co/auth/authorize")!, identifier: "", socialBrowser: browser)
             XCTFail("Wrong state must fail")
         } catch { XCTAssertEqual(error as? AuthFailure, .invalidCallback) }
         XCTAssertFalse(emailRequests.snapshot().contains { $0.1 == "/social/callback/google" })
@@ -265,54 +349,54 @@ final class NativeEmailTests: XCTestCase {
         let result = try await browser.authenticate(url: URL(string: "http://127.0.0.1:18763/#browser-fragment")!, callbackScheme: "co.guduu.mobile")
         let parts = try XCTUnwrap(URLComponents(url: result, resolvingAgainstBaseURL: false))
         print("SYNTHETIC_CALLBACK", result.absoluteString)
-        XCTAssertNoThrow(try NativeEmailAuthentication.googleReturn(result, state: "fixture", configuration: .production, callbackScheme: "co.guduu.mobile"))
+        XCTAssertNoThrow(try NativeEmailAuthentication.socialReturn(result, state: "fixture", provider: .google, configuration: .production, callbackScheme: "co.guduu.mobile"))
         XCTAssertEqual(parts.host, "social-callback")
     }
 
     func testGoogleBridgeRejectsWrongOriginAndCallback() throws {
         let base = "https://accounts.google.com/o/oauth2/v2/auth?state=fixture&redirect_uri=https%3A%2F%2Fapp.guduu.co%2Fsocial%2Fcallback%2Fgoogle"
-        XCTAssertEqual(try NativeEmailAuthentication.googleState(URL(string: base)!, configuration: .production), "fixture")
-        XCTAssertThrowsError(try NativeEmailAuthentication.googleState(URL(string: base.replacingOccurrences(of: "accounts.google.com", with: "evil.example"))!, configuration: .production))
-        XCTAssertThrowsError(try NativeEmailAuthentication.googleState(URL(string: base + "&state=other")!, configuration: .production))
-        XCTAssertThrowsError(try NativeEmailAuthentication.googleState(URL(string: base.replacingOccurrences(of: "app.guduu.co", with: "evil.example"))!, configuration: .production))
+        XCTAssertEqual(try NativeEmailAuthentication.authorizationState(URL(string: base)!, provider: .google, configuration: .production), "fixture")
+        XCTAssertThrowsError(try NativeEmailAuthentication.authorizationState(URL(string: base.replacingOccurrences(of: "accounts.google.com", with: "evil.example"))!, provider: .google, configuration: .production))
+        XCTAssertThrowsError(try NativeEmailAuthentication.authorizationState(URL(string: base + "&state=other")!, provider: .google, configuration: .production))
+        XCTAssertThrowsError(try NativeEmailAuthentication.authorizationState(URL(string: base.replacingOccurrences(of: "app.guduu.co", with: "evil.example"))!, provider: .google, configuration: .production))
     }
 
     func testGoogleBridgePreservesCodeAndRequiresExactState() throws {
         let callback = URL(string: "co.guduu.desktop.auth://social-callback?state=fixture&code=code123")!
-        let result = try NativeEmailAuthentication.googleReturn(callback, state: "fixture", configuration: .production)
+        let result = try NativeEmailAuthentication.socialReturn(callback, state: "fixture", provider: .google, configuration: .production)
         XCTAssertEqual(result.host, "app.guduu.co")
         XCTAssertEqual(result.path, "/social/callback/google")
         XCTAssertTrue(result.query!.contains("native_return=1"))
-        XCTAssertThrowsError(try NativeEmailAuthentication.googleReturn(callback, state: "wrong", configuration: .production))
+        XCTAssertThrowsError(try NativeEmailAuthentication.socialReturn(callback, state: "wrong", provider: .google, configuration: .production))
         for value in ["co.guduu.desktop.auth://social-callback?state=fixture&code=a&code=b", "co.guduu.desktop.auth://evil?state=fixture&code=a", "co.guduu.desktop.auth://social-callback?state=fixture", "co.guduu.desktop.auth://social-callback?state=fixture&error=access_denied"] {
-            XCTAssertThrowsError(try NativeEmailAuthentication.googleReturn(URL(string: value)!, state: "fixture", configuration: .production))
+            XCTAssertThrowsError(try NativeEmailAuthentication.socialReturn(URL(string: value)!, state: "fixture", provider: .google, configuration: .production))
         }
     }
 
     func testGoogleBridgeAcceptsCanonicalRootButRejectsOtherPaths() throws {
         let root = URL(string: "co.guduu.desktop.auth://social-callback/?state=fixture&code=code123")!
         let bare = URL(string: "co.guduu.desktop.auth://social-callback?state=fixture&code=code123")!
-        XCTAssertEqual(try NativeEmailAuthentication.googleReturn(root, state: "fixture", configuration: .production),
-                       try NativeEmailAuthentication.googleReturn(bare, state: "fixture", configuration: .production))
+        XCTAssertEqual(try NativeEmailAuthentication.socialReturn(root, state: "fixture", provider: .google, configuration: .production),
+                       try NativeEmailAuthentication.socialReturn(bare, state: "fixture", provider: .google, configuration: .production))
         for path in ["/other", "//", "/oauth/callback"] {
             let url = URL(string: "co.guduu.desktop.auth://social-callback" + path + "?state=fixture&code=code123")!
-            XCTAssertThrowsError(try NativeEmailAuthentication.googleReturn(url, state: "fixture", configuration: .production))
+            XCTAssertThrowsError(try NativeEmailAuthentication.socialReturn(url, state: "fixture", provider: .google, configuration: .production))
         }
-        XCTAssertThrowsError(try NativeEmailAuthentication.googleReturn(root, state: "different", configuration: .production))
+        XCTAssertThrowsError(try NativeEmailAuthentication.socialReturn(root, state: "different", provider: .google, configuration: .production))
     }
 
     func testGoogleBridgeHandlesEmptyBrowserFragmentAndEscapedCode() throws {
         let callback = URL(string: "co.guduu.desktop.auth://social-callback/?state=fixture&code=a%2Bb%2Fc%3Dd#")!
-        let result = try NativeEmailAuthentication.googleReturn(callback, state: "fixture", configuration: .production)
+        let result = try NativeEmailAuthentication.socialReturn(callback, state: "fixture", provider: .google, configuration: .production)
         let parts = try XCTUnwrap(URLComponents(url: result, resolvingAgainstBaseURL: false))
         XCTAssertNil(parts.fragment)
         XCTAssertEqual(parts.queryItems?.first(where: { $0.name == "code" })?.value, "a+b/c=d")
         XCTAssertTrue(parts.percentEncodedQuery?.contains("%2B") == true)
         for suffix in ["#secret", "#code=other", "#state=other", "&state=other#"] {
             let invalid = URL(string: "co.guduu.desktop.auth://social-callback?state=fixture&code=example" + suffix)!
-            XCTAssertThrowsError(try NativeEmailAuthentication.googleReturn(invalid, state: "fixture", configuration: .production))
+            XCTAssertThrowsError(try NativeEmailAuthentication.socialReturn(invalid, state: "fixture", provider: .google, configuration: .production))
         }
-        XCTAssertThrowsError(try NativeEmailAuthentication.googleReturn(callback, state: "wrong", configuration: .production))
+        XCTAssertThrowsError(try NativeEmailAuthentication.socialReturn(callback, state: "wrong", provider: .google, configuration: .production))
     }
 
     func testPreparedLoginSendsNoCodeUntilExplicitAuthentication() async throws {
@@ -379,6 +463,15 @@ final class NativeEmailTests: XCTestCase {
         // Other register steps and other hosts stay unsupported.
         XCTAssertFalse(NativeAuthPage.isDisplayNameStep(URL(string: "https://app.guduu.co/auth/register/steps/x/finish")!))
         XCTAssertThrowsError(try NativeAuthPage.parse(html, at: URL(string: "https://app.guduu.co/auth/register/steps/x/email")!, configuration: .production))
+    }
+
+    func testDisplayNameStepUsesTheLabelOfItsFieldBox() throws {
+        // As MAS renders it: the label points at the field id, the input carries a fixed id of its own.
+        let html = #"<main><header class="page-heading"><div class="header"><h1 class="title">Choose your display name</h1><p class="text">This is the name other people will see.</p></div></header><form method="POST"><input type="hidden" name="csrf" value="c"><input type="hidden" name="action" value="set"><div class="cpd-form-field"><label class="cpd-form-label" for="form-field-1">Display Name</label><input name="display_name" id="cpd-text-control" type="text" required></div><button type="submit">Continue</button></form></main>"#
+        let at = URL(string: "https://app.guduu.co/auth/register/steps/01MAP66JQ22RZ96MTP553J9B1G/display-name")!
+        let page = try NativeAuthPage.parse(html, at: at, configuration: .production)
+        XCTAssertEqual(page.actions.first?.fields.first?.label, "Display Name")
+        XCTAssertEqual(page.message, "This is the name other people will see.")
     }
 
     func testGuDuuNumberSignInMatchesTheServer() {
@@ -575,4 +668,18 @@ final class NativePasskeyTests: XCTestCase {
         XCTAssertEqual(page.actions[0].url.path,"/passkeys/register/finish")
         XCTAssertThrowsError(try NativeAuthPage.passkeyAction(html.replacingOccurrences(of:"/passkeys/register/finish",with:"https://evil.example/passkeys/register/finish"),at:URL(string:"https://app.guduu.co/account/passkeys")!,configuration:.production,registering:true))
     }
+}
+
+private final class ProviderOutageProtocol: URLProtocol, @unchecked Sendable {
+    static let down = OSAllocatedUnfairLock(initialState: false)
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        if Self.down.withLock({ $0 }) { client?.urlProtocol(self, didFailWithError: URLError(.timedOut)); return }
+        let page = #"<form method="post" action="/social/start/apple"><button type="submit">Apple</button></form>"#
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(page.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }

@@ -237,6 +237,16 @@ class PrivateNetworkTests(unittest.TestCase):
         self.assertTrue(doctor.local_address('127.0.0.1'))
         self.assertFalse(doctor.local_address('100.127.255.254'))
 
+    def test_numbers_error_explains_a_reinstalled_server(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'numbers-status.json'
+            self.assertIsNone(doctor.numbers_error(path))
+            path.write_text(json.dumps({'held': 0, 'used': 0, 'error': 'KEY_CHANGED'}))
+            self.assertEqual(doctor.numbers_error(path), 'KEY_CHANGED')
+            self.assertIn('installation directory', doctor.NUMBER_REMEDIES['KEY_CHANGED'])
+            path.write_text('[]')
+            self.assertIsNone(doctor.numbers_error(path))
+
     def test_numbers_ready_needs_free_numbers_and_no_error(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / 'numbers-status.json'
@@ -249,3 +259,23 @@ class PrivateNetworkTests(unittest.TestCase):
                 self.assertEqual(doctor.numbers_ready(path), ready)
             path.write_text('not json')
             self.assertFalse(doctor.numbers_ready(path))
+
+    def test_the_domain_and_port_come_from_the_installation(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(doctor.installed_address(root, None, None), (None, 443))
+            (Path(root) / 'installation.json').write_text(json.dumps({'version': 2, 'domain': 'home.example.com', 'port': 8448}))
+            self.assertEqual(doctor.installed_address(root, None, None), ('home.example.com', 8448))
+            self.assertEqual(doctor.installed_address(root, 'other.example.com', 443), ('other.example.com', 443))
+            (Path(root) / 'installation.json').write_text('{"version": 1, "address": "192.168.1.20"}')
+            self.assertEqual(doctor.installed_address(root, None, None), (None, 443))
+
+    def test_orders_waiting_reads_the_last_check(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'numbers-status.json'
+            self.assertEqual(doctor.orders_waiting(path), 0)
+            for status, count in (({'held': 20, 'used': 3, 'error': None}, 0),
+                                  ({'orders_waiting': 2}, 2), ({'orders_waiting': 'x'}, 0)):
+                path.write_text(json.dumps(status))
+                self.assertEqual(doctor.orders_waiting(path), count)
+            path.write_text('[]')
+            self.assertEqual(doctor.orders_waiting(path), 0)

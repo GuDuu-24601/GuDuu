@@ -262,6 +262,33 @@ def numbers_ready(path):
         return False
 
 
+def numbers_error(path):
+    """The error the refill service last reported, or None."""
+    try:
+        value = json.loads(Path(path).read_text()).get('error')
+        return value if isinstance(value, str) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+NUMBER_REMEDIES = {
+    'KEY_CHANGED': 'GuDuu already knows this server name with a different key, so it gives this installation no '
+                   'numbers. This happens when the server is installed again into a new directory. Restore the earlier '
+                   'installation directory (its secrets/ hold the key) and start that one; a lost key cannot be moved '
+                   'to a new installation yet, so otherwise use a new domain.',
+    'SERVICE_UNREACHABLE': 'This server cannot reach GuDuu\'s number service. Check its outgoing HTTPS access.',
+}
+
+
+def orders_waiting(path):
+    """How many of GuDuu's number adjustment orders wait for this server's administrator."""
+    try:
+        value = json.loads(Path(path).read_text()).get('orders_waiting', 0)
+        return value if type(value) is int else 0
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
 def diagnose(directory, domain, online=False, runtime=False, port=443, reachability=False):
     if not DOMAIN.fullmatch(domain) or len(domain) > 180:
         raise ValueError('Invalid domain name')
@@ -340,8 +367,14 @@ def diagnose(directory, domain, online=False, runtime=False, port=443, reachabil
         add('containers', bool(runtime_ok), 'Check this installation\'s containers: setup and build steps must exit successfully, every other service must run and be healthy. Do not delete data volumes to retry.')
         if (state / 'numbers.json').is_file():
             add('numbers', numbers_ready(state / 'numbers-status.json'),
+                NUMBER_REMEDIES.get(numbers_error(state / 'numbers-status.json'),
                 'The server has no free GuDuu numbers yet. For a server in a private network add the TXT record the '
-                'installer printed; otherwise check that GuDuu\'s number service is reachable (docker compose logs numbers).')
+                'installer printed; otherwise check that GuDuu\'s number service is reachable (numbers-status.json '
+                'in the installation directory shows the last answer).'))
+            add('number_orders', not orders_waiting(state / 'numbers-status.json'),
+                'GuDuu sent a number adjustment order for this server. Review it with: docker compose -f %s exec -T numbers '
+                'python -m guduu_node_identity.number_inbox list, then accept or refuse it. Nothing changes until you answer.'
+                % (state.resolve() / 'compose.json'))
         if network and 'server' in network:
             joined = mesh.status(state / 'compose.json')
             add('mesh_joined', joined['joined'] and bool(joined['address']),
@@ -395,15 +428,31 @@ def diagnose(directory, domain, online=False, runtime=False, port=443, reachabil
     return result
 
 
+def installed_address(directory, domain, port):
+    """Domain and port from the installation record when they were not given."""
+    if domain is None or port is None:
+        try:
+            saved = json.loads((Path(directory).expanduser() / 'installation.json').read_text())
+            if isinstance(saved, dict) and saved.get('version') == 2:
+                domain = saved.get('domain') if domain is None else domain
+                port = saved.get('port', 443) if port is None else port
+        except (OSError, ValueError):
+            pass
+    return domain, 443 if port is None else port
+
+
 def main():
     parser = argparse.ArgumentParser(description='Read-only checks for a GuDuu private node (starts no service, sends no mail)')
     parser.add_argument('--directory', required=True)
-    parser.add_argument('--domain', required=True)
+    parser.add_argument('--domain', help='The domain given to setup.py; read from the installation when it exists')
     parser.add_argument('--online', action='store_true', help='Also check DNS and the public HTTPS endpoints')
     parser.add_argument('--runtime', action='store_true', help='Check this installation\'s containers (read-only)')
-    parser.add_argument('--port', type=int, default=443, help='The HTTPS port given to setup.py --port')
+    parser.add_argument('--port', type=int, help='The HTTPS port given to setup.py --port (default: the installation\'s, else 443)')
     parser.add_argument('--reach', action='store_true', help='Also check how the internet could reach this computer (IPv6, port forwarding)')
     args = parser.parse_args()
+    args.domain, args.port = installed_address(args.directory, args.domain, args.port)
+    if not args.domain:
+        parser.error('give --domain: there is no installation in that directory yet')
     try:
         result = diagnose(args.directory, args.domain, args.online, args.runtime, args.port, args.reach)
     except ValueError as exc:

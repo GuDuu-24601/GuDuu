@@ -64,7 +64,7 @@ class Passkeys:
             if len(existing) >= 5:
                 raise IdentityError("IDENTITY_PASSKEY_LIMIT", "passkey.limit", 400)
             from webauthn.helpers import base64url_to_bytes
-            options = generate_registration_options(rp_id=self.rp_id, rp_name="GuDuu OS",
+            options = generate_registration_options(rp_id=self.rp_id, rp_name="GuDuu",
                 user_id=self.handle(address), user_name=name or address, challenge=challenge,
                 exclude_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(row["id"])) for row in existing],
                 authenticator_selection=AuthenticatorSelectionCriteria(resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.REQUIRED))

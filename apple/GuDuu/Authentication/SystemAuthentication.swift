@@ -4,14 +4,27 @@ import AuthenticationServices
 import UIKit
 import OSLog
 
+/// The outside accounts a server may accept. The server names them in its own sign-in page.
+enum OutsideAccount: String, CaseIterable, Sendable {
+    case google, apple
+    var name: String { self == .google ? "Google" : "Apple" }
+    var startPath: String { "/social/start/" + rawValue }
+    /// The provider's own sign-in address; any other address is refused before it opens.
+    var authorizationHost: String { self == .google ? "accounts.google.com" : "appleid.apple.com" }
+    var authorizationPath: String { self == .google ? "/o/oauth2/v2/auth" : "/auth/authorize" }
+    func callback(_ configuration: AuthConfiguration) -> URL {
+        configuration.origin.appendingPathComponent("social/callback/" + rawValue)
+    }
+}
+
 @MainActor
-protocol GoogleAuthenticationBrowser: AnyObject {
-    func authenticateGoogle(url: URL, state: String, large: Bool) async throws -> URL
+protocol SocialAuthenticationBrowser: AnyObject {
+    func authenticateSocial(url: URL, state: String) async throws -> URL
     func cancel(error: AuthFailure)
 }
 
 @MainActor
-final class SystemAuthentication: NSObject, GoogleAuthenticationBrowser, ASWebAuthenticationPresentationContextProviding {
+final class SystemAuthentication: NSObject, SocialAuthenticationBrowser, ASWebAuthenticationPresentationContextProviding {
     private static weak var xSession: SystemAuthentication?
     private var expectedXState: String?
     private var session: ASWebAuthenticationSession?
@@ -20,10 +33,10 @@ final class SystemAuthentication: NSObject, GoogleAuthenticationBrowser, ASWebAu
     private var deadline: Task<Void, Never>?
     private var generation = UUID()
 
-    /// Every device uses the system sign-in sheet, sharing Safari's Google sign-in so people pick a
-    /// signed-in account instead of typing it again; iOS first asks to allow accounts.google.com.
-    /// The app never reads Google's page or credentials; the caller accepts only the state-bound return.
-    func authenticateGoogle(url: URL, state: String, large: Bool) async throws -> URL {
+    /// Every device uses the system sign-in sheet, sharing Safari's sign-in so people pick a
+    /// signed-in account instead of typing it again; iOS first asks to allow the provider's site.
+    /// The app never reads the provider's page or credentials; the caller accepts only the state-bound return.
+    func authenticateSocial(url: URL, state: String) async throws -> URL {
         try await authenticate(url: url, callbackScheme: "co.guduu.mobile", ephemeral: false)
     }
 

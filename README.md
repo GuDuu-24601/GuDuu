@@ -39,8 +39,8 @@ This repository is the open-source **personal edition**. It includes the server 
 can run yourself and the Mac, iPhone and iPad apps. We plan to open the Windows and Android
 apps in mid-January 2027.
 
-> **Public beta.** You can try GuDuu on your own server with the
-> [installer](server/distro/private-node/README.md). Setup needs some command-line experience,
+> **Public beta.** You can try GuDuu on your own server: follow the
+> [step-by-step guide](docs/selfhost/guide.en.md). Setup needs some command-line experience,
 > and features can still change, so keep a backup. See
 > [what works today](#what-works-today).
 
@@ -98,10 +98,10 @@ These are plans, and dates may change. See the [roadmap](#roadmap) for the order
 | Part | Status |
 | --- | --- |
 | Sign-in and Matrix messaging on a local server | Available, for development |
-| Personal AI API in self-host mode with your own model key | Available through the setup page or the API; no app screen yet |
+| Personal AI API in self-host mode with your own model key | Available; the administrator sets it in the app's Server settings, or on the setup page |
 | Mac, iPhone and iPad app, built from source | Source available |
 | Connecting the app to your own server | Available; choose it on the sign-in page |
-| [Installer for your own server](server/distro/private-node/README.md) | Public beta; needs Docker, Python 3.12 and an email account for sign-in codes |
+| [Installer for your own server](server/distro/private-node/README.md) | Public beta; needs Docker, Python 3.11 or later and an email account for sign-in codes |
 | One-command installer | Not yet; planned for January 2027 |
 
 ## Quick start

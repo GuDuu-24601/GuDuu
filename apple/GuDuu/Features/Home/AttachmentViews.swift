@@ -330,7 +330,7 @@ struct ComposerAttachments: View {
                     }.buttonStyle(.plain).disabled(!model.canAttach || reading)
                 }
                 if reading { TerminalActivity(command: "read_file", label: "") }
-                if let code = error ?? model.attachmentError { Text(t(code)).font(.footnote).foregroundStyle(TerminalTheme.error) }
+                if let code = error ?? model.attachmentError { GuDuuNotice(t(code)) }
                 if !remoteAttachments.isEmpty {
                     Text("// " + t("Attached")).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                     ForEach(remoteAttachments, id: \.attachmentID) { item in

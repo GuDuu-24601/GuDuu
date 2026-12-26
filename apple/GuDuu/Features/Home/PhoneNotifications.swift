@@ -111,7 +111,7 @@ final class PhoneNotifications {
         guard !working, !loggingOut, let home, let token else { return }
         let owner = Self.ownerTag(home.userID,origin:home.api.configuration.origin)
         let marker = owner + "|" + token + "|" + (defaults.string(forKey:"guduu.auth.language") ?? "en")
-        guard binding != marker else { return }
+        guard binding != marker else { status = "Device registered"; return }
         working = true; let epoch = generation
         defer {
             working = false
@@ -136,14 +136,16 @@ final class PhoneNotifications {
     /// Best effort: an outage, an expired session or a stuck registration must never keep
     /// the account on the device. Returns whether the server unsubscribe was confirmed.
     @discardableResult
-    func beforeLogout() async -> Bool {
+    /// With an unreachable server only this device is cleared, so signing out never waits for it.
+    func beforeLogout(serverReachable: Bool = true) async -> Bool {
         loggingOut = true
         defer { loggingOut = false }
-        for _ in 0..<100 where working { try? await Task.sleep(for:.milliseconds(100)) }
+        for _ in 0..<100 where working && serverReachable { try? await Task.sleep(for:.milliseconds(100)) }
         guard let home else { return true }
         var confirmed = true
         let owner = Self.ownerTag(home.userID,origin:home.api.configuration.origin)
-        if let saved = defaults.string(forKey:"guduu.push.token." + Self.appID + "." + owner) {
+        if !serverReachable { confirmed = false }
+        else if let saved = defaults.string(forKey:"guduu.push.token." + Self.appID + "." + owner) {
             do {
                 _ = try await home.api.request("/_matrix/client/v3/pushers/set",method:"POST",body:.object([
                     "app_id":.string(Self.appID),"pushkey":.string(saved),"kind":.null

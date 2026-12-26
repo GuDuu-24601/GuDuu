@@ -1,5 +1,5 @@
 # Copyright (c) 2026 GUDUUOS INC. SPDX-License-Identifier: AGPL-3.0-only
-"""Apply GuDuu OS's auth shell to the pinned MAS templates, retaining all upstream forms."""
+"""Apply GuDuu's auth shell to the pinned MAS templates, retaining all upstream forms."""
 from pathlib import Path
 import hashlib
 import os
@@ -58,8 +58,8 @@ shell = '''<body class="binary-auth guduu-mas-auth">
 <input class="binary-motion-toggle" type="checkbox" id="pause-background">
 <label class="binary-motion-label" for="pause-background">{{ _("guduu.pause") }}</label>
 <div class="binary-field" aria-hidden="true">''' + streams + '''</div>
-<header class="guduu-mas-header"><a class="header-logo-link" href="/" aria-label="GuDuu OS"><img src="/assets/guduu/images/guduu-icon.svg" alt=""><span>GuDuu OS</span></a></header>
-<main class="guduu-mas-layout"><section class="guduu-mas-intro"><h1>{{ _("guduu.welcome") }}<br>GuDuu OS</h1><p>{{ _("guduu.tagline") }}</p></section>'''
+<header class="guduu-mas-header"><a class="header-logo-link" href="/" aria-label="GuDuu"><img src="/assets/guduu/images/guduu-icon.svg" alt=""><span>GuDuu</span></a></header>
+<main class="guduu-mas-layout"><section class="guduu-mas-intro"><h1>{{ _("guduu.welcome") }}<br>GuDuu</h1><p>{{ _("guduu.tagline") }}</p></section>'''
 footer = """</main><footer class="guduu-language-footer"><label for="guduu-language">{{ _("guduu.language") }}</label>
 <select id="guduu-language" name="language">
 <option value="zh-TW" {% if lang == "zh-TW" %}selected{% endif %}>繁體中文（臺灣）</option>

@@ -74,12 +74,12 @@ def test_first_block_numbers_accounts_made_before_it_and_refills_at_80_percent(s
     add_account(engine, 'guduu1user14', '')
     status = refill(engine, config, ask)
     assert (status['held'], status['used'], status['error']) == (60, 16, None)
-    assert asked == [(0, 'held-0'), (16, 'held-20')]
+    assert asked == [(0, 'held-0-b0'), (16, 'held-20-b1')]
 
 
 def test_a_retried_request_installs_the_same_block_once(setup):
     engine, config, ask, asked, clock = setup
-    first = ask(config['service'], open(config['node_key_path'], 'rb').read(), NODE, 0, 'held-0')
+    first = ask(config['service'], open(config['node_key_path'], 'rb').read(), NODE, 0, 'held-0-b0')
     again = refill(engine, config, lambda *a, **k: first)
     assert again['held'] == 20
     assert refill(engine, config, lambda *a, **k: first)['held'] == 20
@@ -89,7 +89,7 @@ def test_refuses_blocks_not_signed_by_the_pinned_authority(setup):
     engine, config, ask, asked, clock = setup
     other = dict(config, authority='00' * 32)
     assert refill(engine, other, ask)['error'] == 'AUTHORITY_MISMATCH'
-    got = ask(config['service'], open(config['node_key_path'], 'rb').read(), NODE, 0, 'held-0')
+    got = ask(config['service'], open(config['node_key_path'], 'rb').read(), NODE, 0, 'held-0-b0')
     forged = json.loads(json.dumps(got))
     forged['pool']['payload']['numbers'][0] = '99998'
     assert refill(engine, config, lambda *a, **k: forged)['error'] == 'INVALID_POOL'

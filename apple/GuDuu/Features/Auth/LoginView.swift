@@ -62,7 +62,7 @@ struct LoginView: View {
             GuDuuMark()
                 .frame(width: 36, height: 36)
                 .accessibilityHidden(true)
-            Text(verbatim: "GuDuu OS")
+            Text(verbatim: "GuDuu")
                 .font(.system(.title3, design: .default, weight: .semibold))
             Spacer()
             GuDuuMenu {
@@ -83,7 +83,7 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("auth.welcome")
-                Text(verbatim: "GuDuu OS")
+                Text(verbatim: "GuDuu")
             }
             .font(.system(.largeTitle, design: .default, weight: .semibold))
             .foregroundStyle(BrandTheme.heading)

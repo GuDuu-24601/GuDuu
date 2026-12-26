@@ -39,6 +39,9 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Google's layout checker floats over test ads and covers the page for testers.
+        # Turn it on locally after changing the ad layout; live ads never show it.
+        GADNativeAdValidatorEnabled: false
         ITSAppUsesNonExemptEncryption: false
         NSHumanReadableCopyright: "Copyright © 2026 GUDUUOS INC."
         LSApplicationCategoryType: public.app-category.productivity

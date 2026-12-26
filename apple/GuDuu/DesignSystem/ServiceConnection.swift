@@ -11,6 +11,7 @@ final class ServiceConnection {
     private let api: AuthAPI
     private var checking = false
     private var revision = 0
+    var retryDelay: Duration = .seconds(2)
 
     init(preview: Bool = false, api: AuthAPI = AuthAPI()) {
         self.preview = preview
@@ -30,18 +31,22 @@ final class ServiceConnection {
         // Keep the last verified state during background probes.
         if phase == .unchecked { phase = .checking }
         defer { checking = false }
-        do {
-            // Validated GuDuu response, not a Wi-Fi/path-reachability guess.
-            _ = try await api.metadata()
-            guard !Task.isCancelled, attempt == revision else { return }
-            phase = .connected
-        } catch {
-            guard !Task.isCancelled, attempt == revision else { return }
-            phase = .offline
+        // Validated GuDuu response, not a Wi-Fi/path-reachability guess. One slow or dropped answer is
+        // common on a far-away server, so only a second failure in a row counts as offline.
+        for remaining in (0..<2).reversed() {
+            do {
+                _ = try await api.metadata()
+                guard !Task.isCancelled, attempt == revision else { return }
+                phase = .connected
+                return
+            } catch {
+                guard !Task.isCancelled, attempt == revision else { return }
+                if remaining == 0 { phase = .offline } else { try? await Task.sleep(for: retryDelay) }
+            }
         }
     }
 
-    static func isConnectionFailure(_ key: String?) -> Bool {
+    nonisolated static func isConnectionFailure(_ key: String?) -> Bool {
         ["auth.error.network", "auth.error.server", "auth.error.node", "auth.error.security"].contains(key ?? "")
     }
 }
@@ -112,6 +117,28 @@ struct ServiceConnectionBar: View {
     }
 }
 
+
+/// The signed-in app cannot reach its server. It keeps retrying; an own server can also be left.
+struct ConnectionNotice: View {
+    let server: String?
+    let busy: Bool
+    let onClose: () -> Void
+    var onSwitch: (() -> Void)?
+    let retry: () -> Void
+    var body: some View {
+        let language = AuthCopy.language
+        GuDuuNotice(text: AuthCopy.interface("Trying again automatically. Some things may not load until then.", language: language),
+                    title: AuthCopy.format("Can’t reach %@", language: language, server ?? "GuDuu"),
+                    boxed: true, symbol: "wifi.exclamationmark", onClose: onClose) {
+            Button(AuthCopy.interface("Try again", language: language), action: retry)
+                .disabled(busy).accessibilityIdentifier("session.refresh.retry")
+            if let onSwitch {
+                Button(AuthCopy.interface("Sign out and switch server", language: language), action: onSwitch)
+                    .accessibilityIdentifier("session.switchServer")
+            }
+        }
+    }
+}
 
 /// What the avatar can react to. Reactions come from a change seen while this
 /// conversation is open, never from history loading.

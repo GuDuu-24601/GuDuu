@@ -535,9 +535,9 @@ struct LibraryFileRow: View {
                 .buttonStyle(.plain).disabled(loading).padding(.trailing, 4)
                 .accessibilityLabel(AuthCopy.interface("File options", language: language) + " · " + name)
             }
-            if let attachError { Text(AttachmentCopy.text(attachError, language: language)).font(.caption).foregroundStyle(TerminalTheme.error).padding(.horizontal, 12) }
+            if let attachError { GuDuuNotice(AttachmentCopy.text(attachError, language: language)).padding(.horizontal, 12) }
             if copy { Text(AuthCopy.interface("ui.FilePreview.conditional.1", language: language)).font(.caption).padding(.horizontal, 12) }
-            if failed { Text(AuthCopy.interface("ui.FilePreview.conditional.2", language: language)).font(.caption).foregroundStyle(TerminalTheme.error).padding(12) }
+            if failed { GuDuuNotice(AuthCopy.interface("ui.FilePreview.conditional.2", language: language)).padding(12) }
         }.background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
         .filePreview($url)
         .task(id: [thread, turn, kind, String(index), name].joined(separator: "|")) { await loadThumbnail() }

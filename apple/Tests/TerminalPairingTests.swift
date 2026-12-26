@@ -62,6 +62,31 @@ import XCTest
         }
     }
 
+    /// A frame on a wide terminal must close at its own column, on the same grid as the text.
+    func testFrameLinesStayOnTheTextGrid() throws {
+        let columns = 179, rows = 6
+        for font in [TerminalEmulatorView.font, TerminalEmulatorView.phoneFont] {
+            let view = TerminalEmulatorView.makeTerminal(font: font)
+            let cell = ("W" as NSString).size(withAttributes: [.font: view.font]).width
+            view.nativeBackgroundColor = .white; view.nativeForegroundColor = .black
+            view.frame = CGRect(x: 0, y: 0, width: ceil((CGFloat(columns) + 0.5) * cell), height: 160)
+            view.layoutIfNeeded()
+            XCTAssertEqual(view.getTerminal().cols, columns)
+            let line = "│" + String(repeating: " ", count: columns - 2) + "│"
+            view.feed(text: "\u{1b}[?25l" + Array(repeating: line, count: rows).joined(separator: "\r\n"))
+            let format = UIGraphicsImageRendererFormat(); format.scale = 2; format.opaque = true
+            let image = UIGraphicsImageRenderer(size: view.bounds.size, format: format).image { view.layer.render(in: $0.cgContext) }
+            let picture = try XCTUnwrap(image.cgImage), width = picture.width, height = picture.height
+            var pixels = [UInt8](repeating: 255, count: width * height)
+            let context = try XCTUnwrap(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let inked = (width / 2..<width).filter { x in (0..<height).contains { pixels[$0 * width + x] < 160 } }
+            let middle = CGFloat(try XCTUnwrap(inked.first) + (try XCTUnwrap(inked.last)) + 1) / 2 / 2
+            XCTAssertEqual(middle, (CGFloat(columns) - 0.5) * cell, accuracy: 1.5, "font \(font)")
+        }
+    }
+
     func testEveryNoticeHasTextInAllLanguages() throws {
         let keys = ["code_invalid", "code_expired", "mac_missing", "pair_failed", "network_failed", "input_failed", "input_uncertain", "input_too_long",
                     "connection_lost", "reconnecting", "exited", "output_gap", "inference_failed", "review_on_mac", "node_unavailable", "start_failed",

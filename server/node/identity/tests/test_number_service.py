@@ -65,6 +65,16 @@ def test_blocks_start_small_double_and_install_on_the_node(service):
     install_pool(engine, pool, 'home.example.com', public)
 
 
+def test_a_node_whose_numbers_were_all_taken_back_gets_new_ones(service):
+    client, registry, authority, nodes, clock = service
+    key = node(nodes)
+    first = ask(client, key, request='held-0-b0').json['pool']['payload']['numbers']
+    registry.return_numbers('home.example.com', first, authority, 'admin-1', 'order', now=NOW)
+    # Asking again with the same id would only repeat the block it returned.
+    again = ask(client, key, request='held-0-b1').json['pool']['payload']['numbers']
+    assert len(again) == 40 and not set(again) & set(first)
+
+
 def test_blocks_are_capped_at_a_thousand(service):
     client, registry, authority, nodes, clock = service
     key = node(nodes)

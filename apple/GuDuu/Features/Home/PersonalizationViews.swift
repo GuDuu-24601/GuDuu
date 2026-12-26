@@ -52,8 +52,7 @@ struct NativePersonalizationEditor: View {
                 Text(notice).font(.system(size: 12)).foregroundStyle(TerminalTheme.accent)
             }
             if supported && revision != model.ai["revision"].text && dirty {
-                Text(AuthCopy.interface("Settings changed elsewhere. Reload before editing.", language: language))
-                    .font(.system(size: 12)).foregroundStyle(TerminalTheme.error)
+                GuDuuNotice(AuthCopy.interface("Settings changed elsewhere. Reload before editing.", language: language))
             }
             HStack {
                 Button {

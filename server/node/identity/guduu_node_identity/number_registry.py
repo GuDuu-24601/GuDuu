@@ -33,6 +33,14 @@ FREEZE_SECONDS = 90 * 86400  # Returned numbers wait this long before going out 
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
 
+def ordered(conn, numbers, now):
+    """Refuse to touch numbers that an open adjustment order (number_orders) still names."""
+    marks = ','.join('?' * len(numbers))
+    if conn.execute('SELECT 1 FROM registry_order_numbers o JOIN registry_orders r ON r.id=o.order_id '
+                    "WHERE r.state='open' AND r.expires>? AND o.number IN (%s) LIMIT 1" % marks, (now, *numbers)).fetchone():
+        raise ValueError('NUMBER_IN_ORDER')
+
+
 class NumberRegistry:
     def __init__(self, path):
         self.path = str(path)
@@ -58,6 +66,11 @@ CREATE TABLE IF NOT EXISTS registry_log (seq INTEGER PRIMARY KEY, batch TEXT NOT
 CREATE TABLE IF NOT EXISTS registry_frozen (number TEXT PRIMARY KEY, until INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS registry_audit (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL,
  action TEXT NOT NULL, detail TEXT NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS registry_orders (id TEXT PRIMARY KEY, node TEXT NOT NULL, action TEXT NOT NULL,
+ payload TEXT NOT NULL, issued INTEGER NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL,
+ decided INTEGER, receipt TEXT, result TEXT);
+CREATE TABLE IF NOT EXISTS registry_order_numbers (number TEXT NOT NULL, order_id TEXT NOT NULL REFERENCES registry_orders(id),
+ PRIMARY KEY(number, order_id));
 ''')
             conn.execute('INSERT OR IGNORE INTO registry_policy VALUES(1,?)', (POLICY,))
             if conn.execute('SELECT version FROM registry_policy').fetchone()[0] != POLICY:
@@ -119,9 +132,11 @@ CREATE TABLE IF NOT EXISTS registry_audit (id INTEGER PRIMARY KEY, at INTEGER NO
                 if old[0] != node: raise ValueError('BATCH_CONFLICT')
                 return self._sign(json.loads(old[1]), private_key)
             blocks = conn.execute('SELECT size, issued_at FROM registry_blocks WHERE node=?', (node,)).fetchall()
-            held = sum(size for size, _ in blocks)
+            # What the node holds now: numbers it returned no longer count, so a node whose
+            # unused numbers were all taken back can ask again.
+            held = conn.execute('SELECT COUNT(*) FROM registry_numbers WHERE node=?', (node,)).fetchone()[0]
             if used > held: raise ValueError('INVALID_REQUEST')
-            if blocks and used * 5 < held * 4: raise ValueError('NOT_YET_NEEDED')
+            if held and used * 5 < held * 4: raise ValueError('NOT_YET_NEEDED')
             if sum(1 for _, at in blocks if at > now - 86400) >= BLOCKS_PER_DAY: raise ValueError('DAILY_LIMIT')
             size = min(FIRST_BLOCK * 2 ** len(blocks), LARGEST_BLOCK)
             if not enrolled:
@@ -143,22 +158,27 @@ CREATE TABLE IF NOT EXISTS registry_audit (id INTEGER PRIMARY KEY, at INTEGER NO
                 or not 1 <= len(batch) <= 100 or not isinstance(numbers, list) or not 1 <= len(numbers) <= 100
                 or len(set(numbers)) != len(numbers) or not all(valid_number(n) and len(n) >= 5 for n in numbers)):
             raise ValueError('INVALID_BATCH')
-        payload = {'version': 1, 'policy': POLICY, 'node': node, 'batch': batch, 'numbers': numbers}
+        now = int(time.time()) if now is None else now
         with self.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
-            old = conn.execute('SELECT payload FROM registry_batches WHERE id=?', (batch,)).fetchone()
-            if old:
-                if json.loads(old[0]) != payload: raise ValueError('BATCH_CONFLICT')
-                return self._sign(payload, private_key)
-            for number in numbers:
-                if conn.execute('SELECT 1 FROM registry_numbers WHERE number=?', (number,)).fetchone():
-                    raise ValueError('NUMBER_ALREADY_GIVEN')
-                if not conn.execute('SELECT 1 FROM registry_reserved WHERE number=?', (number,)).fetchone():
-                    raise ValueError('NUMBER_NOT_KEPT')
-            conn.executemany('DELETE FROM registry_reserved WHERE number=?', [(n,) for n in numbers])
-            conn.executemany('INSERT INTO registry_numbers VALUES(?,?,NULL,?)', [(n, node, batch) for n in numbers])
-            conn.execute('INSERT INTO registry_batches VALUES(?,?,?)', (batch, node, canonical(payload).decode()))
-            self._log(conn, batch, int(time.time()) if now is None else now, private_key)
+            ordered(conn, numbers, now)
+            return self._give(conn, node, batch, numbers, private_key, now)
+
+    def _give(self, conn, node, batch, numbers, private_key, now):
+        payload = {'version': 1, 'policy': POLICY, 'node': node, 'batch': batch, 'numbers': numbers}
+        old = conn.execute('SELECT payload FROM registry_batches WHERE id=?', (batch,)).fetchone()
+        if old:
+            if json.loads(old[0]) != payload: raise ValueError('BATCH_CONFLICT')
+            return self._sign(payload, private_key)
+        for number in numbers:
+            if conn.execute('SELECT 1 FROM registry_numbers WHERE number=?', (number,)).fetchone():
+                raise ValueError('NUMBER_ALREADY_GIVEN')
+            if not conn.execute('SELECT 1 FROM registry_reserved WHERE number=?', (number,)).fetchone():
+                raise ValueError('NUMBER_NOT_KEPT')
+        conn.executemany('DELETE FROM registry_reserved WHERE number=?', [(n,) for n in numbers])
+        conn.executemany('INSERT INTO registry_numbers VALUES(?,?,NULL,?)', [(n, node, batch) for n in numbers])
+        conn.execute('INSERT INTO registry_batches VALUES(?,?,?)', (batch, node, canonical(payload).decode()))
+        self._log(conn, batch, now, private_key)
         return self._sign(payload, private_key)
 
     def _issue(self, conn, node, batch, count):
@@ -275,6 +295,7 @@ CREATE TABLE IF NOT EXISTS registry_audit (id INTEGER PRIMARY KEY, at INTEGER NO
         now = int(time.time()) if now is None else now
         with self.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
+            ordered(conn, numbers, now)
             for number in numbers:
                 row = conn.execute('SELECT reason FROM registry_reserved WHERE number=?', (number,)).fetchone()
                 if not row or row[0] not in self.KEEP_REASONS: raise ValueError('NUMBER_NOT_KEPT_BY_HAND')
@@ -299,23 +320,27 @@ CREATE TABLE IF NOT EXISTS registry_audit (id INTEGER PRIMARY KEY, at INTEGER NO
         Only for numbers the node no longer offers: its own pool is not changed from here."""
         self._numbers(numbers, most=1000)
         now = int(time.time()) if now is None else now
-        until = now + FREEZE_SECONDS
-        batch = 'return-' + hashlib.sha256(canonical({'node': node, 'numbers': sorted(numbers)})).hexdigest()[:40]
         with self.connect() as conn:
             conn.execute('BEGIN IMMEDIATE')
-            if conn.execute('SELECT 1 FROM registry_batches WHERE id=?', (batch,)).fetchone():
-                raise ValueError('ALREADY_RETURNED')
-            for number in numbers:
-                row = conn.execute('SELECT node, owner FROM registry_numbers WHERE number=?', (number,)).fetchone()
-                if not row or row[0] != node: raise ValueError('NUMBER_NOT_HELD_BY_NODE')
-                if row[1] is not None: raise ValueError('NUMBER_ASSIGNED')
-            payload = {'version': 1, 'kind': 'return', 'policy': POLICY, 'node': node, 'batch': batch,
-                       'numbers': numbers, 'until': until}
-            conn.execute('INSERT INTO registry_batches VALUES(?,?,?)', (batch, node, canonical(payload).decode()))
-            conn.executemany('DELETE FROM registry_numbers WHERE number=?', [(n,) for n in numbers])
-            conn.executemany('INSERT OR REPLACE INTO registry_frozen VALUES(?,?)', [(n, until) for n in numbers])
-            self._log(conn, batch, now, private_key)
-            self._audit(conn, now, actor, 'return', {'node': node, 'numbers': numbers, 'until': until}, note)
+            ordered(conn, numbers, now)
+            return self._return(conn, node, numbers, private_key, actor, note, now)
+
+    def _return(self, conn, node, numbers, private_key, actor, note, now):
+        until = now + FREEZE_SECONDS
+        batch = 'return-' + hashlib.sha256(canonical({'node': node, 'numbers': sorted(numbers)})).hexdigest()[:40]
+        if conn.execute('SELECT 1 FROM registry_batches WHERE id=?', (batch,)).fetchone():
+            raise ValueError('ALREADY_RETURNED')
+        for number in numbers:
+            row = conn.execute('SELECT node, owner FROM registry_numbers WHERE number=?', (number,)).fetchone()
+            if not row or row[0] != node: raise ValueError('NUMBER_NOT_HELD_BY_NODE')
+            if row[1] is not None: raise ValueError('NUMBER_ASSIGNED')
+        payload = {'version': 1, 'kind': 'return', 'policy': POLICY, 'node': node, 'batch': batch,
+                   'numbers': numbers, 'until': until}
+        conn.execute('INSERT INTO registry_batches VALUES(?,?,?)', (batch, node, canonical(payload).decode()))
+        conn.executemany('DELETE FROM registry_numbers WHERE number=?', [(n,) for n in numbers])
+        conn.executemany('INSERT OR REPLACE INTO registry_frozen VALUES(?,?)', [(n, until) for n in numbers])
+        self._log(conn, batch, now, private_key)
+        self._audit(conn, now, actor, 'return', {'node': node, 'numbers': numbers, 'until': until}, note)
         return {'batch': batch, 'until': until}
 
     def audit(self, after=0, limit=100):

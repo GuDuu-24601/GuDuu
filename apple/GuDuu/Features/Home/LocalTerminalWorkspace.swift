@@ -339,6 +339,9 @@ struct TerminalEmulatorView: UIViewRepresentable {
     static func makeTerminal(font size: CGFloat) -> SwiftTerm.TerminalView {
         let view = SwiftTerm.TerminalView(frame: .zero)
         view.font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        // SwiftTerm's own box drawing rounds each cell to whole pixels, so frames end short of
+        // the text they surround on wide rows. The font's line characters stay on the text grid.
+        view.customBlockGlyphs = false
         return view
     }
     func makeUIView(context: Context) -> SwiftTerm.TerminalView {
@@ -387,13 +390,12 @@ struct TerminalEmulatorView: UIViewRepresentable {
 struct DesktopCLIWorkspaceView: View {
     var model: HomeModel? = nil
     var embeddedInSettings = false
-    /// Set when the view is shown as the terminal pop-up; adds a close button.
-    var onClose: (() -> Void)? = nil
     /// True in the separate Mac window: the header becomes the title bar beside the
-    /// window's own close/minimise/zoom buttons, so it carries no close button.
+    /// window's own close/minimise/zoom buttons.
     var inWindow = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    @State private var margin: CGFloat = 18
     @State private var choosing = false
     @State private var sharing = false
     @State private var showCode = true
@@ -410,13 +412,15 @@ struct DesktopCLIWorkspaceView: View {
         return bundle.localizedString(forKey: "terminal.local." + key, value: key, table: nil)
     }
     private var dark: Bool { colorScheme == .dark }
+    /// A page in the main area, laid out like Feed: its menu is in the top bar, the same margins below.
+    private var page: Bool { !inWindow && !embeddedInSettings }
     var body: some View {
         if let workspace = model?.localTerminal {
             VStack(spacing: 0) {
-                header(workspace)
+                if page { Color.clear.frame(height: 0).pageOptions { options(workspace) } } else { header(workspace) }
                 if workspace.isMac { toolbar(workspace) }
                 VStack(alignment: .leading, spacing: 12) {
-                    notice(workspace)
+                    if !pairingPage(workspace) { notice(workspace) }
                     if workspace.isMac && !workspace.lan.pairingCode.isEmpty && !workspace.lan.connected && showCode { pairing(workspace) }
                     if let review = OutboundPrivacyReview(workspace.privacyPending["privacy_review"]), let model {
                         TerminalPrivacyReview(workspace: workspace, model: model, review: review)
@@ -430,9 +434,16 @@ struct DesktopCLIWorkspaceView: View {
                     } else if embeddedInSettings {
                         mobilePairing(workspace)
                     } else {
-                        ScrollView { mobilePairing(workspace) }.scrollDismissesKeyboard(.interactively)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 26) {
+                                notice(workspace)
+                                mobilePairing(workspace)
+                            }.frame(maxWidth: 900, alignment: .leading).padding(.horizontal, margin)
+                                .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+                        }.scrollDismissesKeyboard(.interactively)
                     }
-                }.padding(.horizontal, workspace.isMac ? 18 : 16).padding(.top, 14).padding(.bottom, 8)
+                }.padding(.horizontal, pairingPage(workspace) ? 0 : page ? margin : workspace.isMac ? 18 : 16)
+                    .padding(.top, pairingPage(workspace) ? 0 : page && !workspace.isMac ? pageTopMargin : 14).padding(.bottom, pairingPage(workspace) ? 0 : 8)
                     .frame(maxHeight: embeddedInSettings ? nil : .infinity, alignment: .top)
                 if workspace.running || !workspace.chunks.isEmpty { footer(workspace) }
             }.foregroundStyle(TerminalTheme.ink)
@@ -462,6 +473,7 @@ struct DesktopCLIWorkspaceView: View {
                 }) {
                     SocialCodeScanner(unavailable: t("camera_off")) { value in scanned = value; scanning = false }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { margin = $0 < 500 ? 18 : 28 }
                 .task {
                     workspace.browse()
                     if let model { await workspace.open(model: model, dark: dark) }
@@ -470,7 +482,7 @@ struct DesktopCLIWorkspaceView: View {
         } else {
             VStack(spacing: 0) {
                 if inWindow { Color.clear.frame(height: 46) }
-                else if let onClose { HStack { Spacer(); closeButton(onClose) }.padding(8) }
+                else { Color.clear.frame(height: 0).pageOptions { options(nil) } }
                 ContentUnavailableView(t("mac_title"), systemImage: "terminal", description: Text(t("login")))
             }.background(TerminalTheme.background)
         }
@@ -497,6 +509,23 @@ struct DesktopCLIWorkspaceView: View {
         }
     }
 
+    /// Nothing is connected on this iPhone or iPad yet, so the page explains how to pair.
+    private func pairingPage(_ workspace: LocalTerminalWorkspace) -> Bool {
+        page && !workspace.isMac && !workspace.running && workspace.chunks.isEmpty
+    }
+    private func options(_ workspace: LocalTerminalWorkspace?) -> some View {
+        PageOptionsMenu(title: "CLI", label: AuthCopy.interface("CLI options", language: AuthCopy.language), help: t("page_help")) {
+            if let workspace, !workspace.isMac, workspace.running {
+                Button { workspace.disconnect() } label: { Label(t("disconnect"), systemImage: "xmark.circle") }
+                    .accessibilityIdentifier("cli.disconnect")
+            }
+        }.accessibilityIdentifier("cli.options")
+    }
+
+    /// Room for the window's close, minimise and zoom buttons. They end 70 pt from the edge, and
+    /// Mac shows this layout at 77%, so the space is wider here than it looks on screen.
+    private static let windowButtonsWidth: CGFloat = 110
+
     /// Title bar: what is open and where, plus window-level actions.
     private func header(_ workspace: LocalTerminalWorkspace) -> some View {
         HStack(spacing: 10) {
@@ -512,18 +541,9 @@ struct DesktopCLIWorkspaceView: View {
                     .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
                     .accessibilityIdentifier("cli.disconnect")
             }
-            if let onClose, !inWindow { closeButton(onClose) }
-        }.padding(.leading, inWindow ? 84 : 16).padding(.trailing, 10).frame(height: 46)
+        }.padding(.leading, inWindow ? Self.windowButtonsWidth : 16).padding(.trailing, 10).frame(height: 46)
             .background(TerminalTheme.sidebar)
             .overlay(alignment: .bottom) { Rectangle().fill(TerminalTheme.rail).frame(height: 1) }
-    }
-
-    private func closeButton(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).frame(width: 44, height: 44)
-        }.buttonStyle(.plain).foregroundStyle(TerminalTheme.secondary)
-            .keyboardShortcut(.cancelAction)
-            .guduuHelp(t("close")).accessibilityLabel(t("close"))
     }
 
     /// One line for what went wrong, with the action that helps and a way to put it away.
@@ -648,14 +668,14 @@ struct DesktopCLIWorkspaceView: View {
     private func mobilePairing(_ workspace: LocalTerminalWorkspace) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 18) {
-                Text(t("pair_heading")).font(.system(size: 22, weight: .semibold))
+                Text(t("pair_heading")).font(.system(size: page ? 17 : 22, weight: .semibold))
                 ForEach(1...3, id: \.self) { step in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(String(step)).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(TerminalTheme.accent).frame(width: 16)
                         Text(t("pair_step\(step)")).font(.system(size: 16))
                     }
                 }
-            }
+            }.modifier(CLIPageCard(on: page))
             VStack(alignment: .leading, spacing: 12) {
                 Button { scanning = true } label: {
                     HStack(spacing: 8) {
@@ -683,7 +703,7 @@ struct DesktopCLIWorkspaceView: View {
                         .disabled(workspace.pairing || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-        }.frame(maxWidth: 560, alignment: .leading).padding(.top, 12).frame(maxWidth: .infinity)
+        }.frame(maxWidth: page ? .infinity : 560, alignment: .leading).padding(.top, page ? 0 : 12).frame(maxWidth: .infinity)
     }
     private func pairPasted(_ workspace: LocalTerminalWorkspace) {
         guard !code.isEmpty else { return }
@@ -756,16 +776,22 @@ struct DesktopCLIWorkspaceView: View {
     }
 }
 
-/// Opens the terminal as its own pop-up: a large sheet on Mac and iPad, full screen on
-/// iPhone. Closing it leaves a running session alive; only Stop ends it.
+private struct CLIPageCard: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.padding(18).frame(maxWidth: .infinity, alignment: .leading).dawnCard() } else { content }
+    }
+}
+
+/// Mac: the terminal is a separate window that can be moved, resized and kept beside the app.
+/// It reads the signed-in account from the main window and never signs in itself.
+/// iPhone and iPad show the terminal as a page instead. Leaving it keeps a running session alive.
 struct TerminalWindowPresentation: ViewModifier {
     @Binding var isPresented: Bool
     let model: HomeModel?
     @Environment(\.openWindow) private var openWindow
     func body(content: Content) -> some View {
         if TerminalWindowHub.usesSeparateWindow {
-            // Mac: a separate window that can be moved, resized and kept beside the app.
-            // It reads the signed-in account from the main window and never signs in itself.
             content
                 .onAppear { TerminalWindowHub.shared.model = model }
                 .onChange(of: model.map(ObjectIdentifier.init)) { _, _ in TerminalWindowHub.shared.model = model }
@@ -776,26 +802,7 @@ struct TerminalWindowPresentation: ViewModifier {
                     isPresented = false
                 }
                 .onDisappear { TerminalWindowHub.shared.signedOut(model) }
-        } else if UIDevice.current.userInterfaceIdiom == .phone {
-            content.fullScreenCover(isPresented: $isPresented) { window }
-        } else {
-            content.sheet(isPresented: $isPresented) { sized(window) }
-        }
-    }
-    private var window: some View {
-        DesktopCLIWorkspaceView(model: model, onClose: { isPresented = false })
-    }
-    @ViewBuilder private func sized(_ view: some View) -> some View {
-        #if targetEnvironment(macCatalyst)
-        if #available(iOS 18.0, *) {
-            view.frame(minWidth: 900, idealWidth: 1100, minHeight: 620, idealHeight: 760)
-                .presentationSizing(.fitted)
-        } else {
-            view.frame(minWidth: 900, minHeight: 620)
-        }
-        #else
-        if #available(iOS 18.0, *) { view.presentationSizing(.page) } else { view.presentationDetents([.large]) }
-        #endif
+        } else { content }
     }
 }
 
@@ -866,7 +873,7 @@ final class TerminalWindowHub {
         model = nil
         if let session = scene?.session { UIApplication.shared.requestSceneSessionDestruction(session, options: nil) }
     }
-    /// Mac uses a real, movable window; iPhone and iPad keep the pop-up sheet.
+    /// Mac uses a real, movable window; iPhone and iPad show a page.
     static var usesSeparateWindow: Bool {
         #if targetEnvironment(macCatalyst)
         return UIApplication.shared.supportsMultipleScenes
@@ -880,9 +887,7 @@ final class TerminalWindowHub {
 struct TerminalWindowRoot: View {
     @State private var hub = TerminalWindowHub.shared
     var body: some View {
-        DesktopCLIWorkspaceView(model: hub.model, onClose: {
-            if let session = hub.scene?.session { UIApplication.shared.requestSceneSessionDestruction(session, options: nil) }
-        }, inWindow: true)
+        DesktopCLIWorkspaceView(model: hub.model, inWindow: true)
             .background(TerminalWindowConfigurator())
             .ignoresSafeArea(.container, edges: .top)
             .modifier(AuthAppearance()) // same light/dark choice as the main window

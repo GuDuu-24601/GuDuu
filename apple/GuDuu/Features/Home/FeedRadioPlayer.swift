@@ -57,7 +57,7 @@ struct FeedRadioPlayer: View {
                 Spacer()
                 Text(playing ? AuthCopy.interface("Playing", language: language) : loading ? AuthCopy.interface("Loading audio…", language: language) : AuthCopy.interface("Listen anytime", language: language))
             }.font(.system(size: 12)).foregroundStyle(.secondary)
-            if failed { Text(AuthCopy.interface("Audio could not load. Tap play to retry.", language: language)).font(.caption).foregroundStyle(TerminalTheme.error) }
+            if failed { GuDuuNotice(AuthCopy.interface("Audio could not load. Tap play to retry.", language: language)) }
             Button { showSources = true } label: { Label(AuthCopy.interface("Episode sources", language: language) + " · \(episode["sources"].items.count)", systemImage: "doc.text.magnifyingglass") }.font(.system(size: 12)).accessibilityIdentifier("radio.episodeSources")
             Text(AuthCopy.interface("AI-generated audio. Check original sources for accuracy.", language: language)).font(.system(size: 11)).foregroundStyle(.secondary)
         }.padding(embedded ? 0 : 16).background(embedded ? Color.clear : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16))

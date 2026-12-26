@@ -13,7 +13,8 @@ The server of the GuDuu personal edition.
 | `distro/personal-api/` | Main AI container image |
 | `distro/page-renderer/` | Optional isolated browser for reading web pages |
 
-- [Install your own server](distro/private-node/README.md)
+- [Install your own server, step by step](../docs/selfhost/README.md) (English, 繁體中文, 日本語, 한국어)
+- [Installer reference](distro/private-node/README.md)
 - [Run the local stack](distro/dev/README.md)
 - [Add Main AI with your own model key](distro/personal-api/README.md)
 

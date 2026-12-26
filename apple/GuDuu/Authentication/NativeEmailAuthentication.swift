@@ -14,8 +14,9 @@ final class NativeEmailAuthentication {
     private(set) var page: NativeAuthPage?
     private(set) var failureKey: String?
     private(set) var resendAfter = Date.distantPast
-    private var googleBrowser: (any GoogleAuthenticationBrowser)?
-    private var googleStarted = false
+    private var socialBrowser: (any SocialAuthenticationBrowser)?
+    private var socialProvider = OutsideAccount.google
+    private var socialStarted = false
     private var passkeyLogin = false
     private var passkeyAttempted = false
     private(set) var managingPasskeys = false
@@ -69,12 +70,12 @@ final class NativeEmailAuthentication {
         if preparedAction != nil { preparedURL = url; preparedAt = Date() }
     }
 
-    func authenticate(url: URL, identifier: String, googleBrowser: (any GoogleAuthenticationBrowser)? = nil, passkey: Bool = false, management: Bool = false) async throws -> URL {
+    func authenticate(url: URL, identifier: String, socialBrowser: (any SocialAuthenticationBrowser)? = nil, provider: OutsideAccount = .google, passkey: Bool = false, management: Bool = false) async throws -> URL {
         guard !active, !preparing else { throw AuthFailure.busy }
-        self.googleBrowser = googleBrowser
+        self.socialBrowser = socialBrowser; socialProvider = provider
         passkeyLogin = passkey; passkeyAttempted = false; managingPasskeys = management
-        googleStarted = false
-        let ready = !passkey && !management && googleBrowser == nil && preparedURL == url && Date().timeIntervalSince(preparedAt) < 120 ? preparedAction : nil
+        socialStarted = false
+        let ready = !passkey && !management && socialBrowser == nil && preparedURL == url && Date().timeIntervalSince(preparedAt) < 120 ? preparedAction : nil
         if ready == nil { startTransport() }
         preparedURL = nil; preparedAction = nil
         self.identifier = identifier
@@ -170,7 +171,7 @@ final class NativeEmailAuthentication {
                     return host == domain && (url.path == $0.path || url.path.hasPrefix($0.path.hasSuffix("/") ? $0.path : $0.path + "/"))
                 }
                 if !matching.isEmpty { next.setValue(HTTPCookie.requestHeaderFields(with: matching)["Cookie"], forHTTPHeaderField: "Cookie") }
-                diagnosticStage = googleStarted ? "google_resume_request" : "prepare_request"
+                diagnosticStage = socialStarted ? "social_resume_request" : "prepare_request"
                 let (data, response) = try await session.data(for: next)
                 guard current == generation, (active || preparing) else { return }
                 guard let http = response as? HTTPURLResponse, data.count < 2_000_000 else { throw AuthFailure.invalidResponse }
@@ -194,30 +195,29 @@ final class NativeEmailAuthentication {
                     else { next = URLRequest(url: target) }
                     continue
                 }
-                if let googleBrowser, url.path == "/social/start/google", googleStarted {
+                if let socialBrowser, url.path == socialProvider.startPath, socialStarted {
                     guard http.statusCode == 200,
                           let payload = try JSONSerialization.jsonObject(with: data) as? [String: String],
                           let value = payload["continuation"], let authorization = URL(string: value) else { throw AuthFailure.invalidResponse }
-                    let state = try Self.googleState(authorization, configuration: configuration)
-                    diagnosticStage = "google_system_browser"
-                    let large = UIDevice.current.userInterfaceIdiom == .pad
-                    let returned = try await googleBrowser.authenticateGoogle(url: authorization, state: state, large: large)
+                    let state = try Self.authorizationState(authorization, provider: socialProvider, configuration: configuration)
+                    diagnosticStage = "social_system_browser"
+                    let returned = try await socialBrowser.authenticateSocial(url: authorization, state: state)
                     guard current == generation, active else { return }
-                    diagnosticStage = "google_return_validation"
-                    next = URLRequest(url: try Self.googleReturn(returned, state: state, configuration: configuration, callbackScheme: "co.guduu.mobile"))
+                    diagnosticStage = "social_return_validation"
+                    next = URLRequest(url: try Self.socialReturn(returned, state: state, provider: socialProvider, configuration: configuration, callbackScheme: "co.guduu.mobile"))
                     continue
                 }
                 guard let html = String(data: data, encoding: .utf8) else { throw AuthFailure.invalidResponse }
                 if html.contains("NODE_UNAUTHORIZED") { throw AuthFailure.nodeUnauthorized }
                 guard [200,400,401,403,409,422,429].contains(http.statusCode) else { throw AuthFailure.serverUnavailable }
-                if googleBrowser != nil, !googleStarted {
+                if socialBrowser != nil, !socialStarted {
                     let document = try SwiftSoup.parse(html)
-                    if let form = try document.select("form[action$='/social/start/google']").first() {
+                    if let form = try document.select("form[action$='\(socialProvider.startPath)']").first() {
                         guard http.statusCode == 200,
                               let button = try form.select("button").first(), !button.hasAttr("disabled"),
                               try form.attr("method").lowercased() == "post",
                               let target = URL(string: try form.attr("action"), relativeTo: url)?.absoluteURL,
-                              configuration.trusted(target), target.path == "/social/start/google" else { throw AuthFailure.providerUnavailable }
+                              configuration.trusted(target), target.path == socialProvider.startPath else { throw AuthFailure.providerUnavailable }
                         var values: [String: String] = [:]
                         for input in try form.select("input[type=hidden]").array() {
                             let name = try input.attr("name")
@@ -226,15 +226,15 @@ final class NativeEmailAuthentication {
                         }
                         guard values["csrf"]?.isEmpty == false else { throw AuthFailure.invalidResponse }
                         values["mode"] = "login"; values["native_mobile"] = "1"
-                        let action = NativeAuthPage.Action(id: "google", title: "Google", url: target, method: "POST", hidden: values, fields: [], resend: false)
+                        let action = NativeAuthPage.Action(id: socialProvider.rawValue, title: socialProvider.name, url: target, method: "POST", hidden: values, fields: [], resend: false)
                         next = request(action, values: values)
                         // Ask for an explicit continuation URL, not a rendered webpage.
                         next.setValue("application/json", forHTTPHeaderField: "Accept")
-                        googleStarted = true; identifierSubmitted = true
+                        socialStarted = true; identifierSubmitted = true
                         continue
                     }
                 }
-                diagnosticStage = googleStarted ? "google_resume_form" : "prepare_form"
+                diagnosticStage = socialStarted ? "social_resume_form" : "prepare_form"
                 if passkeyLogin && !passkeyAttempted,
                    let action = try NativeAuthPage.passkeyAction(html, at: url, configuration: configuration, registering: false) {
                     passkeyAttempted = true
@@ -244,7 +244,7 @@ final class NativeEmailAuthentication {
                 let parsed = try NativeAuthPage.parse(html, at: url, configuration: configuration)
                 if passkeyLogin && !passkeyAttempted && parsed.step == .signIn { throw AuthFailure.providerUnavailable }
                 if !identifierSubmitted, let entry = parsed.actions.first(where: { $0.fields.contains { $0.kind == "identifier" } }) {
-                    if googleBrowser != nil { throw AuthFailure.providerUnavailable }
+                    if socialBrowser != nil { throw AuthFailure.providerUnavailable }
                     if preparing { preparedAction = entry; return }
                     identifierSubmitted = true
                     requestingCode = true
@@ -303,41 +303,41 @@ final class NativeEmailAuthentication {
         return request(action, values:values)
     }
 
-    static func googleState(_ url: URL, configuration: AuthConfiguration) throws -> String {
+    static func authorizationState(_ url: URL, provider: OutsideAccount, configuration: AuthConfiguration) throws -> String {
         guard let p = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              p.scheme == "https", p.host == "accounts.google.com", p.port == nil,
-              p.user == nil, p.password == nil, p.fragment == nil, p.path == "/o/oauth2/v2/auth",
+              p.scheme == "https", p.host == provider.authorizationHost, p.port == nil,
+              p.user == nil, p.password == nil, p.fragment == nil, p.path == provider.authorizationPath,
               let items = p.queryItems, Set(items.map(\.name)).count == items.count,
-              items.first(where: { $0.name == "redirect_uri" })?.value == configuration.origin.appendingPathComponent("social/callback/google").absoluteString,
+              items.first(where: { $0.name == "redirect_uri" })?.value == provider.callback(configuration).absoluteString,
               let state = items.first(where: { $0.name == "state" })?.value, !state.isEmpty, state.count <= 128 else { throw AuthFailure.invalidResponse }
         return state
     }
 
-    static func googleReturn(_ url: URL, state: String, configuration: AuthConfiguration, callbackScheme: String = "co.guduu.desktop.auth") throws -> URL {
+    static func socialReturn(_ url: URL, state: String, provider: OutsideAccount, configuration: AuthConfiguration, callbackScheme: String = "co.guduu.desktop.auth") throws -> URL {
         // Browsers may canonicalize an authority-only URL to a root slash.
         // Both spellings identify the same callback; other paths stay forbidden.
         let diagnostic = Logger(subsystem: "co.guduu.mobile", category: "NativeAuthentication")
         guard let p = URLComponents(url: url, resolvingAgainstBaseURL: false),
               p.scheme == callbackScheme, p.host == "social-callback", ["", "/"].contains(p.path),
               p.user == nil, p.password == nil, p.port == nil else {
-            diagnostic.error("Google callback rejected: address")
+            diagnostic.error("Social callback rejected: address")
             throw AuthFailure.invalidCallback
         }
         // Empty fragments carry no data. The fixed mobile marker deliberately
         // replaces provider-page fragments; arbitrary fragments stay forbidden.
         guard p.fragment == nil || p.fragment == "" || (callbackScheme == "co.guduu.mobile" && p.fragment == "guduu-auth-return") else {
-            diagnostic.error("Google callback rejected: nonempty fragment")
+            diagnostic.error("Social callback rejected: nonempty fragment")
             throw AuthFailure.invalidCallback
         }
         guard let items = p.queryItems, Set(items.map(\.name)).count == items.count,
               items.allSatisfy({ ["state", "code", "error"].contains($0.name) && ($0.value?.count ?? 0) <= 4096 }),
               items.first(where: { $0.name == "state" })?.value == state else {
-            diagnostic.error("Google callback rejected: parameters")
+            diagnostic.error("Social callback rejected: parameters")
             throw AuthFailure.invalidCallback
         }
         if items.contains(where: { $0.name == "error" }) { throw AuthFailure.cancelled }
         guard let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else { throw AuthFailure.invalidCallback }
-        var target = URLComponents(url: configuration.origin.appendingPathComponent("social/callback/google"), resolvingAgainstBaseURL: false)!
+        var target = URLComponents(url: provider.callback(configuration), resolvingAgainstBaseURL: false)!
         target.queryItems = items + [URLQueryItem(name: "native_return", value: "1")]
         // The server parses query parameters using form rules (+ means space).
         target.percentEncodedQuery = target.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
@@ -351,7 +351,7 @@ final class NativeEmailAuthentication {
         generation = UUID()
         timeout?.cancel(); timeout = nil
         passkeyAuthorizer.cancel(); passkeyLogin = false; passkeyAttempted = false
-        googleBrowser?.cancel(error: .cancelled); googleBrowser = nil; googleStarted = false
+        socialBrowser?.cancel(error: .cancelled); socialBrowser = nil; socialStarted = false
         transport?.invalidateAndCancel(); transport = nil
         cookies.removeAll(); identifier = ""
         active = false; busy = false; requestingCode = false; page = nil

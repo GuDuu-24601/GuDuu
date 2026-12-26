@@ -91,3 +91,161 @@ class DoctorTests(unittest.TestCase):
             rows[1]['ExitCode'] = 0
             rows[0]['Health'] = 'unhealthy'
             self.assertEqual(check(rows), 'fail')
+
+
+class ReachTests(unittest.TestCase):
+    """How the internet could reach a home computer; advice only, never changes ready."""
+
+    def run_reach(self, mine6=(), named6=(), local='192.168.1.20', named4=(), external=None, system='Linux', release='6.1'):
+        with patch.object(doctor, 'stable_ipv6', return_value=list(mine6)), \
+                patch.object(doctor, 'resolved', side_effect=lambda d, family: list(named6 if family == doctor.socket.AF_INET6 else named4)), \
+                patch.object(doctor, 'source_address', return_value=local), \
+                patch.object(doctor, 'gateway', return_value='192.168.1.1'), \
+                patch.object(doctor, 'router_address', return_value=external), \
+                patch.object(doctor.platform, 'system', return_value=system), \
+                patch.object(doctor.platform, 'release', return_value=release):
+            return {f['check']: f for f in doctor.reach('home.example', 8448)}
+
+    def test_ipv6_on_the_domain_passes_and_names_the_port(self):
+        found = self.run_reach(mine6=['2a01:4f8:1::5'], named6=['2a01:4f8:1::5'], external='1.2.3.4', named4=['1.2.3.4'])
+        self.assertEqual(found['ipv6']['status'], 'pass')
+        self.assertIn('TCP 8448', found['ipv6']['remedy'])
+        self.assertEqual(found['ipv4']['status'], 'action')
+        self.assertIn('to 192.168.1.20', found['ipv4']['remedy'])
+        self.assertIn('https://home.example:8448', found['outside']['remedy'])
+
+    def test_missing_records_say_which_address_to_use(self):
+        found = self.run_reach(mine6=['2a01:4f8:1::5'], external='1.2.3.4', named4=['5.6.7.8'])
+        self.assertEqual(found['ipv6']['status'], 'fail')
+        self.assertIn('2a01:4f8:1::5', found['ipv6']['remedy'])
+        self.assertEqual(found['ipv4']['status'], 'fail')
+        self.assertIn('1.2.3.4', found['ipv4']['remedy'])
+
+    def test_carrier_grade_nat_and_silent_router(self):
+        found = self.run_reach(external='100.72.1.9')
+        self.assertEqual((found['ipv6']['status'], found['ipv4']['status']), ('unavailable', 'fail'))
+        self.assertIn('cannot work', found['ipv4']['remedy'])
+        self.assertEqual(self.run_reach()['ipv4']['status'], 'unknown')
+
+    def test_public_address_on_the_computer(self):
+        self.assertEqual(self.run_reach(local='1.2.3.4', named4=['1.2.3.4'])['ipv4']['status'], 'pass')
+
+    def test_wsl_and_mac_notes(self):
+        self.assertIn('mirrored', self.run_reach(release='5.15.153.1-microsoft-standard-WSL2')['wsl']['remedy'])
+        mac = self.run_reach(system='Darwin')
+        self.assertIn('sleeps', mac['sleep']['remedy'])
+        self.assertNotIn('wsl', mac)
+
+    def test_router_reply_is_parsed_and_checked(self):
+        class Socket:
+            def __init__(self, *a): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def settimeout(self, t): pass
+            def sendto(self, data, target): self.target = target; assert data == b'\x00\x00' and target == ('192.168.1.1', 5351)
+            def recvfrom(self, n): return self.reply, ('192.168.1.1', 5351)
+        Socket.reply = b'\x00\x80\x00\x00' + b'\x00\x00\x00\x01' + bytes([1, 2, 3, 4])
+        with patch.object(doctor.socket, 'socket', Socket):
+            self.assertEqual(doctor.router_address('192.168.1.1'), '1.2.3.4')
+            Socket.reply = b'\x00\x80\x00\x03' + b'\x00' * 8
+            self.assertIsNone(doctor.router_address('192.168.1.1'))
+        self.assertIsNone(doctor.router_address(None))
+
+    def test_reach_is_advice_and_federation_off_443_skips_delegation(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(doctor, 'command', return_value=None), \
+                patch.object(doctor, 'reach', return_value=[{'check': 'outside'}]) as reach:
+            result = doctor.diagnose(str(Path(root)/'new'), 'home.example', port=8448, reachability=True)
+            reach.assert_called_once_with('home.example', 8448, None)
+            self.assertEqual(result['reach'], [{'check': 'outside'}])
+            self.assertNotIn('reach', doctor.diagnose(str(Path(root)/'new'), 'home.example'))
+        names = [name for name, url, _ in doctor.federation_endpoints('home.example', 8448)]
+        self.assertEqual(names, ['federation_version', 'federation_keys'])
+        self.assertTrue(all(url.startswith('https://home.example:8448/') for _, url, _ in doctor.federation_endpoints('home.example', 8448)))
+        self.assertEqual(len(doctor.federation_endpoints('home.example')), 3)
+
+    def test_srv_route(self):
+        with patch.object(doctor.shutil, 'which', return_value='/usr/bin/dig'), \
+                patch.object(doctor, 'command', return_value='10 5 8443 home.example.\n'):
+            self.assertTrue(doctor.srv_route('home.example', 8443))
+            self.assertFalse(doctor.srv_route('home.example', 9000))
+        with patch.object(doctor.shutil, 'which', return_value=None):
+            self.assertIsNone(doctor.srv_route('home.example', 8443))
+
+
+class MacTests(unittest.TestCase):
+    def test_mac_installation_must_be_in_the_home_folder(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(doctor, 'command', return_value=None), \
+                patch.object(doctor.platform, 'system', return_value='Darwin'):
+            with patch.object(doctor.Path, 'home', return_value=Path(root)):
+                inside = {c['check']: c['status'] for c in doctor.diagnose(str(Path(root)/'node'), 'home.example')['checks']}
+            with patch.object(doctor.Path, 'home', return_value=Path(root)/'elsewhere'):
+                outside = {c['check']: c['status'] for c in doctor.diagnose(str(Path(root)/'node'), 'home.example')['checks']}
+        self.assertEqual((inside['mac_shared_folder'], outside['mac_shared_folder']), ('pass', 'fail'))
+
+
+class PrivateNetworkTests(unittest.TestCase):
+    """A home server inside a private network: only its members reach it."""
+
+    def state(self, root, network):
+        state = Path(root)
+        for name, value in (('installation.json', {'version': 2, 'domain': 'home.example', 'network': network}), ('compose.json', {})):
+            (state / name).write_text(json.dumps(value))
+            os.chmod(state / name, 0o600)
+        return state
+
+    def checks(self, root, network, named, joined=None, local=False, runtime=False):
+        rows = [{'Service': n, 'State': 'exited' if n in ('identity-schema', 'personal-install') else 'running', 'ExitCode': 0, 'Health': ''}
+                for n in ('postgres', 'identity-schema', 'identity', 'mas', 'synapse', 'personal-install', 'personal-api', 'caddy')]
+        self.state(root, network)
+        with patch.object(doctor, 'command', side_effect=lambda args: json.dumps(rows) if 'ps' in args else None), \
+                patch.object(doctor, 'resolved', return_value=named), patch.object(doctor, 'public_json', side_effect=OSError), \
+                patch.object(doctor.socket, 'getaddrinfo', return_value=[1]), \
+                patch.object(doctor.mesh, 'status', return_value=joined or {'joined': False, 'address': None}), \
+                patch.object(doctor, 'local_address', return_value=local):
+            result = doctor.diagnose(root, 'home.example', online=True, runtime=runtime, reachability=True)
+        return {c['check']: c['status'] for c in result['checks']}, result
+
+    def test_client_must_join_and_the_record_must_point_at_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            checks, result = self.checks(root, {'server': 'https://mesh.example'}, ['100.64.0.4'],
+                                         {'joined': True, 'address': '100.64.0.4'}, runtime=True)
+            self.assertEqual((checks['mesh_joined'], checks['mesh_dns']), ('pass', 'pass'))
+            # The client container is expected too; this list lacks it.
+            self.assertEqual(checks['containers'], 'fail')
+            self.assertEqual(result['reach'][0]['check'], 'mesh')
+            self.assertFalse({'ipv6', 'ipv4', 'outside'} & {f['check'] for f in result['reach']})
+            self.assertIn('https://mesh.example', result['reach'][0]['remedy'])
+            self.assertTrue(any('servers outside it cannot federate' in x for x in result['limitations']))
+        with tempfile.TemporaryDirectory() as root:
+            checks, _ = self.checks(root, {'server': 'https://mesh.example'}, ['100.64.0.5'],
+                                    {'joined': True, 'address': '100.64.0.4'}, runtime=True)
+            self.assertEqual(checks['mesh_dns'], 'fail')
+        with tempfile.TemporaryDirectory() as root:
+            checks, _ = self.checks(root, {'server': 'https://mesh.example'}, ['203.0.113.4'], runtime=True)
+            self.assertEqual((checks['mesh_joined'], checks['mesh_dns']), ('fail', 'fail'))
+
+    def test_existing_network_must_hold_the_address(self):
+        with tempfile.TemporaryDirectory() as root:
+            checks, _ = self.checks(root, {'existing': True}, ['100.64.0.4'], local=True)
+            self.assertEqual(checks['mesh_dns'], 'pass')
+            self.assertNotIn('mesh_joined', checks)
+        with tempfile.TemporaryDirectory() as root:
+            checks, _ = self.checks(root, {'existing': True}, ['100.64.0.4'], local=False)
+            self.assertEqual(checks['mesh_dns'], 'fail')
+
+    def test_local_address(self):
+        self.assertTrue(doctor.local_address('127.0.0.1'))
+        self.assertFalse(doctor.local_address('100.127.255.254'))
+
+    def test_numbers_ready_needs_free_numbers_and_no_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'numbers-status.json'
+            self.assertFalse(doctor.numbers_ready(path))
+            for status, ready in (({'held': 20, 'used': 3, 'error': None}, True),
+                                  ({'held': 20, 'used': 20, 'error': None}, False),
+                                  ({'held': 20, 'used': 3, 'error': 'SERVICE_UNREACHABLE'}, False),
+                                  ({'held': 0, 'used': 0, 'error': 'NODE_KEY_UNVERIFIED'}, False)):
+                path.write_text(json.dumps(status))
+                self.assertEqual(doctor.numbers_ready(path), ready)
+            path.write_text('not json')
+            self.assertFalse(doctor.numbers_ready(path))

@@ -243,6 +243,15 @@ extension HomeModel {
             return joinedWorkspaces.contains { $0.id == id }
         } catch { socialFailure(error); return false }
     }
+    @discardableResult func declineWorkspace(_ id: String) async -> Bool {
+        guard !socialBusy, workspaceInvitations.contains(where:{$0.id == id}) else { return false }
+        socialBusy = true; socialError = nil; defer { socialBusy = false }
+        do {
+            _ = try await api.request("/_matrix/client/v3/rooms/" + HomeAPI.component(id) + "/leave",method:"POST",body:.object([:]))
+            try check(); rooms.removeValue(forKey:id); await sync(force:true)
+            return true
+        } catch { socialFailure(error); return false }
+    }
     func createChannel(_ title: String, topic: String, workspace: String) async -> Bool {
         if workspace == "personal" { return await createPersonalChannel(title,topic:topic) }
         let name = title.trimmingCharacters(in:.whitespacesAndNewlines)

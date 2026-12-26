@@ -22,7 +22,7 @@ struct GoalWorkbench: View {
                         Spacer()
                         Button(AuthCopy.interface("inline.GoalWorkbench.Companion", language: language)) { dismiss(); openCompanion() }
                     }
-                    if let error = model.ideasError { Text(error).foregroundStyle(TerminalTheme.error) }
+                    if let error = model.ideasError { Text(HomeCopy.text(error, language: language)).foregroundStyle(TerminalTheme.error) }
                     if goals.isEmpty {
                         Text(AuthCopy.interface("inline.GoalWorkbench.No saved goals. A plan in a reply does not mean a task was created.", language: language))
                     }
@@ -46,7 +46,7 @@ struct GoalWorkbench: View {
                                     }
                                 }
                                 GoalActionControls(model: model, idea: idea)
-                                if let blocker = goal.blocker, !blocker.isEmpty { Label(blocker, systemImage: "exclamationmark.circle").foregroundStyle(TerminalTheme.error) }
+                                if let blocker = goal.blocker, !blocker.isEmpty { Label(GoalStatusText.blocker(blocker, language: language), systemImage: "exclamationmark.circle").foregroundStyle(TerminalTheme.error) }
                                 if let thread = goal.thread, !thread.isEmpty {
                                     Button(AuthCopy.interface("inline.GoalWorkbench.Open task conversation", language: language)) {
                                         Task { await model.openAI(thread); if model.ai["thread"].text == thread { dismiss() } }
@@ -55,7 +55,7 @@ struct GoalWorkbench: View {
                             }.padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 14))
                         }
                     }
-                    Button(AuthCopy.interface("inline.GoalWorkbench.Open Goals", language: language)) { model.selectedTab = "Goals"; dismiss() }
+                    Button(AuthCopy.interface("inline.GoalWorkbench.Open Goals", language: language)) { Task { await model.loadResource("Goals", force: false) }; dismiss() }
                 }.padding(20)
             }.background(TerminalTheme.background)
                 .guduuSheetBar(AuthCopy.interface("inline.GoalWorkbench.Work progress", language: language)) {

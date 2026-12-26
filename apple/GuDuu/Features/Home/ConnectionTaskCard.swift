@@ -125,12 +125,13 @@ struct ConnectionTaskCard: View {
     private var mail: Bool { service == "gmail" }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            ChatCardHeader(title: serviceName, symbol: mail ? "envelope" : "link")
             if task["status"].text == "paused" {
                 Text(AuthCopy.interface("Task paused", language: language))
             } else if task["state"].text == "waiting_authorization" {
                 let readable = task["readable"].flag
-                Label(readable ? AuthCopy.interface("Continue checking", language: language) + " · " + serviceName : AuthCopy.interface("Authorize reading", language: language) + " · " + serviceName, systemImage: readable ? "envelope" : "lock")
-                    .font(.headline)
+                Text(readable ? AuthCopy.interface("Continue checking", language: language) + " · " + serviceName : AuthCopy.interface("Authorize reading", language: language) + " · " + serviceName)
+                    .font(ChatCardFont.title(17))
                 Text(mail ? (readable ? AuthCopy.interface("Read access is ready. Continue checking your inbox.", language: language) : AuthCopy.interface("Allow GuDuu to read unread mail summaries and continue this task.", language: language)) : AuthCopy.interface("This task continues after read access is verified.", language: language))
                 if task["configured"].flag {
                     Button(readable ? AuthCopy.interface("Continue reading", language: language) : AuthCopy.interface("Authorize", language: language) + " " + serviceName) {
@@ -143,7 +144,7 @@ struct ConnectionTaskCard: View {
                                 try await model.resumeConnectionTask(original)
                             } catch { failed = true }
                         }
-                    }.buttonStyle(TerminalActionStyle(primary: true))
+                    }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                     .disabled(busy || model.controlBusy)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 } else { Text(AuthCopy.interface("This service is not configured on this node.", language: language)) }
@@ -162,7 +163,7 @@ struct ConnectionTaskCard: View {
                         busy = true; failed = false; defer { busy = false }
                         do { try await model.resumeConnectionTask(original) } catch { failed = true }
                     }
-                }.buttonStyle(TerminalActionStyle(primary: true))
+                }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                     .disabled(busy || model.controlBusy)
             } else if ["awaiting_summary", "summarizing"].contains(task["state"].text) {
                 if DuetSkeleton.enabled {
@@ -180,7 +181,7 @@ struct ConnectionTaskCard: View {
                         busy = true; failed = false; defer { busy = false }
                         do { try await model.resumeConnectionTask(original, analyzeAgain: true) } catch { failed = true }
                     }
-                }.buttonStyle(TerminalActionStyle(primary: true)).disabled(busy || model.controlBusy)
+                }.buttonStyle(TerminalActionStyle(primary: true, card: true)).disabled(busy || model.controlBusy)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             } else if task["state"].text == "completed", !task["summary"].text.isEmpty {
                 Label(AuthCopy.interface("Check completed", language: language), systemImage: "checkmark.circle")
@@ -188,10 +189,10 @@ struct ConnectionTaskCard: View {
                 GuDuuDisclosure(AuthCopy.interface("Retrieved mail", language: language)) {
                     ForEach(Array(task["result"]["items"].items.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item["subject"].text).fontWeight(.semibold)
+                            Text(item["subject"].text).font(ChatCardFont.title(15))
                             Text(item["from"].text).font(ChatCardFont.caption)
                             Text(item["snippet"].text)
-                        }.padding(.vertical, 8).textSelection(.enabled)
+                        }.padding(.vertical, 8).conversationText()
                     }
                 }
             }
@@ -417,9 +418,10 @@ struct GoalHeartbeatCards: View {
     var body: some View {
         ForEach(Array(model.ai["goal_heartbeat"]["needs_input"].items.filter { !$0["connector"].flag && $0["thread"].text == model.ai["thread"].text }.enumerated()), id: \.offset) { _, item in
             VStack(alignment: .leading, spacing: 12) {
-                Label(item["title"].text, systemImage: "waveform.path.ecg").font(.headline)
-                Text(HeartbeatCopy.reason(item["reason"].text, language: language)).font(.subheadline)
-                HStack { Spacer(); Button(AuthCopy.interface("array.ConnectionTaskCard.Review task", language: language)) { model.selectedTab = "Goals" } }
+                ChatCardHeader(title: AuthCopy.interface("array.ConnectionTaskCard.Heartbeat", language: language), symbol: "waveform.path.ecg")
+                Text(item["title"].text).font(ChatCardFont.title(17))
+                Text(HeartbeatCopy.reason(item["reason"].text, language: language)).font(.subheadline).foregroundStyle(TerminalTheme.secondary)
+                ChatCardActions { Button(AuthCopy.interface("array.ConnectionTaskCard.Review task", language: language)) { model.selectedTab = "Goals" }.buttonStyle(TerminalActionStyle(card: true)) }
             }.conversationActionSurface()
         }
     }

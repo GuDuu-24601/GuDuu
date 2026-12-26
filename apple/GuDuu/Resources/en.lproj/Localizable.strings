@@ -3,11 +3,11 @@
 "auth.title" = "Sign in to your account";
 "auth.identifierHelp" = "Sign in with your GuDuu number or email. Verify using the code sent to your email.";
 "auth.identifier" = "GuDuu number / email";
-"auth.identifierPlaceholder" = "12-digit GuDuu number or email";
+"auth.identifierPlaceholder" = "GuDuu number or email";
 "auth.continue" = "Sign up / Sign in";
 "auth.working" = "Please wait…";
 "auth.passwordless" = "No password required. If this is your first time, an account will be created after you verify your email.";
-"auth.invalidIdentifier" = "Enter a 12-digit GuDuu number or valid email.";
+"auth.invalidIdentifier" = "Enter a GuDuu number or valid email.";
 "auth.requestFailed" = "Unable to continue. Please try again.";
 "auth.footer" = "GuDuu · Your collaboration space";
 "auth.pauseMotion" = "Pause background motion";
@@ -98,22 +98,18 @@
 
 /* Local terminal and paired LAN control */
 "terminal.local.mac_title" = "GuDuu Code";
-"terminal.local.mobile_title" = "Connect to Mac coding";
+"terminal.local.mobile_title" = "Mac coding";
 "terminal.local.stop" = "Stop session";
-"terminal.local.mac_help" = "Choose a project to start Gemini CLI with your GuDuu account. Review folder trust and tool permissions in the terminal. Model usage follows your existing plan.";
-"terminal.local.choose" = "Choose project and start";
-"terminal.local.share" = "Allow phone connection";
-"terminal.local.unshare" = "Stop sharing with phone";
-"terminal.local.pair_code" = "Private pairing QR / code";
-"terminal.local.pair_scope" = "Same account and local network only. This code grants control of this session for up to 8 hours. Stop sharing to revoke it.";
-"terminal.local.mobile_help" = "Start coding on your Mac and allow phone connection, then scan its private QR code. Messages and commands use the same Mac session.";
-"terminal.local.found" = "Available Macs:";
-"terminal.local.paste_code" = "Paste private pairing code";
+"terminal.local.share" = "Connect phone";
+"terminal.local.unshare" = "Stop phone access";
+"terminal.local.pair_scope" = "Open CLI in GuDuu on your phone and scan this code. Use the same account and the same Wi-Fi. The code works for up to 8 hours.";
+"terminal.local.found" = "A Mac on this Wi-Fi is ready to connect.";
+"terminal.local.paste_code" = "Pairing code";
 "terminal.local.scan" = "Scan QR";
 "terminal.local.pair" = "Connect";
 "terminal.local.message" = "Message this coding session";
 "terminal.local.send" = "Send";
-"terminal.local.share_confirm" = "Allow a paired phone to control this coding session, including project edits and permission prompts? Keep the pairing code private.";
+"terminal.local.share_confirm" = "A connected phone can edit project files and answer permission prompts. Keep the pairing code private.";
 "terminal.local.login" = "Sign in to use the terminal.";
 "terminal.local.start_failed" = "Could not start coding. Check the node’s Gemini service, packaged runtime and folder access. No model request was retried.";
 "terminal.local.default_folder" = "Private workspace (no folder chosen)";
@@ -127,12 +123,12 @@
 "terminal.local.close_window" = "Close this window";
 "terminal.local.restart" = "Start terminal";
 "terminal.local.sandboxed_host" = "Gemini CLI needs the directly installed GuDuu for Mac. The App Store / TestFlight build cannot run it. No model request was sent.";
-"terminal.local.pair_failed" = "Pairing failed. Check the account, local network, Mac sharing and current code.";
-"terminal.local.network_failed" = "Local network access is unavailable. Check system permissions.";
+"terminal.local.pair_failed" = "Could not connect. Check that both devices use the same GuDuu account, then scan a new code.";
+"terminal.local.network_failed" = "GuDuu cannot use the local network. Check Wi-Fi and allow Local Network for GuDuu in system settings.";
 "terminal.local.input_failed" = "Input was not queued. Check the session before sending again.";
 "terminal.local.output_gap" = "Older output was discarded from the bounded buffer.";
-"terminal.local.exited" = "The local process exited.";
-"terminal.local.connection_lost" = "Connection or input outcome is uncertain. Nothing was automatically resent. Reconnect and inspect the terminal before retrying.";
+"terminal.local.exited" = "The session on the Mac has ended.";
+"terminal.local.connection_lost" = "The connection was lost. Nothing was sent again.";
 
 "terminal.local.inference_failed" = "The model response could not be confirmed. Check the terminal before trying again; no request was automatically resent.";
 
@@ -147,6 +143,46 @@
 "terminal.local.review_cancel" = "Cancel this request";
 
 "terminal.local.review_on_mac" = "Waiting for content confirmation on your Mac.";
+"terminal.local.phone_connected" = "Phone connected";
+"terminal.local.share_title" = "Let your phone control this session?";
+"terminal.local.cancel" = "Cancel";
+"terminal.local.pair_title" = "Scan with your phone";
+"terminal.local.copy_code" = "Copy code";
+"terminal.local.copied" = "Copied";
+"terminal.local.hide" = "Hide";
+"terminal.local.show_code" = "Show pairing code";
+"terminal.local.pair_heading" = "Continue your Mac coding here";
+"terminal.local.pair_step1" = "On your Mac, open CLI in GuDuu";
+"terminal.local.pair_step2" = "Choose Connect phone";
+"terminal.local.pair_step3" = "Scan the code shown there";
+"terminal.local.searching" = "Looking for a Mac on this Wi-Fi…";
+"terminal.local.pasted_help" = "Can’t scan? Paste the code from your Mac.";
+"terminal.local.camera_off" = "The camera cannot be used. Go back and paste the code from your Mac.";
+"terminal.local.connecting" = "Connecting…";
+"terminal.local.reconnecting" = "Connection dropped. Reconnecting…";
+"terminal.local.reconnect" = "Reconnect";
+"terminal.local.disconnect" = "Disconnect";
+"terminal.local.pair_again" = "Pair again";
+"terminal.local.open_settings" = "Open Settings";
+"terminal.local.dismiss" = "Dismiss";
+"terminal.local.code_invalid" = "This is not a GuDuu Mac pairing code. Scan the code shown under Connect phone on your Mac.";
+"terminal.local.code_expired" = "This pairing code has expired. Choose Connect phone on your Mac again for a new one.";
+"terminal.local.mac_missing" = "Your Mac was not found. Check that both devices use the same Wi-Fi and that the Mac is still sharing.";
+"terminal.local.input_uncertain" = "The connection dropped while sending. Check the terminal before sending it again; it was not sent twice.";
+"terminal.local.input_too_long" = "This message is too long. Shorten it or put it in a file.";
+"terminal.local.node_unavailable" = "Your GuDuu node did not answer, or coding is not available on it. Try again later.";
+"terminal.local.starting" = "Starting…";
+"terminal.local.empty_title" = "The terminal is stopped";
+"terminal.local.empty_help" = "Start it to code with Gemini CLI in the folder above.";
+"terminal.local.end_title" = "End the current session?";
+"terminal.local.end_help" = "Work in progress stops and the conversation on screen is not kept. Files already saved stay in the folder.";
+"terminal.local.end_stop" = "End session";
+"terminal.local.end_restart" = "End and start a new one";
+"terminal.local.folder" = "Folder";
+"terminal.local.keys" = "Terminal keys";
+"terminal.local.key_up" = "Up";
+"terminal.local.key_down" = "Down";
+"terminal.local.key_return" = "Return";
 
 /* Send admission and recovery. */
 "send.readiness.daily_turn_limit" = "Daily message limit reached. Refresh after the reset shown below. Your draft is kept; nothing will be resent automatically.";

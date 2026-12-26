@@ -368,6 +368,24 @@ final class NativeEmailTests: XCTestCase {
         XCTAssertEqual(page.actions.first?.fields.first?.kind,"checkbox")
         XCTAssertEqual(page.legalLinks.count,1)
     }
+    func testNewAccountDisplayNameStepIsShownAsRegistration() throws {
+        let html = #"<main><header class="page-heading"><h1>Choose a display name</h1></header><form method="POST"><input type="hidden" name="csrf" value="fixture-csrf"><input type="hidden" name="action" value="set"><label for="display_name">Display name</label><input id="display_name" type="text" name="display_name" required><button type="submit">Continue</button></form></main>"#
+        let at = URL(string: "https://app.guduu.co/auth/register/steps/01MAP66JQ22RZ96MTP553J9B1G/display-name")!
+        let page = try NativeAuthPage.parse(html, at: at, configuration: .production)
+        XCTAssertEqual(page.step, .registration)
+        XCTAssertEqual(page.actions.first?.url, at)
+        XCTAssertEqual(page.actions.first?.fields.map(\.name), ["display_name"])
+        XCTAssertEqual(page.actions.first?.hidden["csrf"], "fixture-csrf")
+        // Other register steps and other hosts stay unsupported.
+        XCTAssertFalse(NativeAuthPage.isDisplayNameStep(URL(string: "https://app.guduu.co/auth/register/steps/x/finish")!))
+        XCTAssertThrowsError(try NativeAuthPage.parse(html, at: URL(string: "https://app.guduu.co/auth/register/steps/x/email")!, configuration: .production))
+    }
+
+    func testGuDuuNumberSignInMatchesTheServer() {
+        for valid in ["66688", "1234567", "123456789012"] { XCTAssertTrue(TerminalLoginView.isGuDuuNumber(valid), valid) }
+        for invalid in ["10", "1234", "01234", "1234567890123", "12a45", "１２３４５"] { XCTAssertFalse(TerminalLoginView.isGuDuuNumber(invalid), invalid) }
+    }
+
     func testLoginAndUpstreamRecoveryAreNotRegistration() throws {
         let login = try NativeAuthPage.parse(entryHTML, at: AuthConfiguration.production.origin, configuration: .production)
         XCTAssertEqual(login.step, .signIn)

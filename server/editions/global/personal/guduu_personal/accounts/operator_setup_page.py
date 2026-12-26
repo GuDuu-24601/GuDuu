@@ -139,6 +139,8 @@ FEDERATION_TEXT = {
         federation_servers='Allowed servers', federation_servers_help='One server name per line, such as partner.example.',
         federation_blocked='Blocked servers', federation_blocked_help='One per line. Blocked servers cannot invite people here or send messages.',
         federation_warning='Only external conversations cross servers; existing chats, workspaces, avatar chats and task channels stay here. Messages in an external conversation are kept on every server taking part and cannot be withdrawn.',
+        federation_uptime='Other servers and the App reach this server only while it is on. On a home computer that sleeps, messages wait on the other servers and arrive when it wakes; for always-on use a small cloud server is better.',
+        federation_private='This server is in a private network: only servers and devices in the same network can reach it, and it can reach only them. List those servers under "Chosen servers".',
         federation_save='Apply', federation_requested='Requested. Chat restarts within a few seconds.',
         federation_errors={'INVALID_SERVERS': 'Check the server names: up to 100, one per line.'}),
     'zh-Hant': dict(
@@ -151,6 +153,8 @@ FEDERATION_TEXT = {
         federation_servers='允許的伺服器', federation_servers_help='每行一個伺服器名稱，例如 partner.example。',
         federation_blocked='封鎖的伺服器', federation_blocked_help='每行一個。被封鎖的伺服器不能邀請這裡的人，也不能傳來訊息。',
         federation_warning='只有「外部對話」會跨伺服器；現有聊天、工作區、AI 分身私聊和任務頻道仍只在本伺服器。外部對話的訊息會保存在所有參與的伺服器上，無法收回。',
+        federation_uptime='其他伺服器和 App 只能在這台伺服器開著時連到它。家裡的電腦休眠時，訊息會留在其他伺服器上，醒來後再送達；需要一直在線，建議用小型雲端伺服器。',
+        federation_private='這台伺服器在私有網路裡：只有同一網路裡的伺服器和裝置能連到它，它也只能連到它們。請把這些伺服器填在「指定伺服器」裡。',
         federation_save='套用', federation_requested='已送出，聊天服務會在幾秒內重新啟動。',
         federation_errors={'INVALID_SERVERS': '請檢查伺服器名稱：最多 100 個，每行一個。'}),
     'ja': dict(
@@ -163,6 +167,8 @@ FEDERATION_TEXT = {
         federation_servers='許可するサーバー', federation_servers_help='1 行に 1 つのサーバー名（例：partner.example）。',
         federation_blocked='ブロックするサーバー', federation_blocked_help='1 行に 1 つ。ブロックしたサーバーはここの人を招待できず、メッセージも届きません。',
         federation_warning='サーバーをまたぐのは外部の会話だけです。既存のチャット、ワークスペース、アバターとのチャット、タスクチャンネルはこのサーバーに残ります。外部の会話のメッセージは参加するすべてのサーバーに保存され、取り消せません。',
+        federation_uptime='ほかのサーバーや App がこのサーバーにつながるのは、電源が入っている間だけです。家のコンピューターがスリープ中のメッセージはほかのサーバーで待機し、起動後に届きます。常に使えるようにするには小さなクラウドサーバーがおすすめです。',
+        federation_private='このサーバーはプライベートネットワーク内にあります。同じネットワーク内のサーバーと端末だけがつながり、このサーバーもそれらにだけつながります。それらのサーバーを「指定したサーバー」に入力してください。',
         federation_save='適用', federation_requested='送信しました。数秒でチャットが再起動します。',
         federation_errors={'INVALID_SERVERS': 'サーバー名を確認してください（最大 100 個、1 行に 1 つ）。'}),
     'ko': dict(
@@ -175,6 +181,8 @@ FEDERATION_TEXT = {
         federation_servers='허용할 서버', federation_servers_help='한 줄에 서버 이름 하나 (예: partner.example).',
         federation_blocked='차단할 서버', federation_blocked_help='한 줄에 하나. 차단된 서버는 이곳 사람을 초대하거나 메시지를 보낼 수 없습니다.',
         federation_warning='서버를 넘나드는 것은 외부 대화뿐입니다. 기존 채팅, 워크스페이스, 아바타 채팅, 작업 채널은 이 서버에 남습니다. 외부 대화의 메시지는 참여한 모든 서버에 저장되며 취소할 수 없습니다.',
+        federation_uptime='다른 서버와 App은 이 서버가 켜져 있을 때만 연결할 수 있습니다. 집 컴퓨터가 잠자기 상태일 때 메시지는 다른 서버에서 기다렸다가 깨어나면 도착합니다. 항상 켜 두려면 작은 클라우드 서버를 권장합니다.',
+        federation_private='이 서버는 사설 네트워크 안에 있습니다. 같은 네트워크의 서버와 기기만 연결할 수 있고, 이 서버도 그들에게만 연결됩니다. 그 서버들을 "지정한 서버"에 입력하세요.',
         federation_save='적용', federation_requested='요청했습니다. 몇 초 안에 채팅이 다시 시작됩니다.',
         federation_errors={'INVALID_SERVERS': '서버 이름을 확인하세요. 최대 100개, 한 줄에 하나.'}),
 }
@@ -305,4 +313,6 @@ def federation(lang, status, notice='', error=''):
             '<textarea id="blocked" name="blocked" spellcheck="false" autocomplete="off">' + e(blocked) + '</textarea>'
             '<p class="help">' + e(t['federation_blocked_help']) + '</p></div>'
             '<p class="warning">' + e(t['federation_warning']) + '</p>'
-            '<button type="submit">' + e(t['federation_save']) + '</button></form></section>')
+            + '<p class="warning">' + e(t['federation_uptime']) + '</p>'
+            + ('<p class="warning">' + e(t['federation_private']) + '</p>' if status.get('private_network') else '')
+            + '<button type="submit">' + e(t['federation_save']) + '</button></form></section>')

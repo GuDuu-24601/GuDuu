@@ -469,12 +469,16 @@ async def _generate(settings, history, text, thread, cancelled=None, name='GuDuu
         feature_session=feature_proposals.Session(tools,settings.get('_native_surface'),text)
         if tools: tools.extend(feature_session.tools())
         def validate_proposals(reply):
-            return feature_session.validate(reply) or idea_session.validate(reply) or channel_session.validate(reply)
+            return (feature_session.validate(reply) or idea_session.validate(reply) or channel_session.validate(reply)
+                    or external_session.validate(reply))
         idea_session=idea_proposals.Session(tool_data,settings.get('_native_surface'))
         if tools: tools.extend(idea_session.tools())
         from guduu_personal.channel import channel_proposals
         channel_session=channel_proposals.Session(settings.get('_native_surface'))
         if tools: tools.extend(channel_session.tools())
+        from guduu_personal.channel import external_proposals
+        external_session=external_proposals.Session(settings.get('_native_surface'))
+        if tools: tools.extend(external_session.tools())
         if tools:
             research = settings.get('_public_research') and {t.name for t in tools} == agent_loop.PUBLIC_RESEARCH_TOOLS
             import harness_bridge

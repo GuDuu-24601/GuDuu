@@ -1,9 +1,9 @@
 # Install your own GuDuu server
 
-> **Preview.** Keep a backup, and do not rely on this for important data yet. Upgrading an
+> **Public beta.** Keep a backup, and do not rely on this for important data yet. Upgrading an
 > installed server is not supported.
 
-`setup.py` prepares a server on a Linux or Mac machine and starts it with Docker: sign-in,
+`setup.py` prepares a server on a Linux or Mac machine, or on Windows inside WSL2, and starts it with Docker: sign-in,
 chat and Main AI. It never changes your DNS, firewall or router.
 
 The GuDuu apps use the hosted GuDuu service by default. To use your own server, choose
@@ -67,6 +67,44 @@ PYTHONPATH=node/identity .venv/bin/python distro/private-node/setup.py \
 - The installer creates a certificate for this server and prints its fingerprint. The app
   shows a fingerprint when it first connects: continue only if both are the same.
 - The certificate lasts 820 days and is not renewed automatically.
+
+## On a home computer
+
+An install with an IP address works on your home network. To reach the server from outside,
+first check how the internet can reach your computer:
+
+```bash
+PYTHONPATH=node/identity .venv/bin/python distro/private-node/doctor.py \
+  --directory /absolute/new/directory --domain home.example.com --reach
+```
+
+It changes nothing. It says which DNS record to add, which port to forward, or that your
+provider shares its address, so only IPv6, a private network or a small cloud server can work.
+
+- **Port 443 is blocked:** add `--port 8448` to the install command, and enter the port in the
+  app, for example `home.example.com:8448`.
+- **Ports 80 and 443 are both blocked:** get the certificate through your DNS provider. Add
+  `--dns-provider cloudflare --dns-token-file /absolute/cloudflare.token`. Only Cloudflare is
+  supported for now. Use a token that can edit only that zone, in a file only you can read.
+- **Nothing outside can get in:** join a private network. Run the
+  [coordination server](../mesh-coordinator/README.md) on a machine with a public address,
+  then add `--mesh-server` and `--mesh-key-file` to the install command, together with the DNS
+  options above. The installer prints the address your domain must point to, and phones and
+  computers join with the Tailscale app.
+
+On a Mac, keep the installation inside your home folder. While the computer is off or asleep,
+the app cannot reach the server and Main AI does not run.
+
+## GuDuu numbers
+
+People add friends by GuDuu number. The numbers come from GuDuu, so two servers never give out
+the same one. A server with a domain asks `https://numbers.guduu.co` for small blocks by itself.
+The request carries only the server's name, its key and how many numbers are used, never who
+registered. The blocks given out, with the server names, are in a public log.
+
+- In a private network, add the DNS TXT record that the installer prints before you start.
+- Until the first block arrives, accounts work but have no number.
+- A server with only an IP address makes its own numbers. They work on that server only.
 
 ## If the installation stops
 

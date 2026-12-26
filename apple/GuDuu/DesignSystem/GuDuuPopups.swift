@@ -68,8 +68,9 @@ extension View {
     }
 
     /// GuDuu right-click menu (long press on touch screens) in place of `.contextMenu`.
-    func guduuContextMenu<Items: View>(isEnabled: Bool = true, @ViewBuilder _ items: () -> Items) -> some View {
-        modifier(GuDuuContextMenuModifier(enabled: isEnabled, items: items()))
+    /// `touch: false` leaves a finger's long press to whatever is underneath, such as the petal menu.
+    func guduuContextMenu<Items: View>(isEnabled: Bool = true, touch: Bool = true, @ViewBuilder _ items: () -> Items) -> some View {
+        modifier(GuDuuContextMenuModifier(enabled: isEnabled, touch: touch, items: items()))
     }
 
     /// A GuDuu card anchored to this view, in place of `.popover`.
@@ -439,12 +440,13 @@ private struct GuDuuDialogModifier<A: View, M: View>: ViewModifier {
 
 private struct GuDuuContextMenuModifier<Items: View>: ViewModifier {
     let enabled: Bool
+    let touch: Bool
     let items: Items
     @State private var point: CGPoint?
 
     func body(content: Content) -> some View {
         content.background(GuDuuPopupHost(isPresented: point != nil, anchorPoint: point, dim: false,
-                                          onSecondaryClick: enabled ? { point = $0 } : nil,
+                                          onSecondaryClick: enabled ? { point = $0 } : nil, opensByTouch: touch,
                                           dismiss: { point = nil }) { anchor in
             GuDuuAnchoredLayout(anchor: anchor) { GuDuuMenuCard(dismiss: { point = nil }) { items } }
         })
@@ -500,13 +502,14 @@ struct GuDuuPopupHost<Card: View>: UIViewRepresentable {
     var anchorPoint: CGPoint? = nil
     var dim: Bool
     var onSecondaryClick: ((CGPoint) -> Void)? = nil
+    var opensByTouch = true
     var dismiss: () -> Void
     var card: (CGRect) -> Card
 
     func makeUIView(context: Context) -> GuDuuAnchorView { GuDuuAnchorView() }
 
     func updateUIView(_ view: GuDuuAnchorView, context: Context) {
-        view.onSecondaryClick = onSecondaryClick
+        view.onSecondaryClick = onSecondaryClick; view.opensByTouch = opensByTouch
         guard isPresented else { view.closeOverlay(); return }
         let dim = dim, dismiss = dismiss, card = card, point = anchorPoint
         view.present { anchor in
@@ -523,6 +526,7 @@ struct GuDuuPopupHost<Card: View>: UIViewRepresentable {
 final class GuDuuAnchorView: UIView {
     private static let live = NSHashTable<GuDuuAnchorView>.weakObjects()
     var onSecondaryClick: ((CGPoint) -> Void)? { didSet { attachRecognizers() } }
+    var opensByTouch = true
     private var overlay: GuDuuOverlayWindow?
     private var pending: (() -> Void)?
 
@@ -572,7 +576,7 @@ final class GuDuuAnchorView: UIView {
 
     /// Only the innermost visible anchor under the pointer, in the view that was actually
     /// hit (not one behind a sheet), opens its menu.
-    fileprivate static func owner(at point: CGPoint, in window: UIWindow) -> GuDuuAnchorView? {
+    static func owner(at point: CGPoint, in window: UIWindow) -> GuDuuAnchorView? {
         var top = window.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
         let found = live.allObjects.filter { anchor in
@@ -606,6 +610,9 @@ final class GuDuuAnchorView: UIView {
 @MainActor final class GuDuuContextDispatcher: NSObject, UIContextMenuInteractionDelegate, UIGestureRecognizerDelegate {
     private static var installed: [ObjectIdentifier: GuDuuContextDispatcher] = [:]
     private weak var window: UIWindow?
+    private weak var finger: UITouch?
+    /// A finger is on the screen, so this is a long press and not a right click.
+    private var touching: Bool { finger.map { $0.phase != .ended && $0.phase != .cancelled } ?? false }
 
     static func install(on window: UIWindow) {
         let key = ObjectIdentifier(window)
@@ -641,7 +648,12 @@ final class GuDuuAnchorView: UIView {
     /// system controls) long presses keep their usual meaning.
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard let window else { return false }
-        return GuDuuAnchorView.owner(at: recognizer.location(in: window), in: window) != nil
+        return GuDuuAnchorView.owner(at: recognizer.location(in: window), in: window)?.opensByTouch == true
+    }
+
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        finger = touch
+        return true
     }
 
     /// The press runs alongside scrolling and the row's own gestures; a SwiftUI button still
@@ -655,7 +667,8 @@ final class GuDuuAnchorView: UIView {
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
                                 configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        guard let window, let anchor = GuDuuAnchorView.owner(at: location, in: window) else { return nil }
+        guard let window, let anchor = GuDuuAnchorView.owner(at: location, in: window),
+              anchor.opensByTouch || !touching else { return nil }
         DispatchQueue.main.async { anchor.open(at: location) }
         return nil
     }

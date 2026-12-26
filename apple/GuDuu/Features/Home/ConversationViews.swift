@@ -202,7 +202,7 @@ struct LiveConversationPane: View {
                                                 }
                                             }.accessibilityIdentifier("turn.reservationDenied")
                                         } else {
-                                            Text("$ " + turn["status"].text).font(.system(size: TerminalTypography.readingSize(12),design:.monospaced)).foregroundStyle(.secondary)
+                                            Text("$ " + turn["status"].text).font(ChatCardFont.meta(12, mono: true)).foregroundStyle(.secondary)
                                         }
                                     }
                                 }
@@ -388,7 +388,7 @@ struct LiveConversationPane: View {
                             withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("latest", anchor: .bottom) }
                         } label: {
                             Label(ConversationCopy.text("Latest", language: language), systemImage: "arrow.down")
-                                .font(.system(size: TerminalTypography.readingSize(12), design: .monospaced)).padding(.horizontal, 14).padding(.vertical, 11)
+                                .font(ChatCardFont.body(12, weight: .medium)).padding(.horizontal, 14).padding(.vertical, 11)
                                 .background(TerminalTheme.panel, in: Capsule())
                                 .overlay(Capsule().stroke(TerminalTheme.accent.opacity(0.35)))
                         }.foregroundStyle(TerminalTheme.accent).padding(16)
@@ -490,7 +490,7 @@ struct RoomConversationMessage: View {
     private var avatar: Bool { room.isAvatar(event["sender"].text, me: model.userID) }
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            if own { Spacer(minLength: 36) }
+            if own { Spacer(minLength: 0) }
             VStack(alignment: own ? .trailing : .leading, spacing: 6) {
                 if !own && (!room.direct || avatar) {
                     Text(room.content("m.room.member", key: event["sender"].text)["displayname"].text.nonempty ?? event["sender"].text)
@@ -505,20 +505,24 @@ struct RoomConversationMessage: View {
                     // The same page-like layout, links and emphasis as a Main AI answer.
                     ConversationMessage(value: text, own: false, label: "", language: language, richText: true)
                 } else {
-                    RoomTextBubble(text: text, own: own)
-                        .guduuContextMenu {
-                            Button(HomeCopy.text("Copy", language: language), systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
-                            Button(HomeCopy.text("Share", language: language), systemImage: "square.and.arrow.up") { GuDuuShare.present([text]) }
-                        }
+                    HStack(alignment: .bottom, spacing: 0) {
+                        if own { copyText }
+                        RoomTextBubble(text: text, own: own)
+                        if !own { copyText }
+                    }.guduuContextMenu(touch: false) {
+                        Button(HomeCopy.text("Copy", language: language), systemImage: "square.on.square") { UIPasteboard.general.string = text }
+                        Button(HomeCopy.text("Share", language: language), systemImage: "square.and.arrow.up") { GuDuuShare.present([text]) }
+                    }
                 }
                 if event["origin_server_ts"].number > 0 {
                     Text(Date(timeIntervalSince1970: event["origin_server_ts"].number / 1000), format: .dateTime.month(.abbreviated).day().hour().minute())
                         .roomMessageCaption()
                 }
             }
-            if !own && !avatar { Spacer(minLength: 36) }
+            if !own && !avatar { Spacer(minLength: 0) }
         }.frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
     }
+    private var copyText: some View { CopyButton(value: text, size: 14).blocksQuickMenu() }
 }
 
 /// Holds the place of a mentioned avatar's answer, where the answer will appear: its name and an
@@ -554,10 +558,10 @@ struct RoomTextBubble: View {
     let text: String
     let own: Bool
     var body: some View {
-        Text(text).font(Duet.active ? Duet.body : Dawn.desktop ? Dawn.serif(max(19, TerminalTypography.readingSize(16))) : .system(size: TerminalTypography.readingSize(16))).lineSpacing(Dawn.desktop ? 7 : 4).textSelection(.enabled)
+        Text(text).font(Duet.active ? Duet.body : Dawn.desktop ? Dawn.serif(max(19, TerminalTypography.readingSize(16))) : .system(size: TerminalTypography.readingSize(16))).lineSpacing(Duet.active ? 3 : Dawn.desktop ? 7 : 4).conversationText()
             .foregroundStyle(TerminalTheme.ink)
-            .padding(.horizontal, 15).padding(.vertical, 12)
-            .background(own ? (Dawn.active ? TerminalTheme.selection : TerminalTheme.accent.opacity(0.10)) : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 18))
+            .padding(.horizontal, Duet.active ? 14 : 15).padding(.vertical, 12)
+            .background(own ? (Dawn.active ? TerminalTheme.selection : TerminalTheme.accent.opacity(0.10)) : Duet.active ? TerminalTheme.selection : TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 extension View {
@@ -779,12 +783,12 @@ struct ConversationFileCard: View {
                     HStack(spacing: 10) {
                         Image(systemName: "doc.text").foregroundStyle(TerminalTheme.accent)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(file.name).font(.system(size: 13, weight: .medium)).lineLimit(2)
+                            Text(file.name).font(ChatCardFont.body(13, weight: .medium)).lineLimit(2)
                             Text(ext.uppercased() + " · " + ByteCountFormatter.string(fromByteCount: Int64(max(0, min(8_000_000, file.value["size"].number))), countStyle: .file))
-                                .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                                .font(ChatCardFont.meta(10, mono: true)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 10))
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).foregroundStyle(TerminalTheme.secondary)
                     }.padding(12)
                 }
                 if file.upload && !file.value["original_available"].flag {

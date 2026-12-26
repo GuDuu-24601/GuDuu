@@ -355,11 +355,11 @@ struct LiveTaskStatusCard: View {
         let scale = summaryScale
         return VStack(alignment: .leading, spacing: 8 * scale) {
             HStack {
-                Text("// task")
+                Label(AuthCopy.text("任務進度", language: AuthCopy.language), systemImage: "checklist")
                 Spacer()
                 if controller.fresh, let checked = snapshot?.checkedAt { Text(checked, style: .time) }
                 else if snapshot != nil { Image(systemName: "clock").accessibilityLabel(AuthCopy.text("狀態待核對 · 以下為最後確認記錄", language: AuthCopy.language)) }
-            }.font(.system(size: 11 * scale, design: .monospaced)).foregroundStyle(.secondary)
+            }.font(.system(size: 13 * scale)).foregroundStyle(TerminalTheme.secondary)
                 .frame(height: 16 * scale, alignment: .top)
             Text(title == AuthCopy.text("任務進度", language: AuthCopy.language) ? snapshot?.goal ?? title : title)
                 .font(.system(size: 16 * scale, weight: .semibold)).lineLimit(2)
@@ -380,18 +380,17 @@ struct LiveTaskStatusCard: View {
                 } else { Color.clear }
             }.frame(maxWidth: .infinity, alignment: .topLeading).frame(height: (narrow ? 60 : 40) * scale, alignment: .top)
             Text(snapshot?.usage.map { AuthCopy.format("Recorded %@ tokens", language: AuthCopy.language, $0.total.formatted()) } ?? AuthCopy.text("Token 用量暫未覈實", language: AuthCopy.language))
-                .font(.system(size: 12 * scale, design: .monospaced)).foregroundStyle(.secondary)
+                .font(.system(size: 13 * scale)).foregroundStyle(TerminalTheme.secondary)
                 .lineLimit(narrow ? 2 : 1).frame(height: (narrow ? 32 : 16) * scale, alignment: .top)
-            Divider().frame(height: scale)
-            HStack(spacing: 12 * scale) {
+            Color.clear.frame(height: scale)
+            HStack(spacing: 9 * scale) {
                 Button { openDetails() } label: {
-                    Label(AuthCopy.text("查看進度", language: AuthCopy.language), systemImage: "chevron.right")
-                        .frame(maxWidth: .infinity, minHeight: 44 * scale, alignment: .leading)
-                }.accessibilityIdentifier("task.summary.details")
+                    Text(AuthCopy.text("查看進度", language: AuthCopy.language))
+                }.buttonStyle(TaskSummaryActionStyle(scale: scale)).accessibilityIdentifier("task.summary.details")
                 Button(controller.showsReadProgress ? AuthCopy.text("讀取中…", language: AuthCopy.language) : AuthCopy.text("核對狀態", language: AuthCopy.language)) {
                     Task { await controller.refresh() }
-                }.frame(minHeight: 44 * scale).disabled(controller.reading || controller.mutating)
-            }.font(.system(size: 14 * scale, weight: .medium)).frame(height: 44 * scale)
+                }.buttonStyle(TaskSummaryActionStyle(scale: scale)).disabled(controller.reading || controller.mutating)
+            }.frame(height: 44 * scale)
             Group {
                 if let value = snapshot { actionButtons(value).disabled(!controller.actionable) }
                 else { Color.clear }
@@ -406,7 +405,7 @@ struct LiveTaskStatusCard: View {
     private var cardContent: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text("// task").font(ChatCardFont.meta(11, mono: true))
+                Label(AuthCopy.text("任務進度", language: AuthCopy.language), systemImage: "checklist").font(ChatCardFont.meta(13))
                 Spacer()
                 if controller.fresh, let checked = snapshot?.checkedAt { Text(checked, style:.time).font(ChatCardFont.meta(11, mono: true)) }
             }.foregroundStyle(.secondary)
@@ -550,19 +549,19 @@ struct NativeTaskStartCard: View {
     @State private var sent = false
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("// task").font(ChatCardFont.meta(11, mono: true)).foregroundStyle(.secondary)
+            ChatCardHeader(title: AuthCopy.text("任務計劃", language: AuthCopy.language), symbol: "checklist", copy: turn["task_route"]["text"].text)
             Text(turn["task_route"]["name"].text.nonempty ?? AuthCopy.text("任務計劃", language: AuthCopy.language)).font(ChatCardFont.title(16))
             Text(model.busy && sent ? AuthCopy.text("正在提交 · 請稍候", language: AuthCopy.language) : model.taskStartNotices[turn.turnID]?.contains("TASK_MAIN_AI_NOT_JOINED") == true ? AuthCopy.text("等待主 AI 連接", language: AuthCopy.language) : sent || model.taskStartNotices[turn.turnID] != nil ? AuthCopy.text("提交結果待核對", language: AuthCopy.language) : AuthCopy.text("尚未開始 · 等待你確認", language: AuthCopy.language)).font(ChatCardFont.body(14)).foregroundStyle(TerminalTheme.accent)
-            GuDuuDisclosure(AuthCopy.text("查看任務說明", language: AuthCopy.language)) { Text(turn["task_route"]["text"].text).font(ChatCardFont.body(14)).textSelection(.enabled) }
+            GuDuuDisclosure(AuthCopy.text("查看任務說明", language: AuthCopy.language)) { Text(turn["task_route"]["text"].text).font(ChatCardFont.body(14)).conversationText() }
             if let notice = model.taskStartNotices[turn.turnID] {
                 if notice.contains("TASK_MAIN_AI_NOT_JOINED") {
                     Text(AuthCopy.text("主 AI 尚未連接到此任務，任務沒有開始。連接恢復後可繼續原請求。", language: AuthCopy.language)).font(ChatCardFont.body(14)).lineSpacing(4).foregroundStyle(.secondary)
-                    GuDuuDisclosure(AuthCopy.text("問題詳情", language: AuthCopy.language)) { Text(notice).font(ChatCardFont.meta(11, mono: true)).textSelection(.enabled) }.font(ChatCardFont.meta(13))
-                } else { Text(notice).font(ChatCardFont.meta(13)).foregroundStyle(TerminalTheme.error).textSelection(.enabled) }
+                    GuDuuDisclosure(AuthCopy.text("問題詳情", language: AuthCopy.language)) { Text(notice).font(ChatCardFont.meta(11, mono: true)).conversationText() }.font(ChatCardFont.meta(13))
+                } else { Text(notice).font(ChatCardFont.meta(13)).foregroundStyle(TerminalTheme.error).conversationText() }
             }
             if sent || model.taskStartNotices[turn.turnID] != nil {
                 Button(AuthCopy.text("核對並恢復原請求", language: AuthCopy.language)) { Task { await model.startTask(turnID:turn.turnID) } }.buttonStyle(TaskPrimaryActionStyle()).disabled(model.chatRunning)
-                Button(AuthCopy.text("只刷新狀態", language: AuthCopy.language)) { Task { await model.refreshAI() } }.disabled(model.busy)
+                Button(AuthCopy.text("只刷新狀態", language: AuthCopy.language)) { Task { await model.refreshAI() } }.buttonStyle(TerminalActionStyle(card: true)).disabled(model.busy)
                 Text(AuthCopy.text("恢復沿用原請求標識；刷新只讀取狀態。", language: AuthCopy.language)).font(.footnote).foregroundStyle(.secondary)
             } else {
                 Button(AuthCopy.text("開始任務", language: AuthCopy.language)) { sent = true; Task { await model.startTask(turnID:turn.turnID) } }
@@ -573,13 +572,27 @@ struct NativeTaskStartCard: View {
     }
 }
 
+/// The two equal, outlined buttons of the fixed-height task summary.
+private struct TaskSummaryActionStyle: ButtonStyle {
+    let scale: CGFloat
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 15 * scale, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 44 * scale)
+            .foregroundStyle(TerminalTheme.ink)
+            .overlay(Capsule().strokeBorder(TerminalTheme.border, lineWidth: 1))
+            .contentShape(Capsule())
+            .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+    }
+}
+
 private struct TaskPrimaryActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(ChatCardFont.body(14, weight: .medium))
             .frame(maxWidth:.infinity,minHeight:46)
             .foregroundStyle(TerminalTheme.buttonInk)
-            .background(TerminalTheme.button.opacity(enabled ? (configuration.isPressed ? 0.72 : 1) : 0.35),in:RoundedRectangle(cornerRadius:13))
+            .background(TerminalTheme.button.opacity(enabled ? (configuration.isPressed ? 0.72 : 1) : 0.35),in:RoundedRectangle(cornerRadius:Duet.active ? 23 : 13))
             .opacity(enabled ? 1 : 0.65)
     }
 }

@@ -65,6 +65,8 @@ extension HomeModel {
 struct RoutineScheduleSection: View {
     let model: HomeModel
     let language: String
+    /// Opens Main AI with this text in the message box. Nothing is sent.
+    let askMainAI: (String) -> Void
     private struct Request: Identifiable { let operation: String, routine: NodeJSON, token: String; var id: String { operation + routine["id"].text } }
     @State private var request: Request?
     @State private var expanded: String?
@@ -73,17 +75,21 @@ struct RoutineScheduleSection: View {
 
     var body: some View {
         if model.routinesSupported {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(copy("Routines")).font(.headline)
-                if let error = model.routineError { Text(copy(error)).font(.footnote).foregroundStyle(TerminalTheme.error).accessibilityIdentifier("routine.error") }
+            VStack(alignment: .leading, spacing: 12) {
+                Text(copy("Routines")).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                if let error = model.routineError { Text(copy(error)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error).accessibilityIdentifier("routine.error") }
                 let availability = model.routineState["value"]["availability"]
                 if !availability["state"].text.isEmpty, availability["state"].text != "available" {
-                    Text(copy("Routines cannot run: metered account usage is unavailable.")).font(.footnote).foregroundStyle(TerminalTheme.error)
+                    Text(copy("Routines cannot run: metered account usage is unavailable.")).font(.system(size: 13)).foregroundStyle(TerminalTheme.error)
                 }
+                if model.routineState == .null, model.routineError == nil { TerminalLoading(copy("Loading…")) }
                 if items.isEmpty, model.routineState != .null {
-                    Text(copy("No routines yet. Ask Main AI, for example: every weekday at 8:00, write me one line of encouragement."))
-                        .foregroundStyle(.secondary).padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("routine.empty")
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(copy("No routines yet. Ask Main AI, for example: every weekday at 8:00, write me one line of encouragement."))
+                            .font(.system(size: 14)).foregroundStyle(.secondary).accessibilityIdentifier("routine.empty")
+                        Button(copy("Ask Main AI")) { askMainAI(copy("I want to set up a routine. Ask me what it should do, on which days and at what time, then show me the card to confirm.")) }
+                            .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("routine.create")
+                    }.modifier(ScheduleCard())
                 }
                 ForEach(items, id: \.dictionaryID) { card($0) }
             }
@@ -107,48 +113,65 @@ struct RoutineScheduleSection: View {
 
     private func card(_ routine: NodeJSON) -> some View {
         let schedule = routine["schedule"]
-        let days = schedule["weekdays"].items.map { RoutineGrant.weekday(Int($0.number), language: language) }.joined(separator: " ")
+        let zone = schedule["timezone"].text
         let clock = String(format: "%02d:%02d", Int(schedule["hour"].number), Int(schedule["minute"].number))
+        let away = RadioSchedule.zone(zone).secondsFromGMT() != TimeZone.current.secondsFromGMT()
         let enabled = routine["enabled"].flag
         let identifier = routine["id"].text
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label(routine["name"].text, systemImage: routine["page"].text.isEmpty ? "clock.arrow.circlepath" : "globe").font(.headline)
-                Spacer()
-                Text(copy(enabled ? "Enabled" : "ScheduleCenter.Paused")).font(.caption).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(routine["name"].text, systemImage: routine["page"].text.isEmpty ? "clock.arrow.circlepath" : "globe").font(.system(size: 16, weight: .medium)).lineLimit(2)
+                Spacer(minLength: 8)
+                ScheduleBadge(text: copy(enabled ? "Enabled" : "ScheduleCenter.Paused"), on: enabled)
             }
-            Text(routine["instruction"].text).font(.system(size: 15)).lineLimit(3)
+            Text([Self.days(schedule["weekdays"].items.map { Int($0.number) }, language: language), clock].joined(separator: " · ") + (away ? " · " + RadioSchedule.zoneName(zone, language: language) : ""))
+                .font(.system(size: 15))
+            Text(routine["instruction"].text).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(3)
             if !routine["page"].text.isEmpty {
-                Text(routine["page"].text).font(.footnote).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).accessibilityIdentifier("routine.page." + identifier)
+                Text(routine["page"].text).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).accessibilityIdentifier("routine.page." + identifier)
             }
-            Text([days, clock, schedule["timezone"].text].joined(separator: " · ")).font(.footnote)
-            if routine["next_run_at"].number > 0 {
-                Text(copy("Next run") + " · " + Self.date(routine["next_run_at"].number, timezone: schedule["timezone"].text, language: language))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else if !enabled {
-                Text(copy("To resume, ask Main AI and confirm the new card.")).font(.caption).foregroundStyle(.secondary)
+            if enabled, routine["next_run_at"].number > 0 {
+                Text(copy(away ? "Next, in your time" : "ScheduleCenter.Next") + " · " + Self.date(routine["next_run_at"].number, timezone: TimeZone.current.identifier, language: language))
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
             }
+            if !routine["runs"].items.isEmpty { runs(routine) }
+            HStack(spacing: 10) {
+                if enabled {
+                    Button(copy("RoutineSchedules.RunNow")) { ask("routine_run_now", routine) }.accessibilityIdentifier("routine.run." + identifier)
+                    Button(copy("ScheduleCenter.Pause")) { ask("routine_pause", routine) }.accessibilityIdentifier("routine.pause." + identifier)
+                } else {
+                    Button(copy("Resume with Main AI")) {
+                        askMainAI(copy("I want to resume this paused routine unchanged. Show me the card to confirm.") + "\nID: " + identifier + "\n\n" + routine["name"].text)
+                    }.accessibilityIdentifier("routine.resume." + identifier)
+                }
+                Spacer(minLength: 0)
+                Button(role: .destructive) { ask("routine_delete", routine) } label: { Image(systemName: "trash") }
+                    .accessibilityLabel(copy("RoutineSchedules.Delete")).accessibilityIdentifier("routine.delete." + identifier)
+            }.buttonStyle(TerminalActionStyle()).disabled(model.routineBusy).padding(.top, 2)
+        }.modifier(ScheduleCard()).accessibilityIdentifier("routine.card." + identifier)
+    }
+    private func runs(_ routine: NodeJSON) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(routine["runs"].items, id: \.dictionaryID) { run in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(Self.date(run["created"].number, timezone: schedule["timezone"].text, language: language) + " · " + copy(Self.status(run)))
-                        .font(.caption).foregroundStyle(.secondary)
+                let open = expanded == run["id"].text
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Self.date(run["created"].number, timezone: TimeZone.current.identifier, language: language) + " · " + copy(Self.status(run)))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
                     if !run["output"].text.isEmpty {
-                        Button { expanded = expanded == run["id"].text ? nil : run["id"].text } label: {
-                            Text(run["output"].text).font(.footnote).lineLimit(expanded == run["id"].text ? nil : 2)
-                                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        Button { expanded = open ? nil : run["id"].text } label: {
+                            Text(run["output"].text).font(.system(size: 13)).lineLimit(open ? nil : 2)
+                                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
                 }
             }
-            HStack(spacing: 18) {
-                if enabled {
-                    Button(copy("RoutineSchedules.RunNow")) { ask("routine_run_now", routine) }.accessibilityIdentifier("routine.run." + identifier)
-                    Button(copy("ScheduleCenter.Pause")) { ask("routine_pause", routine) }.accessibilityIdentifier("routine.pause." + identifier)
-                }
-                Spacer()
-                Button(copy("RoutineSchedules.Delete"), role: .destructive) { ask("routine_delete", routine) }.accessibilityIdentifier("routine.delete." + identifier)
-            }.disabled(model.routineBusy)
-        }.padding(20).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("routine.card." + identifier)
+        }.padding(.leading, 10).overlay(alignment: .leading) { Capsule().fill(TerminalTheme.ink.opacity(0.12)).frame(width: 2) }
+    }
+    /// "Every day" and "Weekdays" where they fit, otherwise the days themselves.
+    static func days(_ weekdays: [Int], language: String) -> String {
+        if weekdays == Array(1...7) { return AuthCopy.interface("Every day", language: language) }
+        if weekdays == Array(1...5) { return AuthCopy.interface("Weekdays", language: language) }
+        return weekdays.map { RoutineGrant.weekday($0, language: language) }.joined(separator: " ")
     }
     private func ask(_ operation: String, _ routine: NodeJSON) {
         request = Request(operation: operation, routine: routine, token: model.routineState["token"].text)

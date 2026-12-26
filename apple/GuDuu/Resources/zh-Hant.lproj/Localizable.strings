@@ -3,11 +3,11 @@
 "auth.title" = "登入帳號";
 "auth.identifierHelp" = "使用 GuDuu 號碼或電子郵件登入，再輸入郵件中的驗證碼。";
 "auth.identifier" = "GuDuu 號碼／電子郵件";
-"auth.identifierPlaceholder" = "12 位 GuDuu 號碼或電子郵件";
+"auth.identifierPlaceholder" = "GuDuu 號碼或電子郵件";
 "auth.continue" = "註冊／登入";
 "auth.working" = "請稍候…";
 "auth.passwordless" = "無需密碼。首次使用時，驗證電子郵件後即可建立帳號。";
-"auth.invalidIdentifier" = "請輸入 12 位 GuDuu 號碼或有效的電子郵件。";
+"auth.invalidIdentifier" = "請輸入 GuDuu 號碼或有效的電子郵件。";
 "auth.requestFailed" = "無法繼續，請重試。";
 "auth.footer" = "GuDuu · 你的協作空間";
 "auth.pauseMotion" = "暫停背景動畫";
@@ -96,22 +96,18 @@
 
 /* Local terminal and paired LAN control */
 "terminal.local.mac_title" = "GuDuu Code";
-"terminal.local.mobile_title" = "連接 Mac 編程會話";
+"terminal.local.mobile_title" = "Mac 編程";
 "terminal.local.stop" = "停止會話";
-"terminal.local.mac_help" = "選擇專案，以 GuDuu 帳號啟動 Gemini CLI。在終端確認資料夾信任與工具權限，模型用量沿用目前方案。";
-"terminal.local.choose" = "選擇專案並啟動";
-"terminal.local.share" = "允許手機連接";
-"terminal.local.unshare" = "停止手機共享";
-"terminal.local.pair_code" = "私人配對 QR 碼／代碼";
-"terminal.local.pair_scope" = "僅限相同帳號與區域網路。代碼可控制此會話，最長 8 小時；停止共享即撤銷。";
-"terminal.local.mobile_help" = "在 Mac 啟動編程並允許手機連接，再掃描私人 QR 碼。訊息與指令使用同一個 Mac 會話。";
-"terminal.local.found" = "可用的 Mac：";
-"terminal.local.paste_code" = "貼上私人配對代碼";
+"terminal.local.share" = "連接手機";
+"terminal.local.unshare" = "停止手機連接";
+"terminal.local.pair_scope" = "在手機的 GuDuu 開啟 CLI 並掃描這個 QR 碼。需要登入相同帳號、連接相同 Wi-Fi；代碼最長 8 小時有效。";
+"terminal.local.found" = "這個 Wi-Fi 上有 Mac 可以連接。";
+"terminal.local.paste_code" = "配對代碼";
 "terminal.local.scan" = "掃描 QR 碼";
 "terminal.local.pair" = "連接";
 "terminal.local.message" = "向此編程會話發訊息";
 "terminal.local.send" = "傳送";
-"terminal.local.share_confirm" = "允許配對手機控制此編程會話，包括專案編輯與權限確認？請保管好私人配對代碼。";
+"terminal.local.share_confirm" = "連接的手機可以修改專案檔案，也能回答權限確認。請不要把配對代碼給別人。";
 "terminal.local.login" = "登入後使用終端。";
 "terminal.local.start_failed" = "無法啟動編程會話。請檢查節點的 Gemini 服務、內建執行環境與資料夾權限；不會自動重送模型請求。";
 "terminal.local.default_folder" = "私有工作區（尚未選擇資料夾）";
@@ -125,12 +121,12 @@
 "terminal.local.close_window" = "關閉這個視窗";
 "terminal.local.restart" = "啟動終端機";
 "terminal.local.sandboxed_host" = "Gemini CLI 需使用官網直裝的 GuDuu Mac 版，App Store / TestFlight 版本無法執行。未送出任何模型請求。";
-"terminal.local.pair_failed" = "配對失敗。請檢查帳號、區域網路、Mac 共享狀態與目前代碼。";
-"terminal.local.network_failed" = "無法存取區域網路，請檢查系統權限。";
+"terminal.local.pair_failed" = "無法連接。請確認兩台裝置登入相同的 GuDuu 帳號，再掃描新的代碼。";
+"terminal.local.network_failed" = "GuDuu 無法使用區域網路。請檢查 Wi-Fi，並在系統設定中允許 GuDuu 使用「區域網路」。";
 "terminal.local.input_failed" = "輸入未加入佇列，請先檢查會話再傳送。";
 "terminal.local.output_gap" = "較早的輸出已超過緩衝區上限。";
-"terminal.local.exited" = "本機程序已結束。";
-"terminal.local.connection_lost" = "連線或輸入結果不確定，沒有自動重送。請重新連接並查看終端後再重試。";
+"terminal.local.exited" = "Mac 上的會話已結束。";
+"terminal.local.connection_lost" = "連線已中斷，沒有自動重送任何內容。";
 
 "terminal.local.inference_failed" = "無法確認模型回覆。請先查看終端再決定是否重試；沒有自動重送請求。";
 
@@ -145,6 +141,46 @@
 "terminal.local.review_cancel" = "取消本次請求";
 
 "terminal.local.review_on_mac" = "正在等待 Mac 上的內容確認。";
+"terminal.local.phone_connected" = "手機已連接";
+"terminal.local.share_title" = "要讓手機控制這個會話嗎？";
+"terminal.local.cancel" = "取消";
+"terminal.local.pair_title" = "用手機掃描";
+"terminal.local.copy_code" = "複製代碼";
+"terminal.local.copied" = "已複製";
+"terminal.local.hide" = "收起";
+"terminal.local.show_code" = "顯示配對代碼";
+"terminal.local.pair_heading" = "在這裡接著 Mac 編程";
+"terminal.local.pair_step1" = "在 Mac 的 GuDuu 開啟 CLI";
+"terminal.local.pair_step2" = "點「連接手機」";
+"terminal.local.pair_step3" = "掃描畫面上的 QR 碼";
+"terminal.local.searching" = "正在同一個 Wi-Fi 尋找 Mac…";
+"terminal.local.pasted_help" = "無法掃描？貼上 Mac 上複製的代碼。";
+"terminal.local.camera_off" = "目前無法使用相機。請返回並貼上 Mac 上的代碼。";
+"terminal.local.connecting" = "正在連接…";
+"terminal.local.reconnecting" = "連線中斷，正在重新連接…";
+"terminal.local.reconnect" = "重新連接";
+"terminal.local.disconnect" = "中斷連接";
+"terminal.local.pair_again" = "重新配對";
+"terminal.local.open_settings" = "開啟設定";
+"terminal.local.dismiss" = "關閉提示";
+"terminal.local.code_invalid" = "這不是 GuDuu Mac 的配對代碼。請掃描 Mac 上「連接手機」顯示的 QR 碼。";
+"terminal.local.code_expired" = "配對代碼已過期。請在 Mac 上重新點「連接手機」取得新代碼。";
+"terminal.local.mac_missing" = "找不到你的 Mac。請確認兩台裝置在同一個 Wi-Fi，而且 Mac 仍在共享。";
+"terminal.local.input_uncertain" = "傳送時連線中斷。請先查看終端，再決定是否重新傳送；沒有自動重送。";
+"terminal.local.input_too_long" = "訊息太長，請縮短或改放到檔案裡。";
+"terminal.local.node_unavailable" = "GuDuu 節點沒有回應，或尚未提供編程服務。請稍後再試。";
+"terminal.local.starting" = "正在啟動…";
+"terminal.local.empty_title" = "終端已停止";
+"terminal.local.empty_help" = "啟動後，可在上方資料夾中使用 Gemini CLI 編程。";
+"terminal.local.end_title" = "要結束目前的會話嗎？";
+"terminal.local.end_help" = "進行中的工作會停止，畫面上的對話不會保留；已儲存的檔案仍在資料夾中。";
+"terminal.local.end_stop" = "結束會話";
+"terminal.local.end_restart" = "結束並重新開始";
+"terminal.local.folder" = "資料夾";
+"terminal.local.keys" = "終端按鍵";
+"terminal.local.key_up" = "向上";
+"terminal.local.key_down" = "向下";
+"terminal.local.key_return" = "確認";
 
 /* Send admission and recovery. */
 "send.readiness.daily_turn_limit" = "已達每日訊息次數上限。請在下方重設時間後重新整理。草稿會保留，不會自動重送。";

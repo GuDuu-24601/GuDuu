@@ -294,27 +294,21 @@ struct NativeHarnessActionCard: View {
 
     var body: some View {
         if !dismissed && persistedOutcome["status"].text != "dismissed" {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(nativeActionTitle ?? preferenceTitle ?? action.title).font(.system(size: TerminalTypography.readingSize(13.5), weight: .semibold))
-                    Spacer()
-                    Text(completedSummary == nil ? (preferenceTitle == nil ? AuthCopy.interface("Confirmation", language: language) : AuthCopy.interface("On this device", language: language)) : (completedStatus == "awaiting_presentation" ? AuthCopy.interface("Pending", language: language) : completedStatus == "verified" ? AuthCopy.interface("Verified", language: language) : completedStatus == "opened" ? AuthCopy.interface("Opened", language: language) : "Done"))
-                        .font(.system(size: TerminalTypography.readingSize(10.5), weight: .semibold, design: .monospaced))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(TerminalTheme.accent.opacity(0.14), in: Capsule())
-                        .foregroundStyle(TerminalTheme.accent)
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                ChatCardHeader(title: completedSummary == nil ? (preferenceTitle == nil ? AuthCopy.interface("Confirmation", language: language) : AuthCopy.interface("On this device", language: language)) : (completedStatus == "awaiting_presentation" ? AuthCopy.interface("Pending", language: language) : completedStatus == "verified" ? AuthCopy.interface("Verified", language: language) : completedStatus == "opened" ? AuthCopy.interface("Opened", language: language) : AuthCopy.interface("FilePreview.Done", language: language)),
+                               symbol: completedSummary == nil ? "hand.tap" : "checkmark.circle")
+                Text(nativeActionTitle ?? preferenceTitle ?? action.title).font(ChatCardFont.title(17)).fixedSize(horizontal: false, vertical: true)
                 if completedSummary == nil || !(isIdeaMutation || isChannelMutation || isExternalAction || action.intent == "app.goal_update") {
                     if action.intent == "app.goal_update" || isIdeaMutation || isChannelMutation || isExternalAction || ["app.feature_update", "app.feature_manage"].contains(action.intent) {
-                        Text(nativeParameters).font(.system(size: TerminalTypography.readingSize(13)))
-                            .foregroundStyle(TerminalTheme.ink).fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        ChatCardInset { ChatCardText(text: nativeParameters) }
                     } else if let harnessDetails, completedSummary == nil {
-                        ScrollView { Text(harnessDetails).font(.system(size: TerminalTypography.readingSize(12), design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                            .frame(maxHeight: 240)
+                        ChatCardInset {
+                            ChatCardText(text: harnessDetails).font(.system(.footnote, design: .monospaced))
+                        }
                     } else if nativeActionTitle != nil {
-                        ScrollView { Text(nativeParameters).font(.system(size: TerminalTypography.readingSize(12), design: .default)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                            .frame(maxHeight: 240)
+                        ChatCardInset {
+                            ChatCardText(text: nativeParameters)
+                        }
                     }
                 }
                 if needsProposal && !proposalReady && !proposalLoading && completedSummary == nil && !staleNativeAction && !serverActionUnavailable {
@@ -323,40 +317,46 @@ struct NativeHarnessActionCard: View {
                 }
                 if serverActionUnavailable && completedSummary == nil {
                     Text(AuthCopy.interface("This feature isn't available on your node yet.", language: language))
-                        .font(.system(size: TerminalTypography.readingSize(12))).foregroundStyle(TerminalTheme.ink.opacity(0.65))
+                        .font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
                 }
                 if staleNativeAction && completedSummary == nil {
                     Text(AuthCopy.interface("This action has expired. Ask again in the conversation.", language: language))
-                        .font(.system(size: TerminalTypography.readingSize(12))).foregroundStyle(TerminalTheme.ink.opacity(0.65))
+                        .font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
                 }
                 if !model.nativeReceiptOutbox.isEmpty && completedSummary != nil {
                     Text(AuthCopy.interface("Completed on this device; result sync pending.", language: language))
-                        .font(.system(size: TerminalTypography.readingSize(12))).foregroundStyle(TerminalTheme.ink.opacity(0.65))
+                        .font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
                 }
                 if action.intent == "app.goal_update" && completedSummary == nil && goalForConfirmation == nil && !staleNativeAction {
                     Button(AuthCopy.interface("Reload goal", language: language)) { Task { await model.refreshIdeas() } }
                         .disabled(model.ideasBusy || busy)
                 }
                 if let failureMessage {
-                    Text(HomeCopy.text(failureMessage, language: language)).font(.system(size: TerminalTypography.readingSize(12))).foregroundStyle(TerminalTheme.error)
+                    Text(HomeCopy.text(failureMessage, language: language)).font(ChatCardFont.caption).foregroundStyle(TerminalTheme.error)
                 }
                 if let summary = completedSummary {
                     Label(summary, systemImage: completedStatus == "verified" ? "checkmark.circle.fill" : "info.circle")
-                        .font(.system(size: TerminalTypography.readingSize(12.5), weight: .medium)).foregroundStyle(TerminalTheme.accent)
+                        .font(ChatCardFont.body(14, weight: .medium)).foregroundStyle(completedStatus == "verified" ? TerminalTheme.success : TerminalTheme.ink)
                     if completedStatus == "verified" && ["app.set_preference", "app.idea_add"].contains(action.intent) {
                         Text(AuthCopy.interface("Applies to the executing device; other devices share this action status.", language: language))
-                            .font(.system(size: TerminalTypography.readingSize(11.5))).foregroundStyle(TerminalTheme.ink.opacity(0.65))
+                            .font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
                     }
                 } else {
-                    HStack(spacing: 8) {
-                        Spacer(minLength: 0)
-                        if staleNativeAction {
-                            Label(AuthCopy.interface("Action expired", language: language), systemImage: "clock")
-                                .font(.system(size: TerminalTypography.readingSize(14), weight: .medium))
-                                .foregroundStyle(TerminalTheme.ink.opacity(0.75))
-                                .padding(.horizontal, 14).frame(minHeight: 44)
-                                .background(TerminalTheme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-                        } else {
+                    if staleNativeAction {
+                        Label(AuthCopy.interface("Action expired", language: language), systemImage: "clock")
+                            .font(ChatCardFont.body(14)).foregroundStyle(TerminalTheme.secondary)
+                    }
+                    ChatCardActions {
+                        Button {
+                            dismissed = true
+                            if action.intent.hasPrefix("app.") { Task { await model.dismissNativeAction(action) } }
+                            else if !turn.isEmpty { model.recordHarnessOutcome(HomeModel.harnessOutcomeKey(turn: turn, intent: action.intent), status: "dismissed", summary: "") }
+                        } label: {
+                            Text(AuthCopy.interface("NativeActionCards.Dismiss", language: language))
+                        }
+                        .buttonStyle(TerminalActionStyle(card: true))
+                        .disabled(busy)
+                        if !staleNativeAction {
                             Button {
                                 busy = true; failureMessage = nil
                                 Task {
@@ -387,18 +387,9 @@ struct NativeHarnessActionCard: View {
                             } label: {
                                 Text(busy ? AuthCopy.interface("Running…", language: language) : AuthCopy.interface("Confirm & Run", language: language))
                             }
-                            .buttonStyle(TerminalActionStyle(primary: true))
+                            .buttonStyle(TerminalActionStyle(primary: true, card: true))
                             .disabled(busy || model.busy || model.controlBusy || staleNativeAction || serverActionUnavailable || (needsProposal && (!proposalReady || proposalLoading)) || (["app.feature_update", "app.feature_manage"].contains(action.intent) && !featureReady) || (isIdeaMutation && (ideaForConfirmation == nil || model.ideasBusy || !model.nativeIdeaActions.contains(action.intent))) || (action.intent == "app.goal_update" && (goalForConfirmation == nil || model.ideasBusy)) || (isChannelMutation && (channelForConfirmation == nil || model.socialBusy)) || (isExternalAction && (externalForConfirmation == nil || model.socialBusy)) || (action.intent == NativeAppCapabilities.preferenceIntent && (try? NativeAppCapabilities.validate(action.params)) == nil))
                         }
-                        Button {
-                            dismissed = true
-                            if action.intent.hasPrefix("app.") { Task { await model.dismissNativeAction(action) } }
-                            else if !turn.isEmpty { model.recordHarnessOutcome(HomeModel.harnessOutcomeKey(turn: turn, intent: action.intent), status: "dismissed", summary: "") }
-                        } label: {
-                            Text(AuthCopy.interface("NativeActionCards.Dismiss", language: language))
-                        }
-                        .buttonStyle(TerminalActionStyle())
-                        .disabled(busy)
                     }
                 }
             }
@@ -455,25 +446,40 @@ struct LocalFileActionCard: View {
         record = value
         if value.state == "prepared" { notice = AuthCopy.interface("This operation was not run. Request a new operation if you still need it.", language: language) }
     }
+    private var operationTitle: String {
+        switch action.params["operation"]?.text {
+        case "read": AuthCopy.interface("Read file", language: language)
+        case "create": AuthCopy.interface("Create file", language: language)
+        case "replace": AuthCopy.interface("Replace file", language: language)
+        case "remove": AuthCopy.interface("Remove file", language: language)
+        default: action.params["operation"]?.text ?? ""
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(AuthCopy.interface("Local file", language: language), systemImage: "doc")
-            Text((action.params["operation"]?.text ?? "") + " · " + (action.params["path"]?.text ?? "")).font(.subheadline)
-            if let text = action.params["text"]?.text, !text.isEmpty { Text(text).textSelection(.enabled) }
-            if let folder { Text(folder.path).font(ChatCardFont.caption).textSelection(.enabled) }
+            ChatCardHeader(title: AuthCopy.interface("Local file", language: language), symbol: "doc", copy: action.params["text"]?.text)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(action.params["path"]?.text ?? "").font(ChatCardFont.title(17)).fixedSize(horizontal: false, vertical: true)
+                Text(operationTitle).font(ChatCardFont.body(14)).foregroundStyle(TerminalTheme.secondary)
+            }
+            if let text = action.params["text"]?.text, !text.isEmpty { ChatCardInset { ChatCardText(text: text) } }
+            if let folder { Text(folder.path).font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary) }
             if record?.state == "verified" {
                 Label(AuthCopy.interface("Completed and verified", language: language), systemImage: "checkmark.circle")
-                if let result = record?.result, !result.isEmpty { Text(result).textSelection(.enabled) }
+                if let result = record?.result, !result.isEmpty { ChatCardInset { ChatCardText(text: result) } }
             } else if model.localFileConfirmationOpen(action) {
-                Button(AuthCopy.interface("Select authorized folder", language: language)) { checkingOnly = false; selecting = true }
-                if record != nil {
-                    Button(record?.state == "prepared" ? AuthCopy.interface("Confirm operation", language: language) : AuthCopy.interface("Check result only", language: language)) {
-                        access { folder in
-                            let (command, engine) = try model.localFileExecution(action: action, turn: turn)
-                            let value = try engine.perform(command, folder: folder, confirmed: true)
-                            record = value; model.acknowledgeLocalFile(action: action, record: value)
-                        }
-                    }.buttonStyle(TerminalActionStyle(primary: true))
+                ChatCardActions {
+                    Button(AuthCopy.interface("Select authorized folder", language: language)) { checkingOnly = false; selecting = true }
+                        .buttonStyle(TerminalActionStyle(primary: record == nil, card: true))
+                    if record != nil {
+                        Button(record?.state == "prepared" ? AuthCopy.interface("Confirm operation", language: language) : AuthCopy.interface("Check result only", language: language)) {
+                            access { folder in
+                                let (command, engine) = try model.localFileExecution(action: action, turn: turn)
+                                let value = try engine.perform(command, folder: folder, confirmed: true)
+                                record = value; model.acknowledgeLocalFile(action: action, record: value)
+                            }
+                        }.buttonStyle(TerminalActionStyle(primary: true, card: true))
+                    }
                 }
             } else {
                 Label(AuthCopy.interface("Action expired", language: language), systemImage: "clock").font(.footnote)
@@ -484,7 +490,7 @@ struct LocalFileActionCard: View {
                     }
                     Button(AuthCopy.interface("Check result only", language: language)) {
                         if folder != nil { access(checkResult) } else { checkingOnly = true; selecting = true }
-                    }.buttonStyle(TerminalActionStyle(primary: true))
+                    }.buttonStyle(TerminalActionStyle(primary: true, card: true))
                 } else {
                     Text(AuthCopy.interface("This operation was not run on this device. Request a new operation if you still need it.", language: language)).font(ChatCardFont.caption)
                 }
@@ -519,20 +525,21 @@ struct MacOperationCard: View {
     private var screen: Bool { action.intent == "app.mac_screen" }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(screen ? AuthCopy.interface("Capture Mac main display", language: language) : AuthCopy.interface("Mac command", language: language), systemImage: screen ? "display" : "terminal")
+            ChatCardHeader(title: screen ? AuthCopy.interface("Capture Mac main display", language: language) : AuthCopy.interface("Mac command", language: language),
+                           symbol: screen ? "display" : "terminal", copy: action.params["command"]?.text)
             if !screen {
-                Text(action.params["command"]?.text ?? "").font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                Text(AuthCopy.interface("Runs in an isolated workspace without network access, for up to 30 seconds. OS restrictions remain; an uncertain command is never rerun.", language: language)).font(ChatCardFont.caption)
-            } else {
-                Text(AuthCopy.interface("Requires OS screen recording permission. Preview stays local until you choose to attach it.", language: language)).font(ChatCardFont.caption)
+                ChatCardInset { Text(action.params["command"]?.text ?? "").font(.system(.subheadline, design: .monospaced)).conversationText() }
             }
+            Text(screen ? AuthCopy.interface("Requires OS screen recording permission. Preview stays local until you choose to attach it.", language: language)
+                        : AuthCopy.interface("Runs in an isolated workspace without network access, for up to 30 seconds. OS restrictions remain; an uncertain command is never rerun.", language: language))
+                .font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
             if screen && NativeMacOperations.status()["screen"].text != "granted" {
                 Button(AuthCopy.interface("Open screen recording settings", language: language)) {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { UIApplication.shared.open(url) }
-                }
+                }.buttonStyle(TerminalActionStyle(card: true))
             }
             if running {
-                Button(AuthCopy.interface("Stop", language: language)) { model.cancelMacAction(turn: turn) }
+                Button(AuthCopy.interface("Stop", language: language)) { model.cancelMacAction(turn: turn) }.buttonStyle(TerminalActionStyle(card: true))
             } else if record == .null || record["state"].text == "permission_required" {
                 Button(AuthCopy.interface("Confirm operation", language: language)) {
                     Task {
@@ -540,15 +547,15 @@ struct MacOperationCard: View {
                         do { record = try await model.performMacAction(action, turn: turn, confirmed: true) }
                         catch { failed = true; record = model.macActionStatus(turn: turn) }
                     }
-                }.buttonStyle(TerminalActionStyle(primary: true)).disabled(NativeMacOperations.adapter == nil)
+                }.buttonStyle(TerminalActionStyle(primary: true, card: true)).disabled(NativeMacOperations.adapter == nil)
             }
             if let bytes = Data(base64Encoded: record["result"]["image"].text), let image = UIImage(data: bytes) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320)
                 Button(AuthCopy.interface("Attach to conversation draft", language: language)) {
                     if let file = try? ComposerFile(name: "screen.png", data: bytes) { _ = model.stageFiles([file], thread: model.ai["thread"].text) }
-                }
+                }.buttonStyle(TerminalActionStyle(card: true))
             }
-            if !record["result"]["output"].text.isEmpty { Text(record["result"]["output"].text).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
+            if !record["result"]["output"].text.isEmpty { ChatCardInset { Text(record["result"]["output"].text).font(.system(.footnote, design: .monospaced)).conversationText() } }
             if record["state"].text == "verified" { Label(AuthCopy.interface("Result verified", language: language), systemImage: "checkmark.circle") }
             if failed || ["dispatching", "uncertain"].contains(record["state"].text) {
                 Text(AuthCopy.interface("Result is unconfirmed and will not be rerun. Check OS permissions and the outcome.", language: language)).font(ChatCardFont.caption)

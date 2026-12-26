@@ -45,28 +45,31 @@ struct ConversationConnectionCard: View {
         !card["available"].flag && card["action"].text.isEmpty &&
         (card["capability"].text.hasPrefix("planned.") || card["capability"].text.hasPrefix("device.") || card["capability"].text.hasPrefix("mcp.") || card["capability"].text == "system.arbitrary_control")
     }
+    private var serviceTitle: String {
+        workspaceService.map { "Google " + $0.capitalized } ?? externalService?.capitalized ?? (gmail ? "Gmail" : "X")
+    }
     var body: some View {
         if Self.isUnavailable(card) {
             VStack(alignment: .leading, spacing: 12) {
-                Label(card["capability"].text == "system.arbitrary_control"
+                ChatCardHeader(title: AuthCopy.interface("Not available yet", language: language), symbol: "hourglass")
+                Text(card["capability"].text == "system.arbitrary_control"
                       ? AuthCopy.interface("System control", language: language)
                       : card["capability"].text == "planned.ai_standalone_mailbox"
                       ? AuthCopy.interface("inline.ConversationConnectionCard.AI mailbox", language: language)
-                      : String(card["name"].text.prefix(100)), systemImage: "hourglass")
-                    .font(.headline)
+                      : String(card["name"].text.prefix(100)))
+                    .font(ChatCardFont.title(17))
                 Text(AuthCopy.interface("This feature is not available yet. It cannot be authorized or run. Existing tasks remain unchanged.", language: language))
                     .font(.subheadline).foregroundStyle(.secondary)
-                Text(AuthCopy.interface("Not available yet", language: language))
-                    .font(ChatCardFont.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }.frame(maxWidth: .infinity, alignment: .leading).conversationActionSurface()
                 .accessibilityIdentifier("conversation.capability.unavailable")
         }
 
         if gmail || x || externalService != nil || workspaceService != nil {
             VStack(alignment: .leading, spacing: 12) {
-                Label(workspaceService.map { "Google " + $0.capitalized } ?? externalService.map { AuthCopy.interface("Connect ", language: language) + $0.capitalized } ?? (gmail ? AuthCopy.interface("Authorize Gmail reading", language: language) : AuthCopy.interface("Connect X", language: language)), systemImage: "link")
-                Text(externalService != nil || workspaceService != nil ? AuthCopy.interface("Authorize access to read the content allowed by your account.", language: language) : gmail ? AuthCopy.interface("A Google connection does not grant Gmail access. Authorize mail reading to proceed.", language: language) : AuthCopy.interface("Authorize your X account to proceed.", language: language)).font(.subheadline)
+                ChatCardHeader(title: serviceTitle, symbol: "link")
+                Text(workspaceService.map { "Google " + $0.capitalized } ?? externalService.map { AuthCopy.interface("Connect ", language: language) + $0.capitalized } ?? (gmail ? AuthCopy.interface("Authorize Gmail reading", language: language) : AuthCopy.interface("Connect X", language: language)))
+                    .font(ChatCardFont.title(17))
+                Text(externalService != nil || workspaceService != nil ? AuthCopy.interface("Authorize access to read the content allowed by your account.", language: language) : gmail ? AuthCopy.interface("A Google connection does not grant Gmail access. Authorize mail reading to proceed.", language: language) : AuthCopy.interface("Authorize your X account to proceed.", language: language)).font(.subheadline).foregroundStyle(TerminalTheme.secondary)
                 if card["available"].flag {
                     Button(connecting ? AuthCopy.interface("inline.ConversationConnectionCard.Connecting…", language: language) : AuthCopy.interface("Connect and authorize", language: language)) {
                         Task {
@@ -83,7 +86,7 @@ struct ConversationConnectionCard: View {
                                 notice = AuthCopy.interface("Connection status refreshed.", language: language)
                             } catch { notice = AuthCopy.interface("Authorization was not completed. Try again.", language: language) }
                         }
-                    }.buttonStyle(TerminalActionStyle(primary: true)).disabled(connecting || model.controlBusy)
+                    }.buttonStyle(TerminalActionStyle(primary: true, card: true)).disabled(connecting || model.controlBusy)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 } else { Text(AuthCopy.interface("This service is not configured on the node.", language: language)) }
                 if let notice { Text(notice).font(ChatCardFont.caption) }

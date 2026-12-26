@@ -280,6 +280,14 @@ final class HomeAPI {
         return try JSONDecoder().decode(NodeJSON.self, from: bytes)
     }
 
+    /// Small pictures have their own entry, so scrolling a library does not depend on whole files staying cached.
+    /// "No picture for this file" is remembered as a single byte; download errors are not remembered.
+    func previewThumbnail(identity: [String], render: @escaping @MainActor () async throws -> Data?) async throws -> Data? {
+        let locator = try "thumbnail:" + JSONEncoder().encode(identity).base64EncodedString()
+        let bytes = try await cachedPreview(locator: locator) { try await render() ?? Data([0]) }
+        return bytes.count > 1 ? bytes : nil
+    }
+
     func previewMedia(uri: String, room: String) async throws -> Data {
         let credential = try await credentials()
         // Recheck live membership even when bytes are already on this device.

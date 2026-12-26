@@ -62,6 +62,8 @@ struct HomePreviewView: View {
     @State private var wideLayout = false
     @State private var horizontalLayout = false
     @State private var lastSidebarSwipe = Date.distantPast
+    @State private var drawer = HomeDrawer()
+    private var swipedSidebar: Bool { drawer.swallowsTap || Date().timeIntervalSince(lastSidebarSwipe) <= 0.35 }
     @AppStorage("guduu.home.sidebarCollapsed") private var sidebarCollapsed = false
     @State private var search = ""
     @State private var selectedWorkspace = "personal"
@@ -94,7 +96,7 @@ struct HomePreviewView: View {
             let directoryWidth: CGFloat = Dawn.desktop ? Dawn.directoryWidth : 300
             let navigationWidth: CGFloat = isHorizontal && !sidebarCollapsed ? panelWidth + directoryWidth : panelWidth
             ZStack(alignment: .leading) {
-                TerminalTheme.background.ignoresSafeArea()
+                TerminalTheme.background.ignoresSafeArea().zIndex(-2)
                 if isWide || showConversations {
                     HStack(spacing:0) {
                         if isHorizontal || (isWide && sidebarCollapsed) {
@@ -134,18 +136,10 @@ struct HomePreviewView: View {
                                 }
                         )
                         .blocksQuickMenu().accessibilityIdentifier("home.navigation.sidebar")
+                        .transition(HomeDrawerHold.transition).zIndex(-1)
                 }
                 primaryContent(safeInsets: geometry.safeAreaInsets)
                     .background(TerminalTheme.background)
-                    .overlay {
-                        if !isWide && showConversations {
-                            TerminalTheme.background.opacity(0.65).contentShape(Rectangle())
-                                .onTapGesture { togglePanel(false) }
-                        }
-                    }
-                    .overlay(alignment: .leading) {
-                        if !isWide && showConversations { Rectangle().fill(line).frame(width: 1) }
-                    }
                     .accessibilityHidden((!isWide && showConversations) || (isWide && (!isHorizontal || sidebarCollapsed || showingWorkspace) && roomDirectory != nil))
                     .overlay {
                         if isWide && isHorizontal && !sidebarCollapsed && showingWorkspace, let model {
@@ -165,7 +159,9 @@ struct HomePreviewView: View {
                         }
                     }
                     .padding(.leading, isWide ? navigationWidth : 0)
-                    .offset(x: !isWide && showConversations ? panelWidth : 0)
+                    // Slide the page as one piece, so labels and controls inside it never move separately.
+                    .geometryGroup()
+                    .modifier(HomeDrawerPage(drawer: drawer, compact: !isWide, open: showConversations, width: panelWidth) { togglePanel(false) })
                 if quickVoice.quick { VoiceHoldOverlay(voice: quickVoice, language: language).zIndex(200) }
                 if let menuCenter {
                     SevenPetalMenu(language: language, titles: menuTitles, center: menuCenter, closing: menuClosing, hovered: $menuHovered,
@@ -237,8 +233,8 @@ struct HomePreviewView: View {
                     guard !isWide, menuCenter == nil, !expandedComposer else { return }
                     guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
                     if value.startLocation.x < 48 && value.translation.width > 50 { togglePanel(true) }
-                    else if showConversations && value.translation.width < -60 { togglePanel(false) }
                 })
+                .modifier(HomeDrawerClosing(drawer: drawer, enabled: !isWide && showConversations, width: panelWidth) { closePanel() })
         }
         .background(TerminalTheme.background.ignoresSafeArea())
         .foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
@@ -897,10 +893,10 @@ struct HomePreviewView: View {
                         ForEach(model.composerFiles) { file in
                             VStack(alignment: .leading, spacing: 6) {
                                 Button { previewLocal(file) } label: {
-                                    AttachmentThumbnail(file: file).frame(width: compactAttachments ? 56 : 104, height: compactAttachments ? 44 : 72).clipShape(RoundedRectangle(cornerRadius: 6))
+                                    AttachmentThumbnail(file: file).frame(width: compactAttachments ? 56 : 104, height: compactAttachments ? 44 : 72).clipShape(RoundedRectangle(cornerRadius: 10))
                                 }.accessibilityLabel(AttachmentCopy.text("Preview", language: language))
-                                if !compactAttachments { Text(file.name).font(.system(size: 10)).lineLimit(1).frame(width: 104, alignment: .leading) }
-                            }.padding(8).background(TerminalTheme.accent.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                                if !compactAttachments { Text(file.name).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1).truncationMode(.middle).frame(width: 104, alignment: .leading) }
+                            }.padding(6).background(TerminalTheme.selection.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
                                 .overlay(alignment: .topTrailing) {
                                     Button { Task { await model.discardStagedFile(file.id) } } label: {
                                         Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 28, height: 28)
@@ -915,9 +911,9 @@ struct HomePreviewView: View {
                                 }
                                 Button { Task { await model.removeAttachment(item["id"].text) } } label: { Image(systemName: "xmark").frame(width: 32, height: 32) }
                                     .accessibilityLabel(AttachmentCopy.text("Remove", language: language)).disabled(model.attachmentBusy || model.chatRunning)
-                            }.font(.system(size: 12)).padding(.leading, 10)
-                                .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 7))
-                                .overlay(RoundedRectangle(cornerRadius: 7).stroke(line))
+                            }.font(.footnote).padding(.leading, 12)
+                                .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(line))
                         }
                     }
                 }
@@ -929,13 +925,14 @@ struct HomePreviewView: View {
                 HStack(alignment: .center, spacing: 4) {
                     Button { model.useSuggestion(suggestion); composing = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("// " + AttachmentCopy.text("Suggested reply", language: language)).font(.system(size: 10, design: .monospaced)).foregroundStyle(muted)
-                            Text(suggestion).font(.system(size: TerminalTypography.readingSize(13))).lineLimit(2).multilineTextAlignment(.leading)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                            Label(AttachmentCopy.text("Suggested reply", language: language), systemImage: "arrowshape.turn.up.left")
+                                .font(.footnote).foregroundStyle(muted)
+                            Text(suggestion).font(.system(size: TerminalTypography.readingSize(15))).lineLimit(2).multilineTextAlignment(.leading)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 14).padding(.vertical, 10)
                     }
                     Button { dismissedSuggestion = model.ai["thread"].text + suggestion } label: { TerminalControlIcon(symbol: "xmark") }
                         .accessibilityLabel(AttachmentCopy.text("Dismiss suggestion", language: language))
-                }.background(TerminalTheme.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                }.background(TerminalTheme.selection.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
             }
         }.padding(.horizontal, 10).padding(.top, model.composerFiles.isEmpty && model.composerUploads.isEmpty ? 0 : 10).padding(.bottom, 6)
     }
@@ -990,7 +987,7 @@ struct HomePreviewView: View {
                 Spacer()
             }
             TextEditor(text: Binding(get: { draft }, set: { draft = $0 }))
-                .font(.system(size: TerminalTypography.readingSize(16))).scrollContentBackground(.hidden)
+                .font(.system(size: TerminalTypography.readingSize(Duet.active ? 17 : 16))).lineSpacing(3).scrollContentBackground(.hidden)
                 .focused($expandedEditorFocused)
                 .accessibilityLabel(text("Message GuDuu…"))
                 .accessibilityIdentifier("composer.expandedDraft")
@@ -1046,7 +1043,7 @@ struct HomePreviewView: View {
         let candidates = model.mentionCandidates(for: roomID, query: query)
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("// mention").font(.system(size: 10, design: .monospaced)).foregroundStyle(muted)
+                Label(AuthCopy.text("Mention someone", language: language), systemImage: "at").font(.footnote).foregroundStyle(muted)
                 Spacer()
                 if manualMentionPicker {
                     Button { manualMentionPicker = false } label: {
@@ -1352,7 +1349,7 @@ struct HomePreviewView: View {
 
     private func navigationIcon(_ title: String, icon: String, selected: Bool = false, available: Bool = true, badge: GuDuuUnreadBadge = .none, action: @escaping () -> Void) -> some View {
         Button {
-            guard Date().timeIntervalSince(lastSidebarSwipe) > 0.35 else { return }
+            guard !swipedSidebar else { return }
             action()
         } label: {
             Image(systemName: icon).font(.system(size: sidebarCollapsed ? 18 : 24, weight: .regular))
@@ -1449,55 +1446,62 @@ struct HomePreviewView: View {
                 GuDuuWordmark().frame(width: 105, height: 28)
                 Spacer()
                 if wideLayout { sidebarToggle } else { iconButton("xmark", label: "Close menu") { togglePanel(false) } }
-            }.padding(.leading, 20).padding(.trailing, 16).padding(.top, 8)
-            ServiceConnectionBar().padding(.horizontal, 20)
-            Rectangle().fill(line).frame(height: 1).padding(.horizontal, 20)
-            if wideLayout { sidebarSearch.padding(.top,12) }
+            }.padding(.leading, 28).padding(.trailing, 16).padding(.top, 8)
+            ServiceConnectionBar().padding(.horizontal, 28)
+            PersonalConversationSearch(placeholder: AuthCopy.text("Search conversations", language: language),
+                                       search: $search, clearLabel: text("Clear search"))
+                .padding(.horizontal, 4).padding(.bottom, 8)
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    conversationMainSection
-                    conversationToolsSection
-                    conversationRoomsSection
-                }.padding(.horizontal, 16).padding(.vertical, 22)
-            }
+                VStack(alignment: .leading, spacing: 0) {
+                    if sidebarQuery.isEmpty {
+                        conversationMainSection
+                        conversationToolsSection
+                        Rectangle().fill(line).frame(height: 1).padding(.horizontal, 12).padding(.vertical, 12)
+                        conversationRoomsSection
+                    } else {
+                        conversationSearchSection
+                    }
+                }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 20)
+            }.scrollDismissesKeyboard(.immediately).modifier(HomeDrawerScrollLock(drawer: drawer))
+            Rectangle().fill(line).frame(height: 1)
             HStack(spacing: 4) {
-                Button { composing = false; settingsInitialPage = "Settings"; settingsInitialFeature = nil; showProfile = true; togglePanel(false) } label: {
-                    TerminalControlIcon(symbol: "gearshape")
-                }.buttonStyle(TerminalControlStyle()).accessibilityLabel(text("Settings")).accessibilityIdentifier("home.settings")
-                if wideLayout { Spacer() } else {
-                TextField(text("Search"), text: $search)
-                    .font(.system(size: TerminalTypography.readingSize(13), design: .monospaced))
-                    .padding(.horizontal, 10).frame(height: 44)
-                    .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(line))
-                    .onSubmit { if model == nil { notice = true } }
-                }
-                iconButton("plus", label: "Add") { if model != nil { composing = false; socialEntry = "hub" } else { notice = true } }
-            }.padding(.horizontal, 16).padding(.bottom, 8)
-            Text(model == nil ? "UI PREVIEW" : (model?.number.isEmpty == false ? "ID " + model!.number : "guduu / connected")).font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(muted).padding(.horizontal, 20).padding(.bottom, 12)
+                Button {
+                    guard !swipedSidebar else { return }
+                    composing = false; settingsInitialPage = "Settings"; settingsInitialFeature = nil; showProfile = true; togglePanel(false)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "gearshape").font(.system(size: 18)).frame(width: 22).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(text("Settings")).font(.system(size: TerminalTypography.readingSize(15)))
+                            if let number = model?.number.nonempty {
+                                Text(verbatim: "ID " + number).font(.system(size: 11)).monospacedDigit().foregroundStyle(muted)
+                            }
+                        }.lineLimit(1)
+                        Spacer(minLength: 0)
+                    }.padding(.horizontal, 12).frame(minHeight: 48).contentShape(Rectangle())
+                }.buttonStyle(TerminalControlStyle()).accessibilityIdentifier("home.settings")
+                iconButton("person.badge.plus", label: "Add") { if model != nil { composing = false; socialEntry = "hub" } else { notice = true } }
+            }.padding(.horizontal, 16).padding(.vertical, 6)
         }.background(TerminalTheme.background)
     }
+
+    private var sidebarQuery: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     // Bound the generic metadata depth of the compact sidebar. The Release
     // build overflowed the iPad main-thread stack while decoding its combined
     // TupleView type. Keep stable, separately erased sections (not one huge tree).
     private var conversationMainSection: AnyView {
-        AnyView(VStack(alignment: .leading, spacing: 4) {
-                    section("main")
+        AnyView(VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 0) {
                         menuRow("Main chat", icon: "bubble.left", selected: model == nil ? !previewCLI : (model?.selectedTab == "Main chat" && model?.showingMainChat == true)) { chooseMainChat() }
                         // A new conversation joins the list under Main chat; the main one stays as it is.
-                        iconButton("plus", label: "New conversation") { startNewChat() }
+                        iconButton("square.and.pencil", label: "New conversation") { startNewChat() }
                             .accessibilityIdentifier("sidebar.main.new")
                     }
                     if let model {
-                        VStack(spacing: 4) {
+                        VStack(spacing: 0) {
                             sessionSkeleton(model)
-                            ForEach(Array(model.subAIThreads.prefix(2)),id: \.turnID) { thread in
-                                menuRow(thread["title"].text.nonempty ?? "GuDuu",icon:"text.bubble",selected:model.selectedRoom == nil && model.ai["thread"].text == thread["id"].text) { roomDirectory = nil; togglePanel(false); Task { await model.openAI(thread["id"].text) } }
-                                    .modifier(ChatDeletionMenu(model: model, thread: thread["id"].text))
-                            }
+                            ForEach(Array(model.subAIThreads.prefix(2)),id: \.turnID) { thread in sidebarThread(thread, model: model) }
                             menuRow(HistoryCopy.text("More", language: language), icon: "ellipsis") {
                                 composing = false; togglePanel(false); showHistory = true
                             }
@@ -1506,15 +1510,25 @@ struct HomePreviewView: View {
         })
     }
 
+    private func sidebarThread(_ thread: NodeJSON, model: HomeModel) -> some View {
+        menuRow(thread["title"].text.nonempty ?? "GuDuu", icon: "text.bubble",
+                selected: model.selectedTab == "Main chat" && model.selectedRoom == nil && model.ai["thread"].text == thread["id"].text) {
+            roomDirectory = nil; togglePanel(false)
+            Task { await model.openAI(thread["id"].text) }
+        }.modifier(ChatDeletionMenu(model: model, thread: thread["id"].text))
+    }
+
+    /// Same order as the iPad and Mac navigation.
     private var conversationToolsSection: AnyView {
-        AnyView(VStack(alignment: .leading, spacing: 4) {
+        AnyView(VStack(alignment: .leading, spacing: 0) {
                     menuRow("Feed", icon: "rectangle.on.rectangle", selected:model?.selectedTab == "Feed") { choose("Feed") }
                     menuRow("Ideas", icon: "lightbulb", selected:model?.selectedTab == "Ideas") { choose("Ideas") }
                     menuRow("Goals", icon: "checkmark.square", selected:model?.selectedTab == "Goals") { choose("Goals") }
-                    menuRow("CLI", icon: "apple.terminal", selected: showTerminal || TerminalWindowHub.shared.windowOpen) { choose("CLI") }
                     menuRow(AuthCopy.interface("ui.HomePreviewView.conditional.2", language: language), icon: "clock", selected:model?.selectedTab == "Schedules") { choose("Schedules") }
                     menuRow("Library", icon: "square.grid.2x2", selected:model?.selectedTab == "Library") { choose("Library") }
-                    menuRow(AuthCopy.text("dictionary.HomePreviewView.1", language: AuthCopy.languages.contains(language) ? language : "en"), icon: "rectangle.3.group", available:model != nil) {
+                    menuRow("CLI", icon: "apple.terminal", selected: showTerminal || TerminalWindowHub.shared.windowOpen) { choose("CLI") }
+                    menuRow(AuthCopy.text("dictionary.HomePreviewView.1", language: AuthCopy.languages.contains(language) ? language : "en"), icon: "rectangle.3.group", selected: roomDirectory == "workspaces", available:model != nil,
+                            badge: model?.hasInvitation(direct: false) == true ? .alert : .none) {
                         composing = false; roomDirectory = "workspaces"; togglePanel(false)
                     }
 
@@ -1522,57 +1536,79 @@ struct HomePreviewView: View {
     }
 
     private var conversationRoomsSection: AnyView {
-        AnyView(VStack(alignment: .leading, spacing: 4) {
-                    Rectangle().fill(line).frame(height: 1).padding(.vertical, 18)
-                    panelSection("Channels", directory: "channels", actionLabel: "Create channel") { composing = false; socialEntry = "channel" }
-                    if let model {
-                        liveRooms(model, direct:false)
-                    } else {
-                        menuRow("Create a channel", icon: "number", available: false) {}
-                        Text(text("Your channels will appear here.")).font(.footnote).foregroundStyle(muted)
-                    }
-                    panelSection("Direct chats", directory: "direct", actionLabel: "Add friend") { composing = false; socialEntry = "search" }.padding(.top, 16)
-                    if let model {
-                        liveRooms(model, direct:true)
-                    } else {
-                        menuRow("Start a conversation",icon:"bubble.left.and.bubble.right", available: false) {}
-                    }
+        AnyView(VStack(alignment: .leading, spacing: 0) {
+                    panelSection("Channels", direct: false, actionLabel: "Create channel") { composing = false; socialEntry = "channel" }
+                    panelSection("Direct chats", direct: true, actionLabel: "Add friend") { composing = false; socialEntry = "search" }.padding(.top, 12)
         })
     }
 
-    private func panelSection(_ title: String, directory: String, actionLabel: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            section(directory == "direct" ? "direct messages" : "channels")
+    /// One heading per section: it opens the full list, and shows unread conversations that are not listed below it.
+    private func panelSection(_ title: String, direct: Bool, actionLabel: String, action: @escaping () -> Void) -> some View {
+        let rows = model.map { sidebarRooms($0, direct: direct) } ?? SidebarRooms()
+        let badge = model.map { SidebarRooms.badge(hidden: rows.hidden.map(\.badge), invited: direct && $0.hasInvitation(direct: true)) } ?? .none
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                menuRow(title, icon: directory == "direct" ? "bubble.left.and.bubble.right" : "list.bullet", selected: roomDirectory == directory, available: model != nil) {
-                    roomDirectory = directory
-                    togglePanel(false)
-                }.accessibilityIdentifier("sidebar.directory." + directory)
-                iconButton("plus", label: actionLabel, action: action)
+                Button {
+                    guard !swipedSidebar else { return }
+                    openDirectory(direct)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(text(title)).font(.system(size: TerminalTypography.readingSize(13), weight: .medium))
+                        if rows.total > 0 { Text(verbatim: "\(rows.total)").font(.system(size: 12)).monospacedDigit() }
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).accessibilityHidden(true)
+                        GuDuuUnreadBadgeView(badge: badge)
+                        Spacer(minLength: 0)
+                    }.foregroundStyle(muted).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(TerminalControlStyle()).disabled(model == nil)
+                    .accessibilityLabel(text(title)).accessibilityValue(navigationBadgeDescription(badge))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sidebar.directory." + (direct ? "direct" : "channels"))
+                iconButton("plus", label: actionLabel, action: action).disabled(model == nil)
             }
+            if let model { liveRooms(model, rows: rows, direct: direct) }
+            else { sidebarNote(text(direct ? "No conversations yet." : "Your channels will appear here.")) }
         }
     }
 
-    private func section(_ code: String, title: String? = nil) -> some View {
-        HStack {
-            Text(Dawn.active ? AuthCopy.interface(["main": "Main", "channels": "Channels", "direct messages": "Direct messages"][code] ?? code.capitalized, language: language) : "// " + code).font(Dawn.active ? Dawn.reader : .system(size: 10, design: .monospaced))
-            Spacer()
-            if let title { Text(text(title)).font(.system(size: 11)) }
-        }.foregroundStyle(muted).padding(.horizontal, 12).padding(.bottom, 8)
+    private func openDirectory(_ direct: Bool) {
+        composing = false
+        roomDirectory = direct ? "direct" : "channels"
+        togglePanel(false)
     }
-    private func menuRow(_ title: String, icon: String, selected: Bool = false, available: Bool = true, avatarRoom: HomeRoom? = nil, action: @escaping () -> Void) -> some View {
-        PersonalConversationRow(title: text(title), selected: selected, available: available) {
-            if let avatarRoom, let model { HomePeerAvatar(model: model, room: avatarRoom, size: 28) }
+
+    private func sidebarNote(_ note: String, error: Bool = false) -> some View {
+        Text(note).font(.footnote).foregroundStyle(error ? TerminalTheme.error : muted)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+
+    /// Searching looks at every conversation, not only those listed in the sidebar.
+    private var conversationSearchSection: AnyView {
+        let threads = model?.subAIThreads.filter { $0["title"].text.localizedCaseInsensitiveContains(sidebarQuery) } ?? []
+        let rooms = model.map { model in
+            model.conversationRooms.filter { model.conversationTitle($0).localizedCaseInsensitiveContains(sidebarQuery) }
+        } ?? []
+        return AnyView(LazyVStack(alignment: .leading, spacing: 0) {
+            if let model {
+                ForEach(threads, id: \.turnID) { thread in sidebarThread(thread, model: model) }
+                ForEach(rooms) { room in sidebarRoom(room, model: model, direct: room.direct) }
+            }
+            if threads.isEmpty && rooms.isEmpty { sidebarNote(RoomCopy.text("No matching conversations.", language: language)) }
+        })
+    }
+
+    private func menuRow(_ title: String, icon: String, selected: Bool = false, available: Bool = true, avatarRoom: HomeRoom? = nil, badge: GuDuuUnreadBadge = .none, action: @escaping () -> Void) -> some View {
+        PersonalConversationRow(title: text(title), selected: selected, available: available, badge: badge, badgeLabel: navigationBadgeDescription(badge)) {
+            if let avatarRoom, let model { HomePeerAvatar(model: model, room: avatarRoom, size: 28).frame(width: 22) }
             else { Image(systemName: icon).font(.system(size: 18)).frame(width: 22).accessibilityHidden(true) }
         } action: {
-            guard Date().timeIntervalSince(lastSidebarSwipe) > 0.35 else { return }
+            guard !swipedSidebar else { return }
             action()
         }
     }
 
     private func iconButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button {
-            guard Date().timeIntervalSince(lastSidebarSwipe) > 0.35 else { return }
+            guard !swipedSidebar else { return }
             action()
         } label: {
             TerminalControlIcon(symbol: icon)
@@ -1612,45 +1648,73 @@ struct HomePreviewView: View {
         }
         else { notice = true }
     }
-    @ViewBuilder private func liveRooms(_ model:HomeModel,direct:Bool) -> some View {
-        let shown = model.conversationRooms.filter { $0.direct == direct && (search.isEmpty || model.conversationTitle($0).localizedCaseInsensitiveContains(search)) }
+    private func sidebarRooms(_ model: HomeModel, direct: Bool) -> SidebarRooms {
+        let shown = model.conversationRooms.filter { $0.direct == direct }
         // Read each room's newest time once, not in every comparison of the sort.
         let times = Dictionary(shown.map { ($0.id, $0.latestMessageTime() ?? 0) }, uniquingKeysWith: { a, _ in a })
         let rows = shown.sorted {
             let a = times[$0.id] ?? 0, b = times[$1.id] ?? 0
             return a == b ? $0.id < $1.id : a > b
         }
-        let pinned = rows.filter { roomPinned($0, model: model) }
         let recent = rows.filter { !roomPinned($0, model: model) }
         let limit = min(20, max(1, direct ? directLimit : channelLimit))
-        VStack(alignment: .leading, spacing: 4) {
-        if !pinned.isEmpty {
+        return SidebarRooms(pinned: rows.filter { roomPinned($0, model: model) },
+                            recent: Array(recent.prefix(limit)), hidden: Array(recent.dropFirst(limit)))
+    }
+    @ViewBuilder private func liveRooms(_ model: HomeModel, rows: SidebarRooms, direct: Bool) -> some View {
+        if !rows.pinned.isEmpty {
             sidebarRoomLabel(AuthCopy.text("Pinned", language: language))
-            ForEach(pinned) { room in sidebarRoom(room, model: model, direct: direct) }
+            ForEach(rows.pinned) { room in sidebarRoom(room, model: model, direct: direct) }
+            if !rows.recent.isEmpty { sidebarRoomLabel(AuthCopy.text("Recent", language: language)) }
         }
-        if !recent.isEmpty {
-            if !pinned.isEmpty { sidebarRoomLabel(AuthCopy.text("Recent", language: language)) }
-            ForEach(Array(recent.prefix(limit))) { room in sidebarRoom(room, model: model, direct: direct) }
+        ForEach(rows.recent) { room in sidebarRoom(room, model: model, direct: direct) }
+        // The heading already opens the full list, so this row appears only when something is left out.
+        if !rows.hidden.isEmpty {
+            menuRow(AuthCopy.text("View all", language: language) + " · \(rows.total)", icon: "ellipsis") { openDirectory(direct) }
+                .accessibilityIdentifier(direct ? "sidebar.direct.all" : "sidebar.channels.all")
         }
-        menuRow((AuthCopy.text("View all", language: language)) + " · \(rows.count)", icon: "ellipsis") {
-            composing = false
-            roomDirectory = direct ? "direct" : "channels"
-            togglePanel(false)
-        }.accessibilityIdentifier(direct ? "sidebar.direct.all" : "sidebar.channels.all")
-        }.padding(.leading, 18)
-        if rows.isEmpty && model.roomError == nil && !model.loading { Text(text("No conversations yet.")).font(.footnote).foregroundStyle(muted).padding(12) }
-        if let error = model.roomError { Text(text(error)).font(.footnote).foregroundStyle(TerminalTheme.error).padding(12) }
+        if let error = model.roomError { sidebarNote(text(error), error: true) }
+        else if rows.total == 0 && !model.loading { sidebarNote(text(direct ? "No conversations yet." : "Your channels will appear here.")) }
     }
     private func sidebarRoomLabel(_ title: String) -> some View {
-        Text(title).font(.system(size:10)).foregroundStyle(muted).padding(.horizontal,12).padding(.top,4)
+        Text(title).font(.system(size: 11)).foregroundStyle(muted).padding(.horizontal, 12).padding(.top, 4)
     }
     private func sidebarRoom(_ room: HomeRoom, model: HomeModel, direct: Bool) -> some View {
-        menuRow(model.conversationTitle(room) + (room.badge.countText.map { " · " + $0 } ?? (room.badge.isUnread ? " ·" : "")),icon:direct ? "bubble.left.and.bubble.right" : "number",selected:model.selectedRoom == room.id, avatarRoom: direct ? room : nil) { if !horizontalLayout { roomDirectory = nil }; model.openRoom(room.id); togglePanel(false) }
+        menuRow(model.conversationTitle(room), icon: direct ? "bubble.left.and.bubble.right" : "number", selected: model.selectedRoom == room.id, avatarRoom: direct ? room : nil, badge: room.badge) { if !horizontalLayout { roomDirectory = nil }; model.openRoom(room.id); togglePanel(false) }
             .modifier(ChannelActionsMenu(model: model, room: room, pinned: roomPinned(room, model: model)) { togglePin(room, model: model) })
     }
     private func togglePanel(_ visible: Bool) {
         composing = false
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { showConversations = visible }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+            if visible { showConversations = true } else { closePanel() }
+        }
+    }
+    /// The caller supplies the animation. Focus and the search text belong to the open sidebar only.
+    private func closePanel() {
+        guard showConversations else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        showConversations = false
+        guard !search.isEmpty else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            if !showConversations && !wideLayout { search = "" }
+        }
+    }
+}
+
+/// The conversations of one sidebar section, and those left to the full list.
+struct SidebarRooms {
+    var pinned: [HomeRoom] = []
+    var recent: [HomeRoom] = []
+    var hidden: [HomeRoom] = []
+    var total: Int { pinned.count + recent.count + hidden.count }
+
+    /// The mark on a section heading, so unread conversations below the limit are not missed.
+    static func badge(hidden: [GuDuuUnreadBadge], invited: Bool) -> GuDuuUnreadBadge {
+        let people = hidden.reduce(0) { total, badge in if case .count(let count) = badge { total + count } else { total } }
+        if people > 0 { return .count(people) }
+        if invited { return .alert }
+        return hidden.contains(where: \.isUnread) ? .quiet : .none
     }
 }
 

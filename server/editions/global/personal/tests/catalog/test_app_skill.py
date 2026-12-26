@@ -10,7 +10,8 @@ from guduu_personal.channel import main_chat_send
 from guduu_personal.execution import execution_trace
 
 ALL_ACTIONS = set(n.V3_ACTIONS + n.IDEA_ACTIONS + n.FEATURE_ACTIONS + n.MANAGE_ACTIONS + n.WRITE_ACTIONS
-                  + n.PUBLISH_ACTIONS + n.WORKSPACE_ACTIONS + n.LOCAL_ACTIONS + n.MAC_ACTIONS + n.DOUYIN_ACTIONS + n.CHANNEL_ACTIONS)
+                  + n.PUBLISH_ACTIONS + n.WORKSPACE_ACTIONS + n.LOCAL_ACTIONS + n.MAC_ACTIONS + n.DOUYIN_ACTIONS + n.CHANNEL_ACTIONS
+                  + n.EXTERNAL_ACTIONS)
 
 
 def surface():

@@ -120,16 +120,22 @@ PARTITIONS = {
             "attachments": "Attach files the user selects to a message.",
         },
         "settings": ("channel_limit", "direct_limit"),
-        "actions": ("app.open", "app.set_preference", "app.workspace_publish", "app.channel_leave", "app.channel_delete"),
+        "actions": ("app.open", "app.set_preference", "app.workspace_publish", "app.channel_leave", "app.channel_delete",
+                    "app.external_start", "app.external_block"),
         "guidance": (
             "The live report lists the channels this account has joined. Leaving any listed channel, and deleting a "
             "personal channel this account created, each go through one confirmation card the user approves on the "
-            "device every time. Workspace channels are managed by their workspace."
+            "device every time. Workspace channels are managed by their workspace. On a self-hosted server that talks to "
+            "other servers, the report also lists external conversations; starting one with a full ID on another server, "
+            "or blocking its person, each go through a confirmation card. Only the server administrator changes which "
+            "servers it talks to, in the setup page."
         ),
         "terms": (
             "\u9891道", "頻道", "退出\u9891道", "退出頻道", "\u5220除\u9891道", "刪除頻道", "私信", "私訊", "好友", "聊天\u8bb0\u5f55", "聊天記錄", "聊天紀錄", "\u5bf9\u8bdd\u8bb0\u5f55", "對話記錄", "對話紀錄", "\u5386史\u5bf9\u8bdd", "歷史對話",
             "工作\u533a", "工作區", "附件",
+            "外部對話", "其他伺服器", "聯邦", "封鎖",
             "channel", "channels", "direct message", "friends", "chat history", "workspace", "attachment",
+            "external conversation", "another server", "other server", "federation", "block",
             "チャンネル", "友達", "履歴", "채널", "친구", "기록",
         ),
     },

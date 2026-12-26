@@ -147,12 +147,25 @@ def parse(source,raw):
     unique={v['id']:v for v in result}
     return list(unique.values())[:12]
 
+HEADERS = {'User-Agent':'GuDuuFeed/1.0','Accept':'application/rss+xml, application/json, text/xml'}
+
+def protect(request):
+    """Pass only a plain read of one listed public address; everything else returns None.
+
+    The request is rebuilt from constants, so no account, query, cookie or caller header
+    can travel with it. Interest searches carry the owner's topics and are not covered.
+    """
+    url=str(request.url)
+    if request.method!='GET' or url not in {source[3] for source in SOURCES}:return None
+    if request.content or set(request.extensions)-{'timeout'}:return None
+    return type(request)('GET',url,headers=HEADERS,extensions=request.extensions)
+
 def fetch(source):
     from guduu_personal.privacy import privacy_http as httpx
     # Fixed HTTPS endpoints only. Never fetch article URLs, redirects, or user input.
     start=time.monotonic();data=bytearray()
     with httpx.Client(timeout=6,follow_redirects=False,trust_env=False) as client:
-        with client.stream('GET',source[3],headers={'User-Agent':'GuDuuFeed/1.0','Accept':'application/rss+xml, application/json, text/xml'}) as r:
+        with client.stream('GET',source[3],headers=HEADERS) as r:
             r.raise_for_status()
             if r.is_redirect:raise ValueError('Redirect blocked')
             for chunk in r.iter_bytes():

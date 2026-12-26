@@ -28,8 +28,9 @@ def read_json(app, http, url, **kwargs):
 
 def refuse_private_chat(app, create):
     """Chats between people never become input for a feature. Only a mentioned AI avatar reads
-    recent messages there, in channel/private_chat.py."""
-    if create.get('co.guduu.kind') in ('direct.v1', 'friend.v1'):
+    recent messages there, in channel/private_chat.py. External conversations, with people on
+    other servers, never reach any AI on this server."""
+    if create.get('co.guduu.kind') in ('direct.v1', 'friend.v1', 'external.v1') or create.get('m.federate') is True:
         raise app.Rejected('FORBIDDEN', 403)
 
 

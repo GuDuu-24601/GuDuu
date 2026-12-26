@@ -82,8 +82,7 @@ struct CloudBrowserLiveCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label(t("Cloud browser · live"), systemImage: "globe").font(.headline)
-                Spacer()
+                ChatCardHeader(title: t("Cloud browser · live"), symbol: "globe")
                 Button { enlarged.toggle() } label: {
                     Image(systemName: enlarged ? "minus.magnifyingglass" : "plus.magnifyingglass").frame(minWidth: 44, minHeight: 44)
                 }
@@ -91,7 +90,7 @@ struct CloudBrowserLiveCard: View {
                 .disabled(picture == nil)
             }
             if mine {
-                Label(request, systemImage: "hand.tap").font(.subheadline.weight(.semibold)).textSelection(.enabled)
+                Label(request, systemImage: "hand.tap").font(.subheadline.weight(.semibold)).conversationText()
             }
             Text(status).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("cloudBrowser.status")
             if let picture { page(picture) }

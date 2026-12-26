@@ -328,6 +328,10 @@ def protect(request):
     identity = local_identity_request(request)
     if identity is not None:
         return identity
+    from guduu_personal.discovery import external_feed
+    public_feed = external_feed.protect(request)
+    if public_feed is not None:
+        return public_feed
     body=envelope(request)
     from guduu_personal.privacy import privacy_pairing; from guduu_personal.billing import task_budget
     if privacy_pairing.required():

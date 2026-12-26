@@ -11,7 +11,7 @@
   <img alt="GuDuu、自分のサーバーで動くパーソナル AI" src="docs/assets/banner-light.png" width="760">
 </picture>
 
-![状態: 開発者向けに利用可能](https://img.shields.io/badge/%E7%8A%B6%E6%85%8B-%E9%96%8B%E7%99%BA%E8%80%85%E5%90%91%E3%81%91%E3%81%AB%E5%88%A9%E7%94%A8%E5%8F%AF%E8%83%BD-7EDC9A?labelColor=2B2F36)
+![状態: パブリックベータ](https://img.shields.io/badge/%E7%8A%B6%E6%85%8B-%E3%83%91%E3%83%96%E3%83%AA%E3%83%83%E3%82%AF%E3%83%99%E3%83%BC%E3%82%BF-7EDC9A?labelColor=2B2F36)
 [![macOS: 公開済み](https://img.shields.io/badge/macOS-%E5%85%AC%E9%96%8B%E6%B8%88%E3%81%BF-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#ロードマップ)
 [![iOS: 公開済み](https://img.shields.io/badge/iOS-%E5%85%AC%E9%96%8B%E6%B8%88%E3%81%BF-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#ロードマップ)
 [![Windows: 2027年1月](https://img.shields.io/badge/Windows-2027%E5%B9%B41%E6%9C%88-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#ロードマップ)
@@ -37,8 +37,8 @@ GuDuu は、あなたが成し遂げたいことを一緒に追いかけるパ�
 このリポジトリはオープンソースの**個人版**です。自分で動かせるサーバーと、
 Mac、iPhone、iPad のアプリを収録しています。Windows と Android のアプリは 2027 年 1 月中旬に公開する予定です。
 
-> **開発者プレビュー。** サーバーは開発用にローカルで動作します。初期段階の
-> [自分のサーバー用インストーラー](server/distro/private-node/README.md)もあります。[現在の状況](#現在の状況)をご覧ください。
+> **パブリックベータ。** [インストーラー](server/distro/private-node/README.md)を使って、自分のサーバーで GuDuu を
+> 試せます。設定にはコマンドラインの経験が必要です。機能は今後変わることがあるため、バックアップを取ってください。[現在の状況](#現在の状況)をご覧ください。
 
 ## 主な機能
 
@@ -93,7 +93,7 @@ Mac、iPhone、iPad のアプリを収録しています。Windows と Android �
 | 自分のモデルキーを使うセルフホスト用パーソナル AI API | 設定ページまたは API から利用可能。アプリの画面は未対応 |
 | ソースからビルドする Mac、iPhone、iPad のアプリ | ソースコードを公開済み |
 | アプリから自分のサーバーへの接続 | 利用可能。ログイン画面で選択します |
-| [自分のサーバー用インストーラー](server/distro/private-node/README.md) | プレビュー。Docker、Python 3.12、ログインコードを送るメールアカウントが必要 |
+| [自分のサーバー用インストーラー](server/distro/private-node/README.md) | パブリックベータ。Docker、Python 3.12、ログインコードを送るメールアカウントが必要 |
 | ワンコマンドインストール | 未対応。2027 年 1 月に提供予定 |
 
 ## クイックスタート

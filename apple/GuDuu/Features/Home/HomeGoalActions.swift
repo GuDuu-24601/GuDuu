@@ -121,6 +121,19 @@ extension HomeModel {
         return Set(step.dependencies ?? []).isSubset(of: Set(goal.steps.filter(\.completed).map(\.id)))
     }
 
+    /// A step reported by the user can be corrected, unless a finished step was built on it.
+    nonisolated static func canReopenManually(_ step: HomeGoalMilestone, in goal: HomeIdeaGoal?) -> Bool {
+        guard let goal, step.completed, step.canConfirmManually, goal.steps.contains(step) else { return false }
+        return !goal.steps.contains { $0.completed && ($0.dependencies ?? []).contains(step.id) }
+    }
+    /// Reopens a step after an explicit confirmation. A completed goal returns to in progress on the node.
+    func reopenManualGoalStep(_ idea: HomeIdea, step: HomeGoalMilestone) async throws {
+        guard Self.canReopenManually(step, in: idea.goal) else { throw AuthFailure.invalidResponse }
+        try await goalAction(idea, fields: ["action": .string("personal_ideas"), "mode": .string("milestone"), "milestone_id": .string(step.id.uuidString.lowercased()), "title": .string(step.title), "completed": .bool(false)])
+        try check()
+        guard ideasError == nil, let saved = ideas.first(where: { $0.id == idea.id })?.goal?.steps.first(where: { $0.id == step.id }),
+              !saved.completed else { throw AuthFailure.invalidResponse }
+    }
     func confirmManualGoalStep(_ idea: HomeIdea, step: HomeGoalMilestone) async throws {
         guard Self.canConfirmManually(step, in: idea.goal) else { throw AuthFailure.invalidResponse }
         try await goalAction(idea, fields: ["action": .string("personal_ideas"), "mode": .string("milestone"), "milestone_id": .string(step.id.uuidString.lowercased()), "title": .string(step.title), "completed": .bool(true)])

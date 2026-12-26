@@ -357,3 +357,59 @@ class ChannelActionNegotiation(unittest.TestCase):
             prompt = n.prompt(clean)
         self.assertNotIn('!mine:guduu.co', prompt)
         self.assertNotIn('prepare_channel_leave', prompt)
+
+
+class ExternalActionNegotiation(unittest.TestCase):
+    def report(self):
+        value = surface()
+        value.update(version=3, permissions=dict(microphone='unknown', speech='unknown', notifications='unknown'),
+                     actions=list(n.V3_ACTIONS + n.IDEA_ACTIONS + n.CHANNEL_ACTIONS + n.EXTERNAL_ACTIONS),
+                     channels=dict(version=1, items=[dict(room='!mine:guduu.co', name='Trip', delete=True)]),
+                     external=dict(version=1, items=[dict(room='!ext:home.example', name='Bob · far.example', peer='@bob:far.example')]))
+        return value
+
+    def test_external_list_comes_only_after_the_channel_actions(self):
+        value = self.report()
+        clean = n.clean(value)
+        self.assertEqual(clean['external'], value['external'])
+        self.assertEqual(clean['actions'], value['actions'])
+        self.assertEqual(clean['channels'], value['channels'])
+        prompt = n.prompt(clean)
+        self.assertIn('@bob:far.example', prompt)
+        self.assertIn('EXTERNAL CONVERSATIONS', prompt)
+        self.assertIn('cannot be withdrawn', n.external_action_prompt(clean))
+        no_channels = self.report(); no_channels['actions'] = list(n.V3_ACTIONS + n.IDEA_ACTIONS + n.EXTERNAL_ACTIONS); del no_channels['channels']
+        with self.assertRaises(ValueError): n.clean(no_channels)
+        missing = self.report(); del missing['external']
+        with self.assertRaises(ValueError): n.clean(missing)
+        stray = self.report(); stray['actions'] = stray['actions'][:-2]
+        with self.assertRaises(ValueError): n.clean(stray)
+        older = self.report(); older['actions'] = older['actions'][:-2]; del older['external']
+        self.assertNotIn('external', n.clean(older))
+        self.assertEqual(n.external_action_prompt(n.clean(older)), '')
+
+    def test_external_list_is_bounded(self):
+        def items(*rows):
+            value = self.report(); value['external']['items'] = list(rows); return value
+        good = dict(room='!a:x', name='A', peer='@a:far.example')
+        for bad in (dict(good, room='a:x'), dict(good, name=''), dict(good, name='x' * 81), dict(good, peer='bob'),
+                    dict(good, peer='@Bob:far.example'), dict(good, peer='@a:far example'), dict(good, server='far.example')):
+            with self.assertRaises(ValueError): n.clean(items(bad))
+        with self.assertRaises(ValueError): n.clean(items(good, good))
+        with self.assertRaises(ValueError): n.clean(items(*[dict(good, room='!%d:x' % i) for i in range(n.EXTERNAL_LIMIT + 1)]))
+
+    def test_external_cards_bind_context_and_accept_receipts(self):
+        clean = n.clean(self.report())
+        action = dict(intent='app.external_start', title='Start', params=dict(context='old', user='@bob:far.example'))
+        reply = '```guduu-action\n' + json.dumps(action) + '\n```'
+        self.assertIn(clean['context'], n.bind_action_context(reply, clean))
+        self.assertTrue(n.pending_idea_action(reply, clean))
+
+    def test_launch_policy_without_external_actions_hides_the_list(self):
+        from guduu_personal.catalog import launch_policy
+        clean = n.clean(self.report())
+        allowed = list(n.V3_ACTIONS + n.IDEA_ACTIONS + n.CHANNEL_ACTIONS)
+        with unittest.mock.patch.object(launch_policy, 'policy', return_value={'native_actions': allowed, 'capabilities': ['device.' + k for k in n.V2_FEATURES]}):
+            prompt = n.prompt(clean)
+        self.assertNotIn('@bob:far.example', prompt)
+        self.assertIn('!mine:guduu.co', prompt)

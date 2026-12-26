@@ -3,11 +3,11 @@
 "auth.title" = "アカウントにログイン";
 "auth.identifierHelp" = "GuDuu番号またはメールでログインし、メールの認証コードを入力してください。";
 "auth.identifier" = "GuDuu番号／メール";
-"auth.identifierPlaceholder" = "12桁のGuDuu番号またはメール";
+"auth.identifierPlaceholder" = "GuDuu番号またはメール";
 "auth.continue" = "登録／ログイン";
 "auth.working" = "お待ちください…";
 "auth.passwordless" = "パスワードは不要です。初回はメール認証後にアカウントが作成されます。";
-"auth.invalidIdentifier" = "12 桁の GuDuu ID または有効なメールアドレスを入力してください。";
+"auth.invalidIdentifier" = "GuDuu 番号または有効なメールアドレスを入力してください。";
 "auth.requestFailed" = "続行できません。再試行してください。";
 "auth.footer" = "GuDuu · あなたの共同作業スペース";
 "auth.pauseMotion" = "背景アニメーションを停止";
@@ -96,22 +96,18 @@
 
 /* Local terminal and paired LAN control */
 "terminal.local.mac_title" = "GuDuu Code";
-"terminal.local.mobile_title" = "Mac のコーディングに接続";
+"terminal.local.mobile_title" = "Mac コーディング";
 "terminal.local.stop" = "セッションを停止";
-"terminal.local.mac_help" = "プロジェクトを選び、GuDuu アカウントで Gemini CLI を起動します。フォルダの信頼とツール権限はターミナルで確認してください。モデル利用は現在のプランに従います。";
-"terminal.local.choose" = "プロジェクトを選んで開始";
-"terminal.local.share" = "スマートフォンの接続を許可";
-"terminal.local.unshare" = "共有を停止";
-"terminal.local.pair_code" = "専用のペアリング QR／コード";
-"terminal.local.pair_scope" = "同じアカウントとローカルネットワークで利用できます。コードは最大8時間、このセッションの操作を許可します。共有停止で失効します。";
-"terminal.local.mobile_help" = "Mac でコーディングと共有を開始し、専用 QR コードをスキャンします。メッセージとコマンドは同じ Mac セッションを使用します。";
-"terminal.local.found" = "利用可能な Mac：";
-"terminal.local.paste_code" = "専用ペアリングコードを貼り付け";
+"terminal.local.share" = "スマートフォンを接続";
+"terminal.local.unshare" = "スマートフォンの接続を停止";
+"terminal.local.pair_scope" = "スマートフォンの GuDuu で CLI を開き、このコードをスキャンします。同じアカウントと同じ Wi-Fi が必要です。コードは最大 8 時間有効です。";
+"terminal.local.found" = "この Wi-Fi に接続できる Mac があります。";
+"terminal.local.paste_code" = "ペアリングコード";
 "terminal.local.scan" = "QR をスキャン";
 "terminal.local.pair" = "接続";
 "terminal.local.message" = "このセッションへのメッセージ";
 "terminal.local.send" = "送信";
-"terminal.local.share_confirm" = "ペアリングした端末に、プロジェクト編集と権限確認を含むセッション操作を許可しますか？コードを共有しないでください。";
+"terminal.local.share_confirm" = "接続したスマートフォンはプロジェクトの編集や権限の確認に応答できます。ペアリングコードは他人に教えないでください。";
 "terminal.local.login" = "ログインして利用してください。";
 "terminal.local.start_failed" = "起動できません。ノードの Gemini サービス、同梱ランタイム、フォルダ権限を確認してください。モデル要求は再送していません。";
 "terminal.local.default_folder" = "プライベートワークスペース（フォルダ未選択）";
@@ -125,12 +121,12 @@
 "terminal.local.close_window" = "このウインドウを閉じる";
 "terminal.local.restart" = "ターミナルを開始";
 "terminal.local.sandboxed_host" = "Gemini CLI には公式サイトから直接インストールした GuDuu for Mac が必要です。App Store / TestFlight 版では実行できません。モデル要求は送信していません。";
-"terminal.local.pair_failed" = "ペアリングできません。アカウント、ネットワーク、Mac の共有状態とコードを確認してください。";
-"terminal.local.network_failed" = "ローカルネットワークに接続できません。システム権限を確認してください。";
+"terminal.local.pair_failed" = "接続できません。両方が同じ GuDuu アカウントか確認し、新しいコードをスキャンしてください。";
+"terminal.local.network_failed" = "GuDuu がローカルネットワークを使用できません。Wi-Fi を確認し、システム設定で GuDuu の「ローカルネットワーク」を許可してください。";
 "terminal.local.input_failed" = "入力を送信できません。セッションを確認してください。";
 "terminal.local.output_gap" = "バッファの上限を超えた古い出力は保持されません。";
-"terminal.local.exited" = "ローカルプロセスが終了しました。";
-"terminal.local.connection_lost" = "接続または入力結果を確認できません。自動再送はしていません。再接続してターミナルを確認してください。";
+"terminal.local.exited" = "Mac のセッションは終了しました。";
+"terminal.local.connection_lost" = "接続が切れました。自動再送はしていません。";
 
 "terminal.local.inference_failed" = "モデルの応答を確認できません。再試行の前にターミナルを確認してください。自動再送は行っていません。";
 
@@ -145,6 +141,46 @@
 "terminal.local.review_cancel" = "このリクエストを中止";
 
 "terminal.local.review_on_mac" = "Mac での内容確認を待っています。";
+"terminal.local.phone_connected" = "スマートフォン接続中";
+"terminal.local.share_title" = "スマートフォンからこのセッションを操作しますか？";
+"terminal.local.cancel" = "キャンセル";
+"terminal.local.pair_title" = "スマートフォンでスキャン";
+"terminal.local.copy_code" = "コードをコピー";
+"terminal.local.copied" = "コピーしました";
+"terminal.local.hide" = "隠す";
+"terminal.local.show_code" = "ペアリングコードを表示";
+"terminal.local.pair_heading" = "Mac のコーディングをここで続ける";
+"terminal.local.pair_step1" = "Mac の GuDuu で CLI を開く";
+"terminal.local.pair_step2" = "「スマートフォンを接続」を選ぶ";
+"terminal.local.pair_step3" = "表示されたコードをスキャン";
+"terminal.local.searching" = "この Wi-Fi で Mac を探しています…";
+"terminal.local.pasted_help" = "スキャンできない場合は、Mac のコードを貼り付けてください。";
+"terminal.local.camera_off" = "カメラを使用できません。戻って Mac のコードを貼り付けてください。";
+"terminal.local.connecting" = "接続中…";
+"terminal.local.reconnecting" = "接続が切れました。再接続中…";
+"terminal.local.reconnect" = "再接続";
+"terminal.local.disconnect" = "切断";
+"terminal.local.pair_again" = "ペアリングし直す";
+"terminal.local.open_settings" = "設定を開く";
+"terminal.local.dismiss" = "閉じる";
+"terminal.local.code_invalid" = "GuDuu Mac のペアリングコードではありません。Mac の「スマートフォンを接続」に表示されるコードをスキャンしてください。";
+"terminal.local.code_expired" = "ペアリングコードの有効期限が切れました。Mac で「スマートフォンを接続」を選び直してください。";
+"terminal.local.mac_missing" = "Mac が見つかりません。両方が同じ Wi-Fi にあり、Mac が共有中であることを確認してください。";
+"terminal.local.input_uncertain" = "送信中に接続が切れました。ターミナルを確認してから再送してください。自動再送はしていません。";
+"terminal.local.input_too_long" = "メッセージが長すぎます。短くするか、ファイルに入れてください。";
+"terminal.local.node_unavailable" = "GuDuu ノードが応答しないか、コーディングを利用できません。しばらくしてからお試しください。";
+"terminal.local.starting" = "起動中…";
+"terminal.local.empty_title" = "ターミナルは停止しています";
+"terminal.local.empty_help" = "起動すると、上のフォルダで Gemini CLI を使ってコーディングできます。";
+"terminal.local.end_title" = "現在のセッションを終了しますか？";
+"terminal.local.end_help" = "進行中の作業は停止し、画面の会話は残りません。保存済みのファイルはフォルダに残ります。";
+"terminal.local.end_stop" = "セッションを終了";
+"terminal.local.end_restart" = "終了して新しく始める";
+"terminal.local.folder" = "フォルダ";
+"terminal.local.keys" = "ターミナルキー";
+"terminal.local.key_up" = "上へ";
+"terminal.local.key_down" = "下へ";
+"terminal.local.key_return" = "リターン";
 
 "privacy.pairing.persistence" = "この端末のペアリングは一度だけで、毎日期限切れにはなりません。通常のチャットは送信操作で承認されます。追加の許可が必要なリクエストは別途確認します。";
 

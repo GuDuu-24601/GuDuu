@@ -358,7 +358,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             install_agent_schema(engine)
             if config.get('personal_workspace'):
                 from .personal_workspace import install_schema as install_workspace_schema
-                install_workspace_schema(engine, config['server_name'])
+                install_workspace_schema(engine, config['server_name'], config['personal_workspace'].get('number_source', 'local'))
                 print('personal workspace schema ready')
         if args.install_revocation_schema:
             from .session_revocation import install_schema as install_revocation_schema

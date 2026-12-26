@@ -35,13 +35,14 @@ struct OutboundPrivacyCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(ownerStep ? l("Give the page back to GuDuu") : AuthCopy.interface("Review before sending", language: language), systemImage: "hand.raised.fill").font(.title3.bold())
+            ChatCardHeader(title: AuthCopy.interface("Confirmation", language: language), symbol: "hand.raised")
+            Text(ownerStep ? l("Give the page back to GuDuu") : AuthCopy.interface("Review before sending", language: language)).font(ChatCardFont.title(17))
             if model.ai["privacy_pairing"]["required"].flag && !paired {
                 PrivacyDevicePairCard(model: model)
             }
             Text(ownerStep ? l("GuDuu is waiting while you use the page. After you confirm, it can see and operate the page, including anything you signed in to. The sign-in is deleted when the browser closes.") : AuthCopy.interface("The original task is paused. This request has not been sent, and it uses no model credits while waiting. Calls already completed are still metered as usual.", language: language))
                 .font(.footnote).foregroundStyle(.secondary)
-            Text(review.receipt["target"].text).font(ChatCardFont.caption).textSelection(.enabled)
+            Text(review.receipt["target"].text).font(ChatCardFont.caption).foregroundStyle(TerminalTheme.secondary)
             Button { expanded.toggle() } label: {
                 HStack {
                     Label(AuthCopy.interface("View the full payload", language: language), systemImage: "doc.text")
@@ -49,7 +50,7 @@ struct OutboundPrivacyCard: View {
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                 }.frame(minHeight: 44)
             }
-            .buttonStyle(TerminalActionStyle())
+            .buttonStyle(TerminalActionStyle(card: true))
             .accessibilityValue(expanded ? AuthCopy.interface("Expanded", language: language) : AuthCopy.interface("Collapsed", language: language))
             if expanded {
                 ForEach(review.receipt["media_previews"].items,id: \.privacyMediaID) { media in
@@ -59,12 +60,12 @@ struct OutboundPrivacyCard: View {
                     }
                     if let data = Data(base64Encoded:media["image"].text), let image = UIImage(data:data), PrivacyPreview.digest(data) == media["sha256"].text {
                         Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:240)
-                        Text(media["sha256"].text).font(.caption2.monospaced()).textSelection(.enabled)
+                        Text(media["sha256"].text).font(.caption2.monospaced()).conversationText()
                     }
                 }
                 PrivacyPayloadView(payload: review.payload)
-                .padding(10).frame(height: 200)
-                .background(TerminalTheme.background, in: RoundedRectangle(cornerRadius: 10))
+                .padding(10).frame(height: ChatCardText.scrolls(review.payload) ? 200 : nil)
+                .background(Duet.active ? TerminalTheme.selection.opacity(0.72) : TerminalTheme.background, in: RoundedRectangle(cornerRadius: 14))
                 if !ownerStep {
                     Text(AuthCopy.interface("This includes every message and parameter being sent. Check the history, memory and text extracted from attachments; placeholders are sent with the request.", language: language))
                         .font(.footnote).foregroundStyle(.secondary)
@@ -75,15 +76,11 @@ struct OutboundPrivacyCard: View {
             if !notice.isEmpty { Text(notice).font(.footnote).foregroundStyle(.secondary) }
             Button { perform("privacy_confirm") } label: {
                 Label(ownerStep ? l("Give back and continue") : AuthCopy.interface("Confirm and resume the task", language: language), systemImage: "play.fill")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 48)
             }
-            .buttonStyle(TerminalActionStyle(primary: true))
+            .buttonStyle(TerminalActionStyle(primary: true, card: true))
             .accessibilityIdentifier("privacy.review.confirm")
             .disabled(!requiredPlayback.isSubset(of: playedMedia) || !checked || !expanded || review.expired || working || model.busy || (model.ai["privacy_pairing"]["required"].flag && !paired))
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { secondaryActions }
-                VStack(spacing: 8) { secondaryActions }
-            }
+            ChatCardActions { secondaryActions }
         }
         .foregroundStyle(TerminalTheme.ink)
         .chatCard(legacyRadius: 16, legacyMaxWidth: 640)
@@ -92,13 +89,13 @@ struct OutboundPrivacyCard: View {
 
     @ViewBuilder private var secondaryActions: some View {
         Button { perform("privacy_refresh") } label: {
-            Label(AuthCopy.interface("Regenerate", language: language), systemImage: "arrow.clockwise").frame(minHeight: 44)
+            Label(AuthCopy.interface("Regenerate", language: language), systemImage: "arrow.clockwise")
         }
-        .buttonStyle(TerminalActionStyle()).disabled(working || model.busy)
+        .buttonStyle(TerminalActionStyle(card: true)).disabled(working || model.busy)
         Button(role: .destructive) { perform("privacy_cancel") } label: {
-            Label(AuthCopy.interface("Cancel task", language: language), systemImage: "xmark").frame(minHeight: 44)
+            Label(AuthCopy.interface("Cancel task", language: language), systemImage: "xmark")
         }
-        .buttonStyle(TerminalActionStyle()).disabled(working || model.busy)
+        .buttonStyle(TerminalActionStyle(card: true)).disabled(working || model.busy)
     }
     private func perform(_ action: String) {
         working = true; checked = false
@@ -127,6 +124,13 @@ struct PrivacyPayloadView: UIViewRepresentable {
         view.accessibilityIdentifier = "privacy.review.payload"
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
+    }
+
+    /// Without a fixed height a short payload is as tall as its text.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let fit = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: proposal.height ?? fit)
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
@@ -168,14 +172,12 @@ struct PrivacyDevicePairCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label(AuthCopy.interface("Device pairing", language: language), systemImage: "key.horizontal")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+            ChatCardHeader(title: AuthCopy.interface("Device pairing", language: language), symbol: "key.horizontal", copy: fingerprint)
             VStack(alignment: .leading, spacing: 4) {
                 Text(AuthCopy.interface("Node", language: language))
                     .font(ChatCardFont.caption).foregroundStyle(.secondary)
                 Text(model.api.configuration.origin.absoluteString)
-                    .font(.subheadline).textSelection(.enabled)
+                    .font(.subheadline).conversationText()
             }
             if !fingerprint.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -184,10 +186,10 @@ struct PrivacyDevicePairCard: View {
                     Text(fingerprint)
                         .font(.system(.footnote, design: .monospaced))
                         .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
+                        .conversationText()
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(TerminalTheme.background, in: RoundedRectangle(cornerRadius: 10))
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Duet.active ? TerminalTheme.selection.opacity(0.72) : TerminalTheme.background, in: RoundedRectangle(cornerRadius: 14))
             }
             if paired {
                 Label(AuthCopy.interface("This device is paired", language: language), systemImage: "checkmark.circle.fill")
@@ -207,9 +209,8 @@ struct PrivacyDevicePairCard: View {
                           ? AuthCopy.interface("Confirm pairing", language: language)
                           : registrationTitle,
                           systemImage: reviewing ? "checkmark.shield" : "key.horizontal")
-                        .frame(maxWidth: .infinity, minHeight: 48)
                 }
-                .buttonStyle(TerminalActionStyle(primary: true))
+                .buttonStyle(TerminalActionStyle(primary: true, card: true))
                 .accessibilityIdentifier(reviewing ? "privacy.pair.confirm" : "privacy.pair.register")
                 .disabled(model.busy)
             }
@@ -218,7 +219,7 @@ struct PrivacyDevicePairCard: View {
                 Button(role: .destructive) { confirmRevocation = true } label: {
                     Label(AuthCopy.interface("Revoke this device", language: language), systemImage: "minus.circle")
                 }
-                .buttonStyle(TerminalActionStyle())
+                .buttonStyle(TerminalActionStyle(card: true))
                 .accessibilityIdentifier("privacy.pair.revoke")
                 .disabled(model.busy)
                 .guduuDialog(AuthCopy.interface("Revoke this device’s pairing?", language: language), isPresented: $confirmRevocation) {

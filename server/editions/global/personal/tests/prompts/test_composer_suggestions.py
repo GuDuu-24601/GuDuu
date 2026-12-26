@@ -128,14 +128,14 @@ class ComposerSuggestionTests(unittest.TestCase):
 
 class PrivateChatRefusal(unittest.TestCase):
     def test_private_chat_is_refused_before_its_message_is_read(self):
-        for kind in ('direct.v1', 'friend.v1'):
+        for kind, extra in (('direct.v1', {}), ('friend.v1', {}), ('external.v1', {'m.federate': True}), ('', {'m.federate': True})):
             reads = []
             def read(app, http, url, **kwargs):
                 reads.append(url)
                 if url.endswith('/whoami'):
                     return {'user_id': '@me:node'}
                 self.assertTrue(url.endswith('/state'))
-                return [{'type': 'm.room.create', 'state_key': '', 'content': {'co.guduu.kind': kind}},
+                return [{'type': 'm.room.create', 'state_key': '', 'content': {'co.guduu.kind': kind, **extra}},
                         {'type': 'm.room.member', 'state_key': '@me:node', 'content': {'membership': 'join'}}]
             app = SimpleNamespace(MATRIX='https://fixture', Rejected=Rejected,
                 channel_identity=SimpleNamespace(actor_for=lambda app, who: 'viewer'))

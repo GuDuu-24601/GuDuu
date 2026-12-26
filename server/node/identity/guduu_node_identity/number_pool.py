@@ -3,8 +3,9 @@
 """Signed operator-installed pools; consumed in the same transaction as account creation."""
 import base64
 import hashlib
+import time
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from sqlalchemy import MetaData, Table, Column, String, Integer, select, insert, update, inspect
+from sqlalchemy import MetaData, Table, Column, String, Integer, BigInteger, select, insert, update, delete, inspect
 from .number_policy import POLICY, reserved_reason
 from .number_registry import canonical
 
@@ -17,6 +18,15 @@ batches = Table('identity_number_batches', metadata,
 pool = Table('identity_number_pool', metadata,
     Column('number', String(12), primary_key=True), Column('batch', String(100), nullable=False),
     Column('position', Integer, nullable=False), Column('owner', String(44), unique=True))
+# A number taken off an account is not given to anyone else for 90 days, so nobody who
+# still has the old number reaches its new owner.
+FREEZE_SECONDS = 90 * 86400
+frozen = Table('identity_number_frozen', metadata,
+    Column('number', String(12), primary_key=True), Column('until', BigInteger, nullable=False))
+changes = Table('identity_number_changes', metadata,
+    Column('id', Integer, primary_key=True, autoincrement=True), Column('at', BigInteger, nullable=False),
+    Column('address', String(44), nullable=False), Column('old', String(12)), Column('new', String(12), nullable=False),
+    Column('reason', String(200), nullable=False))
 
 
 def install_pool(engine, envelope, node, public_key):
@@ -55,8 +65,45 @@ def allocate(conn, address):
     existing = conn.execute(select(pool.c.number).where(pool.c.owner == address)).scalar_one_or_none()
     if existing: return existing
     for _ in range(16):
-        row = conn.execute(select(pool.c.number).where(pool.c.owner.is_(None)).order_by(pool.c.batch, pool.c.position).limit(1).with_for_update(skip_locked=True)).first()
+        free = select(pool.c.number).where(pool.c.owner.is_(None))
+        if inspect(conn).has_table(frozen.name):
+            free = free.where(pool.c.number.not_in(select(frozen.c.number).where(frozen.c.until > int(time.time()))))
+        row = conn.execute(free.order_by(pool.c.batch, pool.c.position).limit(1).with_for_update(skip_locked=True)).first()
         if not row: raise RuntimeError('NUMBER_POOL_EXHAUSTED')
         result = conn.execute(update(pool).where(pool.c.number == row.number, pool.c.owner.is_(None)).values(owner=address))
         if result.rowcount == 1: return row.number
     raise RuntimeError('NUMBER_ALLOCATION_BUSY')
+
+
+def rebind(engine, address, number, reason, now=None):
+    """Operator action: give an account another number from this node's pool. The old number
+    is frozen for 90 days and the change is recorded. Friends and chats follow the account
+    address, so they stay. Returns the old number."""
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 200:
+        raise ValueError('REASON_REQUIRED')
+    now = int(time.time()) if now is None else now
+    from .people import people, normalize_name
+    from .schema import account
+    metadata.create_all(engine)  # Explicit operator action, never at startup.
+    with engine.begin() as conn:
+        person = conn.execute(select(people).where(people.c.address == address).with_for_update()).mappings().first()
+        if not person: raise ValueError('ACCOUNT_NOT_FOUND')
+        old = person['number']
+        if old == number: return old
+        row = conn.execute(select(pool).where(pool.c.number == number).with_for_update()).mappings().first()
+        if not row: raise ValueError('NUMBER_NOT_IN_POOL')
+        if row['owner'] is not None or conn.execute(select(people.c.address).where(people.c.number == number)).first():
+            raise ValueError('NUMBER_TAKEN')
+        if conn.execute(select(frozen.c.number).where(frozen.c.number == number, frozen.c.until > now)).first():
+            raise ValueError('NUMBER_FROZEN')
+        conn.execute(update(pool).where(pool.c.owner == address).values(owner=None))
+        conn.execute(delete(frozen).where(frozen.c.number.in_([old, number])))
+        conn.execute(insert(frozen).values(number=old, until=now + FREEZE_SECONDS))
+        conn.execute(update(pool).where(pool.c.number == number).values(owner=address))
+        values = {'number': number, 'revision': people.c.revision + 1}
+        if person['nickname'] == old:  # The number was standing in for a name.
+            values.update(nickname=number, nickname_key=normalize_name(number))
+            conn.execute(update(account).where(account.c.address == address, account.c.display_name == old).values(display_name=number))
+        conn.execute(update(people).where(people.c.address == address).values(**values))
+        conn.execute(insert(changes).values(at=now, address=address, old=old, new=number, reason=reason.strip()))
+    return old

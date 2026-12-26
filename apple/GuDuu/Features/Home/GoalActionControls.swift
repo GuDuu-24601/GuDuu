@@ -5,6 +5,8 @@ import SwiftUI
 struct GoalActionControls: View {
     let model: HomeModel
     let idea: HomeIdea
+    /// Off where the page already lists the steps with their own check marks.
+    var showsUserSteps = true
     @Environment(\.dismiss) private var dismiss
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     @State private var actionLimit = 20
@@ -61,12 +63,12 @@ struct GoalActionControls: View {
                 }
                 if let report { GoalInvestigationCard(model: model, event: report) }
                 if goal.currentStatus != "completed" {
-                    Button(goal.currentStatus != "active" ? AuthCopy.interface("Resume task", language: language) : AuthCopy.interface("Pause task", language: language)) {
+                    Button(GoalStatusText.toggle(goal, language: language)) {
                         perform { try await model.setGoalState(idea, status: goal.currentStatus != "active" ? "active" : "paused") }
                     }
                 }
                 if goal.currentStatus == "active" {
-                    ForEach(goal.steps.filter { !$0.completed && $0.owner == "user" }) { step in
+                    ForEach(showsUserSteps ? goal.steps.filter { !$0.completed && $0.owner == "user" } : []) { step in
                         VStack(alignment: .leading, spacing: 6) {
                             Label(step.title, systemImage: "person.crop.circle.badge.exclamationmark").font(.subheadline.bold())
                             Text(step.criteria ?? "").font(.caption)
@@ -83,7 +85,7 @@ struct GoalActionControls: View {
                         Button(AuthCopy.interface("Review and approve steps", language: language)) { restartReads = false; planOpen = true }
                     }
                     if !goal.steps.isEmpty && goal.steps.allSatisfy(\.completed) && (report == nil || report?["state"].text == "ready") {
-                        Button(AuthCopy.interface("Confirm goal achieved", language: language)) { confirmCompletion = true }
+                        Button(AuthCopy.interface("Confirm goal achieved", language: language)) { confirmCompletion = true }.buttonStyle(TerminalActionStyle(primary: true))
                     }
                 }
                 ForEach(Array(events.enumerated()), id: \.offset) { _, event in
@@ -132,23 +134,27 @@ struct GoalActionControls: View {
                 if failed { Text(AuthCopy.interface("Action unconfirmed. State was refreshed without repeating the operation.", language: language)).foregroundStyle(TerminalTheme.error).font(.caption) }
             }
         }
+        .buttonStyle(TerminalActionStyle())
         .disabled(model.controlBusy || model.ideasBusy)
         .sheet(isPresented: $planOpen) { planSheet }
         .guduuDialog(AuthCopy.interface("Have you inspected the files and confirmed they meet the criteria?", language: language), isPresented: Binding(get: { artifactReview != nil }, set: { if !$0 { artifactReview = nil } }), titleVisibility: .visible) {
             if let event = artifactReview {
                 Button(AuthCopy.interface("Accept result", language: language)) { perform { try await model.goalAction(idea, fields: ["action": .string("goal_execution_review"), "turn": event["turn"]]) }; artifactReview = nil }
             }
+            Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { artifactReview = nil }
         } message: { Text(artifactReview?["criteria"].text ?? "") }
         .guduuDialog(AuthCopy.interface("Does this step meet its completion criteria?", language: language), isPresented: Binding(get: { manualStep != nil }, set: { if !$0 { manualStep = nil } }), titleVisibility: .visible) {
             if let step = manualStep {
                 Button(AuthCopy.interface("Confirm completion", language: language)) { perform { try await model.confirmManualGoalStep(idea, step: step) }; manualStep = nil }
             }
+            Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { manualStep = nil }
         } message: { Text(manualStep?.criteria ?? manualStep?.title ?? "") }
         .sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } })) {
             if let review { GoalResultReview(model: model, idea: idea, event: review) }
         }
         .guduuDialog(AuthCopy.interface("Does the outcome meet the completion criteria?", language: language), isPresented: $confirmCompletion, titleVisibility: .visible) {
             Button(AuthCopy.interface("Confirm completion", language: language)) { perform { try await model.setGoalState(idea, status: "completed") } }
+            Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { confirmCompletion = false }
         } message: { Text(idea.goal?.completionCriteria ?? "") }
     }
     @ViewBuilder

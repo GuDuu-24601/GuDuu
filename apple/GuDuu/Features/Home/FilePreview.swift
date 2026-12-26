@@ -5,6 +5,8 @@ import QuickLook
 import AVKit
 import CryptoKit
 import ImageIO
+import PDFKit
+import WebKit
 
 /// One presentation path for draft, sent, generated and library files.
 struct FilePreviewModifier: ViewModifier {
@@ -99,16 +101,34 @@ struct FilePreview: View {
     @State private var source = false
     @State private var rows: [[String]] = []
     @State private var player: AVPlayer?
+    @State private var pdf: PDFDocument?
+    @State private var officeReady = false
+    @State private var officeBlocked = false
     @State private var failed = false
     @State private var ready = false
     private var ext: String { url.pathExtension.lowercased() }
     private var textual: Bool { ["md", "markdown", "txt", "log", "csv", "json"].contains(ext) }
     private var video: Bool { ["mp4", "mov", "m4v"].contains(ext) }
+    private var audio: Bool { ["wav", "mp3", "m4a", "aac"].contains(ext) }
+    /// Rendered in the app on iPhone and iPad, where the end of loading is known.
+    /// WebKit on the Mac cannot show Office files, so the Mac keeps Quick Look.
+    private var office: Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        ["docx", "xlsx", "pptx", "doc", "xls", "ppt"].contains(ext)
+        #endif
+    }
+    private var loading: some View {
+        TerminalLoading(AuthCopy.interface("Loading preview…", language: language))
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(TerminalTheme.background)
+            .accessibilityIdentifier("file.preview.loading")
+    }
     private func l(_ zh: String, _ en: String) -> String { language == "zh-Hant" ? zh : en }
     var body: some View {
         NavigationStack {
             Group {
-                if !ready { TerminalLoading() }
+                if !ready { loading }
                 else if failed {
                     ContentUnavailableView(AuthCopy.interface("Preview unavailable", language: language), systemImage: "doc.questionmark", description: Text(AuthCopy.interface("The file may be damaged or unsupported. Use Share to open it in another app.", language: language)))
                 } else if let bitmap {
@@ -127,13 +147,19 @@ struct FilePreview: View {
                         })
                         .onChange(of: magnification) { _, value in if value == 1 { imageOffset = .zero } }
                         .onTapGesture(count: 2) { magnification = magnification == 1 ? 2 : 1; imageOffset = .zero }
-                } else if video, let player { VideoPlayer(player: player) }
+                } else if video || audio, let player {
+                    VideoPlayer(player: player)
+                } else if let pdf { PDFFilePreview(document: pdf) }
+                else if office && !officeBlocked {
+                    OfficeFilePreview(url: url, ready: $officeReady, failed: $failed, unavailable: $officeBlocked)
+                        .overlay { if !officeReady { loading } }
+                }
                 else if let text {
                     if ext == "csv" && !source { table }
                     else {
                         ScrollView([.vertical, .horizontal]) {
                             Group {
-                                if ["md", "markdown"].contains(ext) && !source { ConversationMarkdown(value: text, language: language) }
+                                if ["md", "markdown"].contains(ext) && !source { ConversationMarkdown(value: text, language: language).textSelection(.enabled) }
                                 else { Text(text).font(.system(size: 14, design: .monospaced)).textSelection(.enabled) }
                             }.frame(minWidth: 260, alignment: .leading).padding(20)
                         }
@@ -171,7 +197,7 @@ struct FilePreview: View {
         }
     }
     @MainActor private func load() async {
-        ready = false; failed = false
+        ready = false; failed = false; officeReady = false; officeBlocked = false
         defer { ready = true }
         if ["png", "jpg", "jpeg", "heic", "heif", "webp", "bmp", "tiff"].contains(ext) {
             let file = url
@@ -186,7 +212,10 @@ struct FilePreview: View {
                 return UIImage(cgImage: image)
             }.value
             failed = bitmap == nil
-        } else if video {
+        } else if ext == "pdf" {
+            pdf = PDFDocument(url: url)
+            failed = pdf == nil
+        } else if video || audio {
             let asset = AVURLAsset(url: url)
             do {
                 guard try await asset.load(.isPlayable) else { failed = true; return }
@@ -207,6 +236,95 @@ struct FilePreview: View {
     }
 }
 
+private struct PDFFilePreview: View {
+    let document: PDFDocument
+    @State private var page = 1
+    var body: some View {
+        PDFPages(document: document, page: $page)
+            .overlay(alignment: .bottom) {
+                if document.pageCount > 1 {
+                    Text("\(page) / \(document.pageCount)").font(.system(size: 13, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.black.opacity(0.55), in: Capsule()).padding(.bottom, 16).allowsHitTesting(false)
+                }
+            }
+    }
+}
+private struct PDFPages: UIViewRepresentable {
+    let document: PDFDocument
+    @Binding var page: Int
+    func makeCoordinator() -> Coordinator { Coordinator($page) }
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.displayMode = .singlePageContinuous
+        view.autoScales = true
+        view.backgroundColor = .clear
+        view.document = document
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.pageChanged(_:)), name: .PDFViewPageChanged, object: view)
+        return view
+    }
+    func updateUIView(_ view: PDFView, context: Context) {
+        if view.document !== document { view.document = document }
+    }
+    static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) { NotificationCenter.default.removeObserver(coordinator) }
+    @MainActor final class Coordinator: NSObject {
+        private let page: Binding<Int>
+        init(_ page: Binding<Int>) { self.page = page }
+        @objc func pageChanged(_ note: Notification) {
+            guard let view = note.object as? PDFView, let current = view.currentPage, let index = view.document?.index(for: current) else { return }
+            page.wrappedValue = index + 1
+        }
+    }
+}
+
+enum OfficePreviewRules {
+    /// WebKit rule patterns have no "|", so each scheme pair needs its own rule.
+    static let offline = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}}]"#
+}
+
+/// Shows an Office file without scripts, stored website data or network access.
+private struct OfficeFilePreview: UIViewRepresentable {
+    let url: URL
+    @Binding var ready: Bool
+    @Binding var failed: Bool
+    /// The network block could not be installed, so nothing was loaded here.
+    @Binding var unavailable: Bool
+    func makeCoordinator() -> Coordinator { Coordinator(ready: $ready, failed: $failed) }
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        let file = url, unavailable = $unavailable
+        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "guduu-office-offline", encodedContentRuleList: OfficePreviewRules.offline) { [weak view] list, _ in
+            // Without the network block the file is not loaded here; Quick Look shows it instead.
+            guard let view, let list else { unavailable.wrappedValue = true; return }
+            view.configuration.userContentController.add(list)
+            view.loadFileURL(file, allowingReadAccessTo: file)
+        }
+        return view
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) { view.stopLoading(); view.navigationDelegate = nil }
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
+        private let ready: Binding<Bool>, failed: Binding<Bool>
+        init(ready: Binding<Bool>, failed: Binding<Bool>) { self.ready = ready; self.failed = failed }
+        func fail() { failed.wrappedValue = true }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ready.wrappedValue = true }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { fail() }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { fail() }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail() }
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+            guard action.navigationType == .linkActivated, let link = action.request.url, ["http", "https"].contains(link.scheme?.lowercased() ?? "") else {
+                decisionHandler(.allow); return
+            }
+            decisionHandler(.cancel)
+            UIApplication.shared.open(link)
+        }
+    }
+}
+
 private struct NativeFilePreview: UIViewControllerRepresentable {
     let url: URL
     func makeCoordinator() -> Coordinator { Coordinator(url) }
@@ -221,6 +339,105 @@ private struct NativeFilePreview: UIViewControllerRepresentable {
         init(_ url: URL) { self.url = url }
         func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
         func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
+    }
+}
+
+/// The icon for a file type, and a small first-page or first-frame picture when one can be made.
+enum FileThumbnail {
+    static let side: CGFloat = 52
+    static func symbol(_ ext: String) -> String {
+        switch ext.lowercased() {
+        case "png", "jpg", "jpeg", "heic", "heif", "webp", "gif", "bmp", "tiff", "svg": "photo"
+        case "mp4", "mov", "m4v": "film"
+        case "wav", "mp3", "m4a", "aac": "waveform"
+        case "pdf": "doc.richtext"
+        case "doc", "docx": "doc.text"
+        case "xls", "xlsx", "csv": "tablecells"
+        case "ppt", "pptx": "rectangle.on.rectangle.angled"
+        case "md", "markdown": "text.alignleft"
+        case "json": "curlybraces"
+        case "txt", "log": "doc.plaintext"
+        case "zip": "doc.zipper"
+        default: "doc"
+        }
+    }
+    static func isVideo(_ ext: String) -> Bool { ["mp4", "mov", "m4v"].contains(ext.lowercased()) }
+    /// JPEG bytes for the picture, or nil when this type only gets an icon.
+    static func render(_ bytes: Data, ext: String) async throws -> Data? {
+        let ext = ext.lowercased(), pixels = side * 3
+        if ["wav", "mp3", "m4a", "aac", "zip"].contains(ext) { return nil }
+        if ["png", "jpg", "jpeg", "heic", "heif", "webp", "gif", "bmp", "tiff"].contains(ext) {
+            return await Task.detached(priority: .utility) { () -> Data? in
+                guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+                      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: pixels * 2
+                      ] as CFDictionary) else { return nil }
+                return jpeg(CGSize(width: image.width, height: image.height)) { UIImage(cgImage: image).draw(in: $0) }
+            }.value
+        }
+        if ext == "pdf" {
+            return await Task.detached(priority: .utility) { () -> Data? in
+                guard let page = PDFDocument(data: bytes)?.page(at: 0) else { return nil }
+                let image = page.thumbnail(of: CGSize(width: pixels * 2, height: pixels * 2), for: .cropBox)
+                return jpeg(image.size) { image.draw(in: $0) }
+            }.value
+        }
+        if ["md", "markdown", "txt", "log", "csv", "json"].contains(ext) {
+            // Only the opening lines, drawn large enough to tell files apart.
+            guard let text = PreviewContent.text(bytes)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            let opening = text.prefix(600).split(separator: "\n").prefix(8).joined(separator: "\n")
+            return jpeg(CGSize(width: pixels, height: pixels)) { rect in
+                let style = NSMutableParagraphStyle(); style.lineBreakMode = .byClipping
+                (opening as NSString).draw(in: rect.insetBy(dx: 12, dy: 12), withAttributes: [
+                    .font: UIFont.monospacedSystemFont(ofSize: 17, weight: .medium), .foregroundColor: UIColor.darkGray, .paragraphStyle: style
+                ])
+            }
+        }
+        // The system reads the remaining types from a file, never from memory.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("guduu-thumbnail-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("file." + ext)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try bytes.write(to: file, options: [.atomic, .completeFileProtection])
+        } catch { return nil }
+        if isVideo(ext) {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: pixels * 2, height: pixels * 2)
+            guard let frame = try? await generator.image(at: .zero).image else { return nil }
+            return jpeg(CGSize(width: frame.width, height: frame.height)) { UIImage(cgImage: frame).draw(in: $0) }
+        }
+        let request = QLThumbnailGenerator.Request(fileAt: file, size: CGSize(width: pixels, height: pixels), scale: 2, representationTypes: .thumbnail)
+        // A stuck generator must not hold one of the few preview slots.
+        let pending = PendingRequest(request: request)
+        let timeout = Task.detached { try await Task.sleep(for: .seconds(15)); pending.cancel() }
+        defer { timeout.cancel() }
+        return try await withCheckedThrowingContinuation { continuation in
+            QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { @Sendable representation, error in
+                // A timeout is not "this file has no picture": the next visit tries again.
+                if let error = error as? QLThumbnailError, error.code == .requestCancelled { continuation.resume(throwing: error); return }
+                let image = representation?.uiImage
+                continuation.resume(returning: image.flatMap { image in jpeg(image.size) { image.draw(in: $0) } })
+            }
+        }
+    }
+    /// Lets the timeout cancel a request; the generator accepts that from any thread.
+    private struct PendingRequest: @unchecked Sendable {
+        let request: QLThumbnailGenerator.Request
+        func cancel() { QLThumbnailGenerator.shared.cancel(request) }
+    }
+    /// Documents are drawn on white: transparent pages would turn black as JPEG.
+    private static func jpeg(_ size: CGSize, draw: (CGRect) -> Void) -> Data? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        let fit = min(1, side * 6 / max(size.width, size.height))
+        let rect = CGRect(x: 0, y: 0, width: max(1, size.width * fit), height: max(1, size.height * fit))
+        return UIGraphicsImageRenderer(size: rect.size, format: format).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor.white.setFill(); context.fill(rect); draw(rect)
+        }
     }
 }
 
@@ -268,24 +485,44 @@ struct LibraryFileRow: View {
     @State private var copy = false
     @State private var attachError: String?
     @State private var operation: Task<Void, Never>?
+    @State private var thumbnail: UIImage?
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
+    private var ext: String { (name as NSString).pathExtension }
+    private var tile: some View {
+        let shape = RoundedRectangle(cornerRadius: 8)
+        return ZStack {
+            TerminalTheme.accent.opacity(0.08)
+            if let thumbnail {
+                // Pages keep their top edge, where the title is.
+                Color.clear.overlay(alignment: ["photo", "film"].contains(FileThumbnail.symbol(ext)) ? .center : .top) { Image(uiImage: thumbnail).resizable().scaledToFill() }
+                if FileThumbnail.isVideo(ext) {
+                    Image(systemName: "play.fill").font(.system(size: 11)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                }
+            } else {
+                Image(systemName: FileThumbnail.symbol(ext)).font(.system(size: 21)).foregroundStyle(TerminalTheme.accent)
+            }
+        }.frame(width: FileThumbnail.side, height: FileThumbnail.side).clipShape(shape)
+            .overlay(shape.strokeBorder(TerminalTheme.ink.opacity(0.1), lineWidth: 1)).accessibilityHidden(true)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
             Button {
                 operation = Task { await open() }
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "doc.richtext").foregroundStyle(TerminalTheme.accent)
+                    tile
                     VStack(alignment: .leading, spacing: 4) {
                         Text(name).font(.system(size: 14)).lineLimit(2)
-                        Text((name as NSString).pathExtension.uppercased()).font(.caption).foregroundStyle(.secondary)
+                        Text(ext.uppercased()).font(.caption).foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    if loading { TerminalLoading() } else { Image(systemName: "chevron.right") }
+                    Spacer(minLength: 0)
+                    if loading { TerminalLoading() }
                 }.padding(12).contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(loading)
-            HStack {
-                Spacer()
+            }.buttonStyle(.plain).disabled(loading).accessibilityHint(AuthCopy.interface("Preview file", language: language))
+            GuDuuMenu {
+                Button(AuthCopy.interface("Preview file", language: language)) { operation = Task { await open() } }
                 Button(AttachmentCopy.text("Library attach", language: language)) {
                     operation = Task {
                         loading = true; attachError = nil
@@ -293,25 +530,47 @@ struct LibraryFileRow: View {
                         if !added { attachError = model.attachmentError ?? "ATTACHMENT_CHANGED" }
                         loading = false
                     }
-                }.buttonStyle(TerminalActionStyle()).disabled(loading || model.selectedRoom != nil || !model.canAttach)
-            }.padding(.horizontal, 12).padding(.bottom, 8)
+                }.disabled(model.selectedRoom != nil || !model.canAttach)
+            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain).disabled(loading).padding(.trailing, 4)
+                .accessibilityLabel(AuthCopy.interface("File options", language: language) + " · " + name)
+            }
             if let attachError { Text(AttachmentCopy.text(attachError, language: language)).font(.caption).foregroundStyle(TerminalTheme.error).padding(.horizontal, 12) }
             if copy { Text(AuthCopy.interface("ui.FilePreview.conditional.1", language: language)).font(.caption).padding(.horizontal, 12) }
             if failed { Text(AuthCopy.interface("ui.FilePreview.conditional.2", language: language)).font(.caption).foregroundStyle(TerminalTheme.error).padding(12) }
         }.background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
         .filePreview($url)
+        .task(id: [thread, turn, kind, String(index), name].joined(separator: "|")) { await loadThumbnail() }
         .onChange(of: url) { _, value in if value == nil { cleanup() } }
         .onDisappear { operation?.cancel(); if url == nil { cleanup() } }
     }
     private func cleanup() {
         if let directory { try? FileManager.default.removeItem(at: directory) }; directory = nil
     }
+    private var request: [String: NodeJSON] {
+        ["action": .string("personal_library_file"), "revision": model.ai["revision"], "thread": .string(thread), "turn": .string(turn), "kind": .string(kind), "index": .number(Double(index))]
+    }
+    /// A missing picture is not an error: the type icon stays and tapping still opens the file.
+    @MainActor private func loadThumbnail() async {
+        thumbnail = nil
+        guard !thread.isEmpty, !["wav", "mp3", "m4a", "aac", "zip", ""].contains(ext.lowercased()) else { return }
+        await AttachmentPreviewGate.shared.acquire()
+        if !Task.isCancelled {
+            let data = try? await model.api.previewThumbnail(identity: [thread, turn, kind, String(index), name]) {
+                let result = try await model.api.previewAttachment(request)
+                let (filename, bytes, _) = try PreviewContent.libraryBytes(result, thread: thread, turn: turn, kind: kind, index: index, name: name)
+                return try await FileThumbnail.render(bytes, ext: (filename as NSString).pathExtension)
+            }
+            if !Task.isCancelled { thumbnail = data.flatMap { UIImage(data: $0) } }
+        }
+        await AttachmentPreviewGate.shared.release()
+    }
     @MainActor private func open() async {
         guard !loading else { return }
         loading = true; failed = false
         defer { loading = false }
         do {
-            let result = try await model.api.previewAttachment(["action": .string("personal_library_file"), "revision": model.ai["revision"], "thread": .string(thread), "turn": .string(turn), "kind": .string(kind), "index": .number(Double(index))])
+            let result = try await model.api.previewAttachment(request)
             try Task.checkCancellation()
             let (filename, bytes, retainedCopy) = try PreviewContent.libraryBytes(result, thread: thread, turn: turn, kind: kind, index: index, name: name)
             cleanup()

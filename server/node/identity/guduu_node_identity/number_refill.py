@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: 2026 GUDUUOS INC.
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Self-hosted node: keep enough GuDuu numbers by asking GuDuu's number service for blocks.
+
+Runs beside the identity service with the same database identity. When no block is
+installed yet, or 80% of the held numbers are taken, it asks for the next block, checks
+that GuDuu's pinned authority signed it and installs it with the people directory.
+Accounts created while the service cannot be reached keep working and get a number once
+a block arrives. Only counts leave the node; the status file holds no personal data.
+
+Configuration (numbers.json): service, authority (hex key), node, node_key_path,
+database_url_path and status_path.
+"""
+import argparse
+import json
+import os
+import time
+from pathlib import Path
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from sqlalchemy import func, inspect, select
+
+from . import number_pool, people
+from .number_service import request_block, valid_node
+
+REFILL_AT = 0.8
+CHECK_SECONDS = 60
+# After a refusal or an unreachable service, wait longer each time, up to 15 minutes. A new
+# install often asks before its own certificate is ready, so the first retries come quickly.
+BACKOFF_SECONDS = 900
+
+
+def retry_delay(failures):
+    return min(BACKOFF_SECONDS, CHECK_SECONDS * 2 ** max(failures - 1, 0))
+
+
+def create_node_key(path):
+    """A new Ed25519 key for the node (raw 32 bytes, owner-only); returns the public key hex."""
+    key = Ed25519PrivateKey.generate()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(fd, key.private_bytes_raw())
+    finally:
+        os.close(fd)
+    return key.public_key().public_bytes_raw().hex()
+
+
+def counts(engine):
+    """(held, used): numbers installed on this node and those already given to accounts."""
+    with engine.connect() as conn:
+        if not inspect(conn).has_table(number_pool.pool.name):
+            return 0, 0
+        held = conn.execute(select(func.count()).select_from(number_pool.pool)).scalar_one()
+        used = conn.execute(select(func.count()).select_from(number_pool.pool)
+                            .where(number_pool.pool.c.owner.is_not(None))).scalar_one()
+    return held, used
+
+
+def refill(engine, config, ask=request_block, now=time.time):
+    """One check; returns the status to report (no personal data)."""
+    node, authority = config['node'], config['authority']
+    if not valid_node(node) or not isinstance(authority, str) or len(authority) != 64:
+        raise ValueError('Invalid number service configuration')
+    held, used = counts(engine)
+    status = {'held': held, 'used': used, 'checked_at': int(now()), 'error': None}
+    if held and used < held * REFILL_AT:
+        return status
+    private_key = Path(config['node_key_path']).read_bytes()
+    try:
+        # The id follows what the node holds, so a retry after a lost answer gets the same block.
+        got = ask(config['service'], private_key, node, used, request_id='held-%d' % held)
+        if not isinstance(got, dict) or got.get('authority') != authority:
+            raise ValueError('AUTHORITY_MISMATCH')
+        number_pool.install_pool(engine, got['pool'], node, bytes.fromhex(authority))
+    except InvalidSignature:
+        status['error'] = 'INVALID_POOL'
+        return status
+    except ValueError as exc:
+        status['error'] = str(exc) if str(exc).isupper() else 'INVALID_POOL'
+        return status
+    except (OSError, KeyError, TypeError):
+        status['error'] = 'SERVICE_UNREACHABLE'
+        return status
+    # Directory tables and numbers for accounts created before the first block.
+    people.install(engine)
+    status['held'], status['used'] = counts(engine)
+    return status
+
+
+def write_status(path, status):
+    tmp = Path(path).with_name(Path(path).name + '.tmp')
+    tmp.write_text(json.dumps(status) + '\n')
+    os.replace(tmp, path)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Keep this node supplied with GuDuu numbers')
+    parser.add_argument('--config', required=True)
+    parser.add_argument('--once', action='store_true')
+    args = parser.parse_args(argv)
+    config = json.loads(Path(args.config).read_text())
+    from .serve import engine_from_config
+    engine = engine_from_config({'database_url_path': config['database_url_path']})
+    failures = 0
+    while True:
+        status = refill(engine, config)
+        write_status(config['status_path'], status)
+        if args.once:
+            return 0 if status['error'] is None else 1
+        failures = failures + 1 if status['error'] else 0
+        time.sleep(retry_delay(failures) if failures else CHECK_SECONDS)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

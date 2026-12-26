@@ -31,6 +31,12 @@ struct PersonalFeedPane: View {
     @State private var openConnectorsAfterPreferences = false
     @State private var readingStory: Story?
     @State private var forwardingStory: Story?
+    /// One help button beside the title explains the page, its order and its search.
+    private var help: String {
+        [AuthCopy.interface("News and social updates, with sources within reach.", language: language),
+         AuthCopy.interface("Uses publication time. Recommended learns from opens, saves and negative feedback within each publication day, with varied sources and fresh exploration. Latest ignores learning scores. Undated items appear last.", language: language),
+         AuthCopy.interface("Search loaded updates. Discuss creates a chat draft without sending it.", language: language)].joined(separator: "\n\n")
+    }
     private var filters: [String] { [AuthCopy.interface("All updates", language: language), AuthCopy.interface("News", language: language), AuthCopy.interface("Social", language: language), AuthCopy.interface("Videos", language: language)] }
     private struct Story: Identifiable {
         let value: NodeJSON
@@ -54,12 +60,14 @@ struct PersonalFeedPane: View {
     }
     var body: some View {
         let visibleStories = stories
+        // Before the first answer there is nothing to report yet, so an empty list still counts as loading.
+        let loading = model.feedBusy || (model.feedSnapshot == .null && model.feedError == nil)
         return GeometryReader { geometry in
             ZStack(alignment: .bottom) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         HStack(alignment: .top) {
-                            PersonalSectionHeader(path: "feed", title: "feed_", subtitle: AuthCopy.interface("News and social updates, with sources within reach.", language: language))
+                            PersonalSectionHeader(path: "feed", title: AuthCopy.interface("Feed", language: language), subtitle: help)
                             Spacer(minLength: 8)
                             GuDuuMenu {
                                 GuDuuMenuSection(AuthCopy.interface("Order", language: language)) {
@@ -83,36 +91,31 @@ struct PersonalFeedPane: View {
                                 .accessibilityLabel(AuthCopy.interface("Feed settings", language: language)).accessibilityIdentifier("feed.settings")
                         }
                         RadioGenerationControls(model: model) { radioCard }
-                        HStack {
-                            Text(model.feedSortMode == "latest" ? AuthCopy.interface("Latest", language: language) : AuthCopy.interface("For you · Recent first", language: language))
-                            FeatureHelp(text: AuthCopy.interface("Uses publication time. Recommended learns from opens, saves and negative feedback within each publication day, with varied sources and fresh exploration. Latest ignores learning scores. Undated items appear last.", language: language))
-                            Spacer()
-                            GuDuuMenu {
-                                ForEach(filters.indices, id: \.self) { index in Button(filters[index]) { filter = index } }
-                            } label: { Label(filters[filter], systemImage: "line.3.horizontal.decrease") }
-                        }.font(.system(size: 11)).foregroundStyle(.secondary)
+                        GuDuuSegmented(AuthCopy.interface("Feed", language: language), selection: $filter, options: filters.indices.map { ($0, filters[$0]) })
+                            .accessibilityIdentifier("feed.filter")
                         if let error = model.feedPreferencesError {
                             Text(AuthCopy.interface("Preferences have not synced: ", language: language) + error).font(.caption).foregroundStyle(TerminalTheme.error)
                         }
                         if let error = model.feedBookmarksError {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(error).font(.caption).foregroundStyle(TerminalTheme.error)
-                                Button(AuthCopy.interface("Reload saved items", language: language)) { Task { await model.refreshFeedBookmarks() } }.disabled(model.feedBookmarksBusy)
-                            }
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Text(error).foregroundStyle(TerminalTheme.error)
+                                Spacer(minLength: 0)
+                                Button(AuthCopy.interface("Reload saved items", language: language)) { Task { await model.refreshFeedBookmarks() } }
+                                    .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).disabled(model.feedBookmarksBusy)
+                            }.font(.system(size: 13))
                         }
-                        if let error = model.feedError {
+                        if let error = model.feedError, !visibleStories.isEmpty {
                             Text(HomeCopy.text(error, language: language)).font(.system(size: 13)).foregroundStyle(TerminalTheme.error)
                         }
-                        if model.feedSnapshot["sources"].items.contains(where: { $0["status"].text != "ready" }) {
+                        if !visibleStories.isEmpty, model.feedSnapshot["sources"].items.contains(where: { $0["status"].text != "ready" }) {
                             Text(AuthCopy.interface("Some sources are unavailable. Recent cached items are marked.", language: language)).font(.system(size: 12)).foregroundStyle(.secondary)
                         }
-                        if model.feedBusy && visibleStories.isEmpty { TerminalLoading(AuthCopy.interface("Loading public updates…", language: language)) }
+                        if loading && visibleStories.isEmpty { TerminalLoading(AuthCopy.interface("Loading public updates…", language: language)) }
                         if !query.isEmpty {
                             Button { query = ""; feedDraft = "" } label: { Label(AuthCopy.interface("Clear search: ", language: language) + query, systemImage: "xmark.circle") }.font(.system(size: 13))
                         }
-                        if visibleStories.isEmpty && !model.feedBusy {
-                            Text(query.isEmpty ? AuthCopy.interface("No updates available. Refresh later or check source status.", language: language) : AuthCopy.interface("No matching updates.", language: language))
-                                .font(.system(size: 14)).foregroundStyle(.secondary).padding(.vertical, 32)
+                        if visibleStories.isEmpty {
+                            if !loading { emptyState }
                         } else {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(visibleStories.enumerated()), id: \.element.id) { index, story in
@@ -181,6 +184,35 @@ struct PersonalFeedPane: View {
                 Text(AuthCopy.interface("The Feed service is not connected. Your text remains in the input field; nothing was sent or charged.", language: language))
             }
     }
+    /// Says why the list is empty, and offers the step that can change it.
+    @ViewBuilder private var emptyState: some View {
+        let sources = model.feedSnapshot["sources"].items
+        let hidden = !model.feedSnapshot["items"].items.isEmpty && model.preferredFeedItems.isEmpty
+        if !query.isEmpty || (filter != 0 && !model.preferredFeedItems.isEmpty) {
+            emptyMessage("magnifyingglass", AuthCopy.interface("No matching updates.", language: language))
+        } else if hidden && !model.feedLanguages.isEmpty {
+            emptyMessage("globe", AuthCopy.interface("No updates in your chosen languages", language: language),
+                         AuthCopy.interface("Updates were found in other languages. Add a language to see them.", language: language)) {
+                Button(AuthCopy.interface("Sources and languages", language: language)) { showFeedPreferences = true }.buttonStyle(TerminalActionStyle())
+            }
+        } else if model.feedError != nil || (!sources.isEmpty && sources.allSatisfy { !["ready", "stale"].contains($0["status"].text) }) {
+            emptyMessage("wifi.exclamationmark", AuthCopy.interface("Updates cannot be loaded right now", language: language),
+                         model.feedError.map { HomeCopy.text($0, language: language) } ?? AuthCopy.interface("GuDuu could not reach the news and social sources. Your settings are unchanged.", language: language)) {
+                Button(AuthCopy.interface("Try again", language: language)) { Task { await model.refreshFeed() } }.buttonStyle(TerminalActionStyle())
+                Button(AuthCopy.interface("Source status", language: language)) { showSources = true }.buttonStyle(TerminalActionStyle())
+            }
+        } else {
+            emptyMessage("newspaper", AuthCopy.interface("No updates available. Refresh later or check source status.", language: language))
+        }
+    }
+    private func emptyMessage(_ symbol: String, _ title: String, _ detail: String? = nil, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 28, weight: .light)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(title).font(.system(size: 16, weight: .semibold))
+            if let detail { Text(detail).font(.system(size: 14)).foregroundStyle(.secondary) }
+            HStack(spacing: 12) { actions() }.padding(.top, 6)
+        }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 12)
+    }
     private var radioCard: some View {
         Group {
             if model.radioEpisode != .null {
@@ -247,13 +279,18 @@ struct PersonalFeedPane: View {
             Label(AuthCopy.interface("Radio settings", language: language), systemImage: "slider.horizontal.3").font(.system(size: 11)).frame(minHeight: 44)
         }.buttonStyle(.plain).foregroundStyle(TerminalTheme.accent)
     }
+    private func published(_ story: Story) -> String {
+        let time = story.value["published"].number
+        guard time > 0 else { return AuthCopy.interface("Publication time unknown", language: language) }
+        return Date(timeIntervalSince1970: time).formatted(.relative(presentation: .named).locale(Locale(identifier: language)))
+    }
     private func storyRow(_ story: Story) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: story.symbol).font(.system(size: 14)).foregroundStyle(TerminalTheme.accent)
                 .frame(width: 28, height: 28).background(TerminalTheme.accent.opacity(0.06), in: Circle())
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(story.source).font(.system(size: 12))
+                    Text(story.source + " · " + published(story)).font(.system(size: 12)).lineLimit(1)
                     Spacer()
                     GuDuuMenu {
                         Button(AuthCopy.interface("Not interested · Show less", language: language)) { model.learnFeed(story.value, action: "hide") }
@@ -261,8 +298,6 @@ struct PersonalFeedPane: View {
                         Button(AuthCopy.interface("Why this: ", language: language) + (model.feedMatchesProfile(story.value) ? AuthCopy.interface("Matches shared AI interests", language: language) : model.feedLearning.enabled && model.effectiveFeedLearning.score(story.value) > 0 ? AuthCopy.interface("Related to topics or sources you opened or saved", language: language) : AuthCopy.interface("Recent content from your selected sources", language: language))) {}.disabled(true)
                     } label: { Image(systemName: "ellipsis").frame(width: 32, height: 32) }
                         .accessibilityLabel(AuthCopy.interface("Recommendation options", language: language))
-                    if story.value["published"].number > 0 { Text(Date(timeIntervalSince1970: story.value["published"].number), style: .date).font(.system(size: 11)) }
-                    else { Text(AuthCopy.interface("Publication time unknown", language: language)).font(.system(size: 11)) }
                 }.foregroundStyle(.secondary)
                 if !story.value["author"].text.isEmpty { Text(story.value["author"].text).font(.system(size: 12)).foregroundStyle(.secondary) }
                 Text(story.title).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
@@ -290,11 +325,6 @@ struct PersonalFeedPane: View {
     }
     private var composerPreview: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(AuthCopy.interface("Search these updates", language: language)).font(.system(size: 12)).foregroundStyle(.secondary)
-                Spacer()
-                Text(AuthCopy.interface("Radio generation is above", language: language)).font(.system(size: 11)).foregroundStyle(.secondary)
-            }
             PersonalComposerRow {
                 PersonalComposerField(placeholder: AuthCopy.interface("Search news and social updates…", language: language), text: $feedDraft, focused: $feedInputFocused)
                     .padding(.leading, 14).accessibilityIdentifier("feed.draft")
@@ -303,7 +333,6 @@ struct PersonalFeedPane: View {
                 }.buttonStyle(.plain).disabled(feedDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel(AuthCopy.interface("Search updates", language: language)).accessibilityIdentifier("feed.send")
             }.modifier(PersonalComposerSurface(focused: feedInputFocused))
-            FeatureHelp(text: AuthCopy.interface("Search loaded updates. Discuss creates a chat draft without sending it.", language: language)).font(.system(size: 10)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12).background(TerminalTheme.background)
     }
     private var radioSettings: some View {

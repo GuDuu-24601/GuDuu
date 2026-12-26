@@ -66,11 +66,41 @@ def test_numbers_are_created_once_and_given_to_accounts(node):
         assert conn.execute(select(func.count()).select_from(pool)).scalar_one() == len(before) == 10000
 
 
+def test_a_server_that_asks_guduu_for_numbers_makes_none_itself():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from sqlalchemy import insert, inspect, select
+    from guduu_node_identity import number_refill, schema
+    from guduu_node_identity.number_pool import settings
+    from guduu_node_identity.number_registry import NumberRegistry
+    from guduu_node_identity.people import PeopleDirectory
+    import tempfile
+    from pathlib import Path
+    name = 'chat.example.com'
+    engine = create_engine('sqlite+pysqlite://', poolclass=StaticPool)
+    install_schema(engine)
+    for _ in range(2):  # The schema step runs at every start, also with accounts and no numbers yet.
+        install_workspace(engine, name, 'guduu')
+        assert not inspect(engine).has_table(settings.name) and number_refill.counts(engine) == (0, 0)
+        with engine.begin() as conn:
+            if not conn.execute(select(schema.account.c.address)).first():
+                conn.execute(insert(schema.account).values(address='a', kind='person', custody='node', issuer=name, display_name='Alice', status='active', created_at=1))
+    with tempfile.TemporaryDirectory() as folder:
+        guduu = Ed25519PrivateKey.generate(); authority = guduu.public_key().public_bytes_raw().hex()
+        registry = NumberRegistry(Path(folder) / 'registry.db'); registry.install()
+        pool = registry.issue(name, 'first', 20, guduu.private_bytes_raw())
+        (Path(folder) / 'key').write_bytes(b'k' * 32)
+        config = {'service': 'https://numbers.example.com', 'authority': authority, 'node': name, 'node_key_path': str(Path(folder) / 'key')}
+        status = number_refill.refill(engine, config, ask=lambda *_, **__: {'authority': authority, 'pool': pool})
+    assert (status['held'], status['used'], status['error']) == (20, 1, None)
+    assert PeopleDirectory(engine, name).me('a')['number'] in pool['payload']['numbers']
+    engine.dispose()
+
+
 def test_configuration_is_explicit(node):
     case, engine = node
     with pytest.raises(SettingsError):
         build_app({**case.config, 'personal_workspace': OPTIONS}, message_delivery=Mailbox(), engine=engine)
-    for bad in ({}, {**OPTIONS, 'extra': 'x'}, {**OPTIONS, 'matrix_url': 'http://u:p@localhost'}, {**OPTIONS, 'personal_origin': 'http://localhost/path'}):
+    for bad in ({}, {**OPTIONS, 'extra': 'x'}, {**OPTIONS, 'number_source': 'other'}, {**OPTIONS, 'matrix_url': 'http://u:p@localhost'}, {**OPTIONS, 'personal_origin': 'http://localhost/path'}):
         with pytest.raises(SettingsError):
             validate(bad)
     case.config_path.write_text(json.dumps({**case.config, 'personal_workspace': OPTIONS}))

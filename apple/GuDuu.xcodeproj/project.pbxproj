@@ -23,6 +23,7 @@
 		1F0EA38A0F46A8D1673061CB /* OceanTerminalPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = E898A5E210DD38A267ECB0DE /* OceanTerminalPreview.swift */; };
 		1FD2E00A1D48F70C0B55BF35 /* Filee-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = FC5BCA049B6E9FE25FECFD00 /* Filee-LICENSE.txt */; };
 		261565A0D01790AB8F0C6169 /* OwnServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B8DCD80B203CDF4A73C0BD /* OwnServerTests.swift */; };
+		268060D1B4DA07BF18A59EB7 /* TerminalPairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D128C675EA010F8E2E24C648 /* TerminalPairingTests.swift */; };
 		2B5CF31A2AC15EE818DB26A0 /* GoalControlCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24C7D7C0E45E52AD378C028A /* GoalControlCards.swift */; };
 		2BB42111B13A17C0E53E3500 /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49B6077E31E6724406B3170 /* OnboardingViews.swift */; };
 		2CF5FE918DFAE63B4F02289B /* GuDuuFaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3005659A7AC61FBD75C34F6 /* GuDuuFaceTests.swift */; };
@@ -120,6 +121,7 @@
 		D9461D2C10676D51A765FA9A /* LocalTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEBD69B2BA70B682F7AD76ED /* LocalTerminal.swift */; };
 		D97C304C540FBDF04DB31874 /* TaskStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F275A70B863BAA5180BE90 /* TaskStatusCard.swift */; };
 		D99F818E3E8C6666F466D3DB /* SessionLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32A9D0F825B10301EA0089E7 /* SessionLifecycleTests.swift */; };
+		DC9CFB484D0A128C493AC821 /* HomeDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D8A4ABC893F692AD0208339 /* HomeDrawer.swift */; };
 		DF927DAFC0E92EB0C333EB50 /* ServiceConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40845CA8C9F02CB361922DE1 /* ServiceConnection.swift */; };
 		E0581B51996AE42EB4B3FCFB /* TaskStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C358C13844C0B0D2540E4EDE /* TaskStatusTests.swift */; };
 		E104E6998725AA06A69AA97E /* GuDuuPopups.swift in Sources */ = {isa = PBXBuildFile; fileRef = 583A7C4DCE33FF79BA3233A2 /* GuDuuPopups.swift */; };
@@ -212,6 +214,7 @@
 		4B37C11F8080262480DFBE47 /* GeminiTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiTerminal.swift; sourceTree = "<group>"; };
 		4B5DE5563E71EEAE5F884D9B /* BrandTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandTheme.swift; sourceTree = "<group>"; };
 		4D6C275063D67DFA80F9EB9D /* NativeGoalCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeGoalCommand.swift; sourceTree = "<group>"; };
+		4D8A4ABC893F692AD0208339 /* HomeDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeDrawer.swift; sourceTree = "<group>"; };
 		4F88B00B60859F465C1C7B06 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		52E453B4B94411505AA3977E /* TerminalAuthStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalAuthStates.swift; sourceTree = "<group>"; };
 		536D51FC132FE8FDC1EDC6D8 /* ServiceConnectorViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceConnectorViews.swift; sourceTree = "<group>"; };
@@ -276,6 +279,7 @@
 		CECF511CA18ED1A734635451 /* AIDataNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIDataNotice.swift; sourceTree = "<group>"; };
 		CF5276F6E28387F0F1AD8035 /* GoalWorkbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalWorkbench.swift; sourceTree = "<group>"; };
 		D119E98112F385FAA3DBBC2C /* BinaryBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinaryBackground.swift; sourceTree = "<group>"; };
+		D128C675EA010F8E2E24C648 /* TerminalPairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalPairingTests.swift; sourceTree = "<group>"; };
 		D3005659A7AC61FBD75C34F6 /* GuDuuFaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuDuuFaceTests.swift; sourceTree = "<group>"; };
 		D44728A560950DD6252D06BB /* AuthPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthPresentation.swift; sourceTree = "<group>"; };
 		D92A21802966B7A0B88CD5A9 /* FeedLearning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedLearning.swift; sourceTree = "<group>"; };
@@ -343,6 +347,7 @@
 				32A9D0F825B10301EA0089E7 /* SessionLifecycleTests.swift */,
 				F4408BD23F095CD11F4CD67F /* StagingServerTests.swift */,
 				C358C13844C0B0D2540E4EDE /* TaskStatusTests.swift */,
+				D128C675EA010F8E2E24C648 /* TerminalPairingTests.swift */,
 				49B881794ECA080B71E9A0D2 /* VoiceInputTests.swift */,
 			);
 			path = Tests;
@@ -508,6 +513,7 @@
 				CA27E6FB58C3EDC3B3432A15 /* GoalViews.swift */,
 				CF5276F6E28387F0F1AD8035 /* GoalWorkbench.swift */,
 				9E06306CD4A4FA6F770B3C4F /* HomeAPI.swift */,
+				4D8A4ABC893F692AD0208339 /* HomeDrawer.swift */,
 				7E898A58FEAAE2D50E270D27 /* HomeGoalActions.swift */,
 				4097A1D584DA70D6C2AA82E5 /* HomeGoalData.swift */,
 				2B5BBE388BFFBF2A22F0A7A0 /* HomeHistoryCache.swift */,
@@ -700,6 +706,7 @@
 				D99F818E3E8C6666F466D3DB /* SessionLifecycleTests.swift in Sources */,
 				CAFFE0F31E6EFAD6B072368A /* StagingServerTests.swift in Sources */,
 				E0581B51996AE42EB4B3FCFB /* TaskStatusTests.swift in Sources */,
+				268060D1B4DA07BF18A59EB7 /* TerminalPairingTests.swift in Sources */,
 				06B3A19C55FA49D4FD199E05 /* VoiceInputTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -766,6 +773,7 @@
 				C692C06994B5CD53451231D9 /* GuDuuTooltip.swift in Sources */,
 				03048DC8B886416D3FD62D2C /* GuDuuUnreadBadge.swift in Sources */,
 				7496523CA7E85B7A4586D2CE /* HomeAPI.swift in Sources */,
+				DC9CFB484D0A128C493AC821 /* HomeDrawer.swift in Sources */,
 				F95F53A73545C2FF0F965974 /* HomeGoalActions.swift in Sources */,
 				4E90998AE56FD4BFE633A40C /* HomeGoalData.swift in Sources */,
 				1AA8F0757936000039249606 /* HomeHistoryCache.swift in Sources */,

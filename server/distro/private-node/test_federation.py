@@ -211,6 +211,17 @@ class PageSwitchTests(unittest.TestCase):
             self.assertNotIn('error', status())
             self.assertIn('names: [client]', (state / 'homeserver.yaml').read_text())
 
+    def test_status_says_whether_the_server_is_in_a_private_network(self):
+        token = 'cf_' + 'A1b2' * 10
+        with tempfile.TemporaryDirectory() as root:
+            plain = setup.generate(str(Path(root) / 'plain'), 'chat.example')
+            mesh = setup.generate(str(Path(root) / 'mesh'), 'home.example', 'allowlist', ['friend.example'],
+                                  dns='cloudflare', dns_token=token, network={'existing': True})
+            for state, expected in ((plain, False), (mesh, True)):
+                federation.agent(str(state), once=True)
+                self.assertIs(json.loads((state / federation.REQUESTS / 'status.json').read_text())['private_network'], expected)
+            self.assertFalse(federation.private_network(Path(root) / 'missing'))
+
     def test_ip_install_has_no_helper(self):
         with tempfile.TemporaryDirectory() as root:
             state, _ = setup.generate_address(str(Path(root) / 'node'), '192.168.1.20')

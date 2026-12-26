@@ -34,6 +34,15 @@ final class LocalTerminalWorkspace {
     private var revision = UUID()
     private var accessing = false
     private var operationBusy = false
+    /// True while the Mac session is being started.
+    var starting: Bool { operationBusy }
+    var pairing = false
+    /// The phone is retrying after a dropped connection; the Mac session goes on meanwhile.
+    var reconnecting = false
+    /// Size of the Mac terminal. A paired phone draws at the same size, or the output would wrap wrongly.
+    private(set) var columns = 100
+    private(set) var rows = 28
+    var canReconnect: Bool { !isMac && !running && lan.canReconnect }
     var isMac: Bool {
         #if targetEnvironment(macCatalyst)
         return true
@@ -96,8 +105,13 @@ final class LocalTerminalWorkspace {
         self.folder = folder; accessing = folder?.startAccessingSecurityScopedResource() ?? false
         session = UUID().uuidString
         let api = model.api
+        let state: NodeJSON
+        do { state = try await api.ai(["action": .string("gemini_cli_state"), "revision": .string("")]) }
+        catch {
+            guard revision == self.revision else { return }
+            stop(); notice = "node_unavailable"; return
+        }
         do {
-            let state = try await api.ai(["action": .string("gemini_cli_state"), "revision": .string("")])
             guard revision == self.revision else { return }
             let response = try await command("start", parameters: ["directory": folder?.path ?? "", "model": selectedModel, "revision": state["revision"].text, "locale": AuthCopy.language, "dark": dark ? "true" : "false"])
             guard revision == self.revision else { return }
@@ -178,47 +192,79 @@ final class LocalTerminalWorkspace {
     }
     func browse() { if !isMac { lan.browse(account: account) } }
     func pair(_ code: String) async {
-        guard !isMac else { return }
-        notice = ""
+        guard !isMac, !running, !pairing else { return }
+        pairing = true; defer { pairing = false }
+        notice = ""; browse()
+        let expected = revision
         do {
             try await lan.pair(code.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard revision == expected else { return }
             cursor = 0; chunks = []; displayGeneration = UUID(); running = true; startLoop()
-        } catch { notice = "pair_failed" }
+        } catch {
+            guard revision == expected else { return }
+            notice = (error as? TerminalPairFailure)?.rawValue ?? "pair_failed"
+        }
     }
+    /// Continues with the same pairing. Nothing typed before the drop is sent again.
+    func reconnect() {
+        guard canReconnect else { return }
+        notice = ""; outgoing = []; running = true; startLoop()
+    }
+    /// Leaves the Mac session running and forgets the pairing on this phone.
+    func disconnect() {
+        guard !isMac else { return }
+        stop(); notice = ""; browse()
+    }
+    func closed() { if !isMac, !running, !pairing { lan.stopBrowsing() } }
     func share() {
         guard isMac, running else { return }
         do {
             try lan.host(account: account) { [weak self] action, params in
                 guard let self, self.running else { return .object(["status": .string("stopped")]) }
                 var response = (try? await self.command(action, parameters: params))?.dictionary ?? ["status": .string("failed")]
-                if action == "poll" { response["privacy_waiting"] = .bool(self.privacyPending != .null) }
+                if action == "poll" {
+                    response["privacy_waiting"] = .bool(self.privacyPending != .null)
+                    response["columns"] = .number(Double(self.columns)); response["rows"] = .number(Double(self.rows))
+                }
                 return .object(response)
             }
         } catch { notice = "network_failed" }
     }
-    func input(_ bytes: Data) {
-        guard running, !bytes.isEmpty, bytes.count <= 16384, outgoing.count < 32 else { notice = "input_failed"; return }
-        outgoing.append(bytes)
+    @discardableResult func input(_ bytes: Data...) -> Bool {
+        guard bytes.allSatisfy({ $0.count <= 16384 }) else { notice = "input_too_long"; return false }
+        guard running, !reconnecting, bytes.allSatisfy({ !$0.isEmpty }), outgoing.count + bytes.count <= 32 else { notice = "input_failed"; return false }
+        outgoing += bytes
+        return true
+    }
+    /// Pastes the text and presses Return. Returns false when nothing was queued, so the text can be kept.
+    func submit(_ text: String) -> Bool {
+        !text.isEmpty && input(Data(("\u{1b}[200~" + text + "\u{1b}[201~").utf8), Data([13]))
     }
     func resize(columns: Int, rows: Int) {
-        guard isMac, running else { return }
+        guard isMac, running, (10...400).contains(columns), (2...200).contains(rows) else { return }
+        self.columns = columns; self.rows = rows
         Task { _ = try? await command("resize", parameters: ["columns": String(columns), "rows": String(rows)]) }
     }
     private func startLoop() {
         loop?.cancel()
         let expected = revision
+        reconnecting = false
         loop = Task { [weak self] in
+            var drops = 0
             while !Task.isCancelled {
                 guard let self, self.revision == expected, self.running else { return }
+                var sending = false
                 do {
                     if !self.outgoing.isEmpty {
                         // Remove before dispatch. Ambiguous input is never automatically replayed.
-                        let input = self.outgoing.removeFirst()
+                        let input = self.outgoing.removeFirst(); sending = true
                         let args = ["data": input.base64EncodedString()]
                         let response = self.isMac ? try await self.command("input", parameters: args) : try await self.lan.request("input", parameters: args)
                         // Uncertain input is reported, not replayed; the session itself is still alive.
                         if response["status"].text == "input_uncertain" { self.notice = "input_failed" }
                         else if response["status"].text != "accepted" { throw AuthFailure.invalidResponse }
+                        else if ["input_failed", "input_too_long", "input_uncertain"].contains(self.notice) { self.notice = "" }
+                        sending = false
                     }
                     let args = ["cursor": String(self.cursor)]
                     let response = self.isMac ? try await self.command("poll", parameters: args) : try await self.lan.request("poll", parameters: args)
@@ -228,15 +274,32 @@ final class LocalTerminalWorkspace {
                         else if self.notice == "review_on_mac" { self.notice = "" }
                     }
                     guard ["running", "exited"].contains(response["status"].text) else { throw AuthFailure.invalidResponse }
+                    drops = 0; self.reconnecting = false
+                    if !self.isMac {
+                        let columns = Int(response["columns"].number), rows = Int(response["rows"].number)
+                        if (10...400).contains(columns), (2...200).contains(rows), columns != self.columns || rows != self.rows {
+                            self.columns = columns; self.rows = rows
+                        }
+                    }
                     if response["gap"].flag { self.notice = "output_gap" }
                     if let data = Data(base64Encoded: response["data"].text), !data.isEmpty {
                         self.chunkID += 1; self.chunks.append((self.chunkID, data))
                         if self.chunks.count > 128 { self.chunks.removeFirst(self.chunks.count - 128) }
                     }
                     self.cursor = Int(response["cursor"].number)
-                    if response["status"].text == "exited" { self.running = false; self.notice = "exited"; self.lan.stop(); return }
+                    if response["status"].text == "exited" { self.running = false; self.notice = "exited"; self.lan.stop(); self.browse(); return }
                 } catch {
-                    self.stop(); self.notice = "connection_lost"; return
+                    guard self.revision == expected, !Task.isCancelled else { return }
+                    if self.isMac { self.stop(); self.notice = "connection_lost"; return }
+                    // Reading output again is safe. Anything typed is dropped, never sent a second time.
+                    if sending || !self.outgoing.isEmpty { self.outgoing = []; self.notice = "input_uncertain" }
+                    drops += 1; self.reconnecting = true
+                    if drops >= 5 || !self.lan.canReconnect {
+                        self.reconnecting = false; self.running = false
+                        self.notice = self.lan.canReconnect ? "connection_lost" : "code_expired"
+                        self.browse(); return
+                    }
+                    try? await Task.sleep(for: .seconds(1))
                 }
                 try? await Task.sleep(for: .milliseconds(100))
             }
@@ -244,7 +307,7 @@ final class LocalTerminalWorkspace {
     }
     func stop() {
         privacyPending = .null; privacyDecision = nil
-        revision = UUID(); loop?.cancel(); loop = nil; inferenceLoop?.cancel(); inferenceLoop = nil; lan.stop(); running = false; outgoing = []
+        revision = UUID(); loop?.cancel(); loop = nil; inferenceLoop?.cancel(); inferenceLoop = nil; lan.stop(); running = false; reconnecting = false; outgoing = []
         let oldSession = session; session = ""
         if isMac, !oldSession.isEmpty {
             let account = account
@@ -258,11 +321,29 @@ final class LocalTerminalWorkspace {
 struct TerminalEmulatorView: UIViewRepresentable {
     let workspace: LocalTerminalWorkspace
     var dark = false
+    /// A phone uses a smaller font: it shows the Mac's full width and scrolls sideways.
+    static let font: CGFloat = 13.5, phoneFont: CGFloat = 11
+    static func size(columns: Int, rows: Int) -> CGSize {
+        let font = UIFont.monospacedSystemFont(ofSize: phoneFont, weight: .regular)
+        let cell = ("W" as NSString).size(withAttributes: [.font: font])
+        // One spare half cell keeps rounding from dropping the last column or row.
+        return CGSize(width: ceil((CGFloat(columns) + 0.5) * cell.width), height: ceil((CGFloat(rows) + 0.5) * ceil(font.lineHeight)))
+    }
+    /// Answers the emulator sends by itself to status and device queries, never something typed.
+    static func isAutomaticReply(_ data: Data) -> Bool {
+        let text = String(decoding: data, as: UTF8.self)
+        return text.hasPrefix("\u{1b}P") || text.hasPrefix("\u{1b}]")
+            || text.range(of: "^\u{1b}\\[[?>=]?[0-9;]*\\$?[cnRuyt]$", options: .regularExpression) != nil
+    }
     func makeCoordinator() -> Coordinator { Coordinator(workspace) }
-    func makeUIView(context: Context) -> SwiftTerm.TerminalView {
+    static func makeTerminal(font size: CGFloat) -> SwiftTerm.TerminalView {
         let view = SwiftTerm.TerminalView(frame: .zero)
+        view.font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        return view
+    }
+    func makeUIView(context: Context) -> SwiftTerm.TerminalView {
+        let view = Self.makeTerminal(font: workspace.isMac ? Self.font : Self.phoneFont)
         view.terminalDelegate = context.coordinator
-        view.font = .monospacedSystemFont(ofSize: 13.5, weight: .regular)
         TerminalPalette.apply(to: view, dark: dark)
         context.coordinator.dark = dark
         context.coordinator.skin = SkinStore.shared.skin
@@ -286,7 +367,11 @@ struct TerminalEmulatorView: UIViewRepresentable {
         var skin = Skin.standard
         var paper = false
         init(_ workspace: LocalTerminalWorkspace) { self.workspace = workspace }
-        func send(source: SwiftTerm.TerminalView, data: ArraySlice<UInt8>) { workspace.input(Data(data)) }
+        func send(source: SwiftTerm.TerminalView, data: ArraySlice<UInt8>) {
+            // The Mac's own terminal already answered; a second answer would arrive as stray typing.
+            if !workspace.isMac, TerminalEmulatorView.isAutomaticReply(Data(data)) { return }
+            workspace.input(Data(data))
+        }
         func sizeChanged(source: SwiftTerm.TerminalView, newCols: Int, newRows: Int) { workspace.resize(columns: newCols, rows: newRows) }
         func setTerminalTitle(source: SwiftTerm.TerminalView, title: String) {}
         func hostCurrentDirectoryUpdate(source: SwiftTerm.TerminalView, directory: String?) {}
@@ -308,58 +393,80 @@ struct DesktopCLIWorkspaceView: View {
     /// window's own close/minimise/zoom buttons, so it carries no close button.
     var inWindow = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
     @State private var choosing = false
     @State private var sharing = false
+    @State private var showCode = true
+    @State private var copied = false
     @State private var scanning = false
+    @State private var scanned = ""
     @State private var code = ""
     @State private var message = ""
+    /// What to do once the user agrees to end the running session; nil only stops it.
+    @State private var ending = false
+    @State private var afterEnding: (() async -> Void)?
     private func t(_ key: String) -> String {
         let bundle = Bundle(path: Bundle.main.path(forResource: AuthCopy.language, ofType: "lproj") ?? "") ?? .main
         return bundle.localizedString(forKey: "terminal.local." + key, value: key, table: nil)
     }
     private var dark: Bool { colorScheme == .dark }
-    private let mono = Font.system(size: 13, design: .monospaced)
     var body: some View {
         if let workspace = model?.localTerminal {
             VStack(spacing: 0) {
                 header(workspace)
                 if workspace.isMac { toolbar(workspace) }
                 VStack(alignment: .leading, spacing: 12) {
-                    if !workspace.lan.pairingCode.isEmpty { pairing(workspace) }
-                    if !workspace.isMac && !workspace.running { mobilePairing(workspace) }
+                    notice(workspace)
+                    if workspace.isMac && !workspace.lan.pairingCode.isEmpty && !workspace.lan.connected && showCode { pairing(workspace) }
                     if let review = OutboundPrivacyReview(workspace.privacyPending["privacy_review"]), let model {
                         TerminalPrivacyReview(workspace: workspace, model: model, review: review)
                             .id(review.receipt["id"].text)
                     }
                     if workspace.running || !workspace.chunks.isEmpty {
-                        TerminalEmulatorView(workspace: workspace, dark: dark).id(workspace.displayGeneration)
-                            .frame(minHeight: embeddedInSettings ? 360 : 240, maxHeight: embeddedInSettings ? nil : .infinity)
+                        terminal(workspace)
+                            .frame(minHeight: embeddedInSettings ? 360 : 160, maxHeight: embeddedInSettings ? nil : .infinity)
                     } else if workspace.isMac {
-                        Spacer(minLength: 0)
+                        stopped(workspace)
+                    } else if embeddedInSettings {
+                        mobilePairing(workspace)
+                    } else {
+                        ScrollView { mobilePairing(workspace) }.scrollDismissesKeyboard(.interactively)
                     }
-                    if !workspace.notice.isEmpty {
-                        Text(t(workspace.notice)).font(.caption).foregroundStyle(TerminalTheme.warning)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }.padding(.leading, 22).padding(.trailing, 14).padding(.top, 14).padding(.bottom, 8)
+                }.padding(.horizontal, workspace.isMac ? 18 : 16).padding(.top, 14).padding(.bottom, 8)
                     .frame(maxHeight: embeddedInSettings ? nil : .infinity, alignment: .top)
                 if workspace.running || !workspace.chunks.isEmpty { footer(workspace) }
             }.foregroundStyle(TerminalTheme.ink)
                 .background(TerminalTheme.background)
                 .tint(TerminalTheme.accent)
                 .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { selection in
-                    if let folder = try? selection.get() { Task { if let model { await workspace.choose(folder: folder, model: model, dark: dark) } } }
+                    if let folder = try? selection.get(), let model {
+                        endThen(workspace) { await workspace.choose(folder: folder, model: model, dark: dark) }
+                    }
                 }
-                .guduuDialog(t("share_confirm"), isPresented: $sharing) {
-                    Button(t("share")) { workspace.share() }
-                }
-                .sheet(isPresented: $scanning) {
-                    SocialCodeScanner { value in code = value; scanning = false }
+                .guduuDialog(t("share_title"), isPresented: $sharing) {
+                    Button(t("share")) { sharing = false; showCode = true; workspace.share() }
+                    Button(t("cancel"), role: .cancel) { sharing = false }
+                } message: { Text(t("share_confirm")) }
+                .guduuDialog(t("end_title"), isPresented: $ending) {
+                    Button(t(afterEnding == nil ? "end_stop" : "end_restart"), role: .destructive) {
+                        ending = false
+                        let action = afterEnding; afterEnding = nil
+                        if let action { Task { await action() } } else { workspace.stop() }
+                    }
+                    Button(t("cancel"), role: .cancel) { ending = false; afterEnding = nil }
+                } message: { Text(t("end_help")) }
+                .sheet(isPresented: $scanning, onDismiss: {
+                    guard !scanned.isEmpty else { return }
+                    let value = scanned; scanned = ""
+                    Task { await workspace.pair(value) }
+                }) {
+                    SocialCodeScanner(unavailable: t("camera_off")) { value in scanned = value; scanning = false }
                 }
                 .task {
                     workspace.browse()
                     if let model { await workspace.open(model: model, dark: dark) }
                 }
+                .onDisappear { workspace.closed() }
         } else {
             VStack(spacing: 0) {
                 if inWindow { Color.clear.frame(height: 46) }
@@ -369,163 +476,277 @@ struct DesktopCLIWorkspaceView: View {
         }
     }
 
+    /// A new folder, a new model and Stop all end the running session, so they ask first.
+    private func endThen(_ workspace: LocalTerminalWorkspace, _ action: (() async -> Void)?) {
+        guard workspace.running else { if let action { Task { await action() } }; return }
+        afterEnding = action; ending = true
+    }
+
+    @ViewBuilder private func terminal(_ workspace: LocalTerminalWorkspace) -> some View {
+        if workspace.isMac {
+            TerminalEmulatorView(workspace: workspace, dark: dark).id(workspace.displayGeneration)
+        } else {
+            let size = TerminalEmulatorView.size(columns: workspace.columns, rows: workspace.rows)
+            GeometryReader { area in
+                ScrollView([.horizontal, .vertical]) {
+                    TerminalEmulatorView(workspace: workspace, dark: dark).id(workspace.displayGeneration)
+                        .frame(width: size.width, height: size.height)
+                        .frame(minWidth: area.size.width, minHeight: area.size.height, alignment: .topLeading)
+                }.defaultScrollAnchor(.bottomLeading)
+            }
+        }
+    }
+
     /// Title bar: what is open and where, plus window-level actions.
     private func header(_ workspace: LocalTerminalWorkspace) -> some View {
         HStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Text("G").font(.system(size: 11, weight: .semibold)).foregroundStyle(TerminalTheme.buttonInk)
-                    .frame(width: 18, height: 18).background(TerminalTheme.accent, in: RoundedRectangle(cornerRadius: 5))
-                    .accessibilityHidden(true)
-                Text(t(workspace.isMac ? "mac_title" : "mobile_title")).font(.system(size: 13, weight: .medium))
-                    .lineLimit(1).fixedSize()
-                if workspace.isMac {
-                    Text(workspace.directory.isEmpty ? t("default_folder") : workspace.directory)
-                        .font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
-                        .lineLimit(1).truncationMode(.head)
-                }
-            }.padding(.horizontal, 12).frame(maxWidth: 420, minHeight: 32, maxHeight: 32, alignment: .leading)
-                .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(TerminalTheme.border))
+            Image(systemName: "apple.terminal").font(.system(size: 14)).foregroundStyle(TerminalTheme.accent).accessibilityHidden(true)
+            Text(t(workspace.isMac ? "mac_title" : "mobile_title")).font(.system(size: 14, weight: .semibold)).lineLimit(1).fixedSize()
+            if workspace.isMac {
+                Text(workspace.directory).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
+                    .lineLimit(1).truncationMode(.head)
+            }
             Spacer(minLength: 8)
-            if workspace.isMac && workspace.running {
-                Button {
-                    if workspace.lan.sharing { workspace.lan.stop() } else { sharing = true }
-                } label: {
-                    Image(systemName: workspace.lan.sharing ? "iphone.slash" : "iphone").frame(width: 32, height: 32)
-                }.buttonStyle(.plain).foregroundStyle(workspace.lan.sharing ? TerminalTheme.accent : TerminalTheme.secondary)
-                    .guduuHelp(t(workspace.lan.sharing ? "unshare" : "share"))
-                    .accessibilityLabel(t(workspace.lan.sharing ? "unshare" : "share"))
+            if !workspace.isMac && workspace.running {
+                Button(t("disconnect")) { workspace.disconnect() }.font(.system(size: 14))
+                    .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
+                    .accessibilityIdentifier("cli.disconnect")
             }
             if let onClose, !inWindow { closeButton(onClose) }
-        }.padding(.leading, inWindow ? 84 : 14).padding(.trailing, 14).frame(height: 46)
+        }.padding(.leading, inWindow ? 84 : 16).padding(.trailing, 10).frame(height: 46)
             .background(TerminalTheme.sidebar)
             .overlay(alignment: .bottom) { Rectangle().fill(TerminalTheme.rail).frame(height: 1) }
     }
 
     private func closeButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).frame(width: 32, height: 32)
+            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).frame(width: 44, height: 44)
         }.buttonStyle(.plain).foregroundStyle(TerminalTheme.secondary)
             .keyboardShortcut(.cancelAction)
             .guduuHelp(t("close")).accessibilityLabel(t("close"))
     }
 
-    /// Folder, model and session state: changed here while the terminal stays in view.
-    private func toolbar(_ workspace: LocalTerminalWorkspace) -> some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Text(workspace.directory.isEmpty ? t("default_folder") : URL(fileURLWithPath: workspace.directory).lastPathComponent)
-                    .foregroundStyle(TerminalTheme.ink)
-                Text("›").foregroundStyle(TerminalTheme.secondary.opacity(0.6))
-                Text(workspace.selectedModel).foregroundStyle(TerminalTheme.secondary)
-            }.font(.system(size: 13)).lineLimit(1)
-            Spacer(minLength: 8)
-            chip(t("choose_folder"), icon: "folder") { choosing = true }
-                .disabled(NativeMacOperations.adapter == nil)
-            if workspace.folder != nil {
-                chip(t("default_folder_use"), icon: "tray") {
-                    Task { if let model { await workspace.useDefaultFolder(model: model, dark: dark) } }
+    /// One line for what went wrong, with the action that helps and a way to put it away.
+    @ViewBuilder private func notice(_ workspace: LocalTerminalWorkspace) -> some View {
+        let key = workspace.reconnecting ? "reconnecting" : workspace.notice.isEmpty ? workspace.lan.notice : workspace.notice
+        if !key.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if workspace.reconnecting { ProgressView().controlSize(.small) }
+                Text(t(key)).font(.system(size: 13)).foregroundStyle(TerminalTheme.warning).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if key == "network_failed", !workspace.isMac, let url = URL(string: UIApplication.openSettingsURLString) {
+                    Button(t("open_settings")) { openURL(url) }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(TerminalTheme.accent)
+                } else if !workspace.reconnecting {
+                    Button { workspace.notice = ""; workspace.lan.notice = "" } label: { Image(systemName: "xmark").font(.system(size: 11)).frame(width: 28, height: 28) }
+                        .buttonStyle(.plain).foregroundStyle(TerminalTheme.secondary).accessibilityLabel(t("dismiss"))
                 }
-            }
-            GuDuuMenu {
-                ForEach(LocalTerminalWorkspace.models, id: \.self) { name in
-                    Button { Task { if let model { await workspace.select(model: name, model: model, dark: dark) } } } label: {
-                        if name == workspace.selectedModel { Label(name, systemImage: "checkmark") } else { Text(name) }
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Circle().fill(TerminalTheme.accent).frame(width: 7, height: 7)
-                    Text(workspace.selectedModel).font(.system(size: 12, design: .monospaced))
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(TerminalTheme.secondary)
-                }.font(.system(size: 12)).padding(.horizontal, 10).frame(height: 26)
-                    .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(TerminalTheme.border))
-            }.buttonStyle(.plain).fixedSize()
-                .disabled(NativeMacOperations.adapter == nil)
-                .accessibilityLabel(t("model"))
-            HStack(spacing: 6) {
-                Circle().fill(workspace.running ? TerminalTheme.success : TerminalTheme.secondary).frame(width: 7, height: 7)
-                Text(t(workspace.running ? "running" : "stopped")).font(.system(size: 12))
-            }.foregroundStyle(workspace.running ? TerminalTheme.success : TerminalTheme.secondary)
-            if workspace.running {
-                Button(t("stop"), role: .destructive) { workspace.stop() }
-                    .buttonStyle(TerminalActionStyle())
-            } else {
-                Button(t("restart")) { Task { if let model { await workspace.start(folder: workspace.rememberedFolder, model: model, dark: dark) } } }
-                    .buttonStyle(TerminalActionStyle(primary: true)).disabled(NativeMacOperations.adapter == nil)
-            }
-        }.padding(.horizontal, 18).frame(minHeight: 40)
-            .overlay(alignment: .bottom) { Rectangle().fill(TerminalTheme.rail).frame(height: 1) }
-    }
-
-    private func chip(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon).font(.system(size: 12))
-                .padding(.horizontal, 10).frame(height: 26)
-                .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(TerminalTheme.border))
-        }.buttonStyle(.plain)
-    }
-
-    private func pairing(_ workspace: LocalTerminalWorkspace) -> some View {
-        GuDuuDisclosure(t("pair_code")) {
-            if let image = qr(workspace.lan.pairingCode) { Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 220, height: 220) }
-            Text(workspace.lan.pairingCode).font(.caption2).textSelection(.enabled)
-            Text(t("pair_scope")).font(.caption).foregroundStyle(TerminalTheme.secondary)
-        }.padding(12).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func mobilePairing(_ workspace: LocalTerminalWorkspace) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(t("mobile_help"))
-            Text(t("found") + " " + String(workspace.lan.hosts.count)).font(.caption).foregroundStyle(TerminalTheme.secondary)
-            TextField(t("paste_code"), text: $code).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
-            HStack {
-                Button(t("scan")) { scanning = true }.buttonStyle(TerminalActionStyle())
-                Button(t("pair")) { Task { await workspace.pair(code); if workspace.running { code = "" } } }
-                    .buttonStyle(TerminalActionStyle(primary: true)).disabled(code.isEmpty)
-            }
+            }.accessibilityIdentifier("cli.notice")
         }
     }
 
-    /// Status line and message input, as in a terminal prompt.
-    private func footer(_ workspace: LocalTerminalWorkspace) -> some View {
+    /// Folder, model and session state: changed here while the terminal stays in view.
+    private func toolbar(_ workspace: LocalTerminalWorkspace) -> some View {
+        let unavailable = NativeMacOperations.adapter == nil || workspace.starting
+        let folder = workspace.running ? workspace.folder : workspace.rememberedFolder
+        return HStack(spacing: 8) {
+            GuDuuMenu {
+                Button { choosing = true } label: { Label(t("choose_folder"), systemImage: "folder") }
+                if folder != nil {
+                    Button {
+                        guard let model else { return }
+                        endThen(workspace) { await workspace.useDefaultFolder(model: model, dark: dark) }
+                    } label: { Label(t("default_folder_use"), systemImage: "tray") }
+                }
+            } label: { chip(folder?.lastPathComponent ?? t("default_folder"), icon: "folder", menu: true) }
+                .buttonStyle(.plain).fixedSize().disabled(unavailable).accessibilityLabel(t("folder"))
+            GuDuuMenu {
+                ForEach(LocalTerminalWorkspace.models, id: \.self) { name in
+                    Button {
+                        guard let model, name != workspace.selectedModel else { return }
+                        endThen(workspace) { await workspace.select(model: name, model: model, dark: dark) }
+                    } label: {
+                        if name == workspace.selectedModel { Label(name, systemImage: "checkmark") } else { Text(name) }
+                    }
+                }
+            } label: { chip(workspace.selectedModel, icon: "cpu", menu: true) }
+                .buttonStyle(.plain).fixedSize().disabled(unavailable).accessibilityLabel(t("model"))
+            Spacer(minLength: 8)
+            if workspace.running {
+                if workspace.lan.sharing {
+                    if workspace.lan.connected {
+                        Label(t("phone_connected"), systemImage: "iphone").font(.system(size: 12)).foregroundStyle(TerminalTheme.success)
+                    } else if !showCode {
+                        Button { showCode = true } label: { chip(t("show_code"), icon: "qrcode") }.buttonStyle(.plain)
+                    }
+                    Button { workspace.lan.stop() } label: { chip(t("unshare"), icon: "iphone.slash") }.buttonStyle(.plain)
+                } else {
+                    Button { sharing = true } label: { chip(t("share"), icon: "iphone") }.buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 6) {
+                if workspace.starting { ProgressView().controlSize(.small) }
+                else { Circle().fill(workspace.running ? TerminalTheme.success : TerminalTheme.secondary).frame(width: 7, height: 7) }
+                Text(t(workspace.starting ? "starting" : workspace.running ? "running" : "stopped")).font(.system(size: 12))
+            }.foregroundStyle(workspace.running ? TerminalTheme.success : TerminalTheme.secondary)
+            if workspace.running {
+                Button { endThen(workspace, nil) } label: { chip(t("stop"), icon: "stop.fill") }.buttonStyle(.plain)
+                    .foregroundStyle(TerminalTheme.error)
+            }
+        }.padding(.horizontal, 18).frame(minHeight: 44)
+            .overlay(alignment: .bottom) { Rectangle().fill(TerminalTheme.rail).frame(height: 1) }
+    }
+
+    private func chip(_ title: String, icon: String, menu: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 11))
+            Text(title).font(.system(size: 12)).lineLimit(1)
+            if menu { Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(TerminalTheme.secondary) }
+        }.padding(.horizontal, 10).frame(height: 28)
+            .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(TerminalTheme.border))
+            .contentShape(Rectangle())
+    }
+
+    /// Nothing is running on this Mac: say so and offer the one next step.
+    private func stopped(_ workspace: LocalTerminalWorkspace) -> some View {
+        VStack(spacing: 12) {
+            if workspace.starting {
+                ProgressView()
+                Text(t("starting")).font(.system(size: 15)).foregroundStyle(TerminalTheme.secondary)
+            } else {
+                Image(systemName: "apple.terminal").font(.system(size: 30, weight: .light)).foregroundStyle(TerminalTheme.secondary).accessibilityHidden(true)
+                Text(t("empty_title")).font(.system(size: 17, weight: .semibold))
+                Text(t("empty_help")).font(.system(size: 14)).foregroundStyle(TerminalTheme.secondary)
+                Button(t("restart")) { Task { if let model { await workspace.start(folder: workspace.rememberedFolder, model: model, dark: dark) } } }
+                    .buttonStyle(TerminalActionStyle(primary: true)).disabled(NativeMacOperations.adapter == nil).padding(.top, 6)
+            }
+        }.multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: embeddedInSettings ? nil : .infinity).padding(.vertical, 24)
+    }
+
+    private func pairing(_ workspace: LocalTerminalWorkspace) -> some View {
+        HStack(alignment: .top, spacing: 18) {
+            if let image = qr(workspace.lan.pairingCode) {
+                Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 168, height: 168)
+                    .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8)).accessibilityLabel(t("pair_title"))
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("pair_title")).font(.system(size: 16, weight: .semibold))
+                Text(t("pair_scope")).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(t(copied ? "copied" : "copy_code")) {
+                        // The code grants control of the session, so it leaves the clipboard on its own.
+                        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: workspace.lan.pairingCode]], options: [.expirationDate: Date().addingTimeInterval(120)])
+                        copied = true
+                        Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+                    }
+                    Button(t("hide")) { showCode = false }
+                }.buttonStyle(TerminalActionStyle())
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func mobilePairing(_ workspace: LocalTerminalWorkspace) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(t("pair_heading")).font(.system(size: 22, weight: .semibold))
+                ForEach(1...3, id: \.self) { step in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(String(step)).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(TerminalTheme.accent).frame(width: 16)
+                        Text(t("pair_step\(step)")).font(.system(size: 16))
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                Button { scanning = true } label: {
+                    HStack(spacing: 8) {
+                        if workspace.pairing { ProgressView().tint(TerminalTheme.buttonInk) } else { Image(systemName: "qrcode.viewfinder") }
+                        Text(t(workspace.pairing ? "connecting" : "scan"))
+                    }.frame(maxWidth: .infinity)
+                }.buttonStyle(TerminalActionStyle(primary: true)).disabled(workspace.pairing).accessibilityIdentifier("cli.scan")
+                if workspace.lan.notice.isEmpty {
+                    HStack(spacing: 8) {
+                        if workspace.lan.hosts.isEmpty { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "checkmark.circle.fill").foregroundStyle(TerminalTheme.success) }
+                        Text(t(workspace.lan.hosts.isEmpty ? "searching" : "found"))
+                    }.font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("pasted_help")).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
+                HStack(spacing: 8) {
+                    TextField(t("paste_code"), text: $code).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .font(.system(size: 14)).padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+                        .onSubmit { pairPasted(workspace) }.accessibilityIdentifier("cli.code")
+                    Button(t("pair")) { pairPasted(workspace) }
+                        .buttonStyle(TerminalActionStyle())
+                        .disabled(workspace.pairing || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }.frame(maxWidth: 560, alignment: .leading).padding(.top, 12).frame(maxWidth: .infinity)
+    }
+    private func pairPasted(_ workspace: LocalTerminalWorkspace) {
+        guard !code.isEmpty else { return }
+        Task { await workspace.pair(code); if workspace.running { code = "" } }
+    }
+
+    /// Message input, as in a terminal prompt. A phone also gets the keys its keyboard lacks.
+    @ViewBuilder private func footer(_ workspace: LocalTerminalWorkspace) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if workspace.isMac {
-                HStack(spacing: 6) {
-                    Text(workspace.directory.isEmpty ? t("default_folder") : (workspace.directory as NSString).lastPathComponent)
-                        .foregroundStyle(TerminalTheme.accent).lineLimit(1)
-                    Text("›").foregroundStyle(TerminalTheme.secondary)
-                    Text(workspace.selectedModel).foregroundStyle(TerminalTheme.secondary)
-                    Rectangle().fill(TerminalTheme.border).frame(height: 1).padding(.leading, 6)
-                }.font(.system(size: 12, design: .monospaced))
+            if !workspace.isMac && !workspace.running {
+                HStack(spacing: 10) {
+                    if workspace.canReconnect {
+                        Button { workspace.reconnect() } label: { Text(t("reconnect")).frame(maxWidth: .infinity) }.buttonStyle(TerminalActionStyle(primary: true))
+                    }
+                    Button { workspace.disconnect() } label: { Text(t("pair_again")).frame(maxWidth: .infinity) }.buttonStyle(TerminalActionStyle())
+                }
+            } else {
+                if !workspace.isMac { keys(workspace) }
+                HStack(spacing: 8) {
+                    TextField(t("message"), text: $message, axis: workspace.isMac ? .horizontal : .vertical)
+                        .lineLimit(1...4)
+                        .font(.system(size: workspace.isMac ? 13.5 : 16, design: workspace.isMac ? .monospaced : .default))
+                        .textFieldStyle(.plain)
+                        .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)
+                        .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(TerminalTheme.border))
+                        .onSubmit { send(workspace) }.accessibilityIdentifier("cli.message")
+                    if workspace.isMac {
+                        Button("Ctrl-C") { workspace.input(Data([3])) }
+                            .buttonStyle(TerminalActionStyle()).disabled(!workspace.running)
+                    }
+                    Button(t("send")) { send(workspace) }
+                        .buttonStyle(TerminalActionStyle(primary: true)).disabled(message.isEmpty || !workspace.running || workspace.reconnecting)
+                }
             }
-            HStack(spacing: 8) {
-                Text("❯").font(.system(size: 15, design: .monospaced)).foregroundStyle(TerminalTheme.accent)
-                    .accessibilityHidden(true)
-                TextField(t("message"), text: $message)
-                    .font(.system(size: 13.5, design: .monospaced))
-                    .textFieldStyle(.plain)
-                    .padding(.horizontal, 12).frame(height: 38)
-                    .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(TerminalTheme.border))
-                    .onSubmit { send(workspace) }
-                Button("Ctrl-C") { workspace.input(Data([3])) }
-                    .buttonStyle(TerminalActionStyle()).disabled(!workspace.running)
-                Button(t("send")) { send(workspace) }
-                    .buttonStyle(TerminalActionStyle(primary: true)).disabled(message.isEmpty || !workspace.running)
-            }
-        }.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 14)
+        }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
             .background(TerminalTheme.sidebar)
             .overlay(alignment: .top) { Rectangle().fill(TerminalTheme.border).frame(height: 1) }
     }
 
+    /// Permission prompts are answered with arrows and Return, which a phone keyboard cannot type here.
+    private func keys(_ workspace: LocalTerminalWorkspace) -> some View {
+        HStack(spacing: 6) {
+            key("Esc", workspace, [27])
+            key("Tab", workspace, [9])
+            key("Ctrl-C", workspace, [3])
+            key(nil, icon: "arrow.up", label: t("key_up"), workspace, [27, 91, 65])
+            key(nil, icon: "arrow.down", label: t("key_down"), workspace, [27, 91, 66])
+            key(nil, icon: "return", label: t("key_return"), workspace, [13])
+        }.disabled(workspace.reconnecting).accessibilityElement(children: .contain).accessibilityLabel(t("keys"))
+    }
+    private func key(_ title: String?, icon: String = "", label: String = "", _ workspace: LocalTerminalWorkspace, _ bytes: [UInt8]) -> some View {
+        Button { workspace.input(Data(bytes)) } label: {
+            Group { if let title { Text(title) } else { Image(systemName: icon) } }
+                .font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(TerminalTheme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(title ?? label)
+    }
+
+    /// Keeps the text when nothing was queued, so a long message is not lost.
     private func send(_ workspace: LocalTerminalWorkspace) {
-        guard !message.isEmpty else { return }
-        workspace.input(Data(("\u{1b}[200~" + message + "\u{1b}[201~").utf8))
-        workspace.input(Data([13])); message = ""
+        if workspace.submit(message) { message = "" }
     }
     private func qr(_ text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator(); filter.message = Data(text.utf8)
@@ -616,7 +837,7 @@ private struct TerminalPrivacyReview: View {
                 Button(t("review_confirm")) { workspace.privacyDecision = true }
                     .buttonStyle(TerminalActionStyle(primary: true))
                     .disabled(!checked || review.expired || (review.receipt["device_required"].flag && model.privacyDevice["state"].text != "paired"))
-                Button(t("review_cancel")) { workspace.privacyDecision = false }
+                Button(t("review_cancel")) { workspace.privacyDecision = false }.buttonStyle(TerminalActionStyle())
             }
         }.padding(16).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(TerminalTheme.warning.opacity(0.6)))

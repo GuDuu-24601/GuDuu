@@ -112,10 +112,21 @@ def install(state, config, write, domain=None):
 def report(state, config, write, domain, error=None):
     """The status the setup page shows: the applied setting, or why a request was refused."""
     value = {'version': 1, 'available': bool(domain), 'domain': domain, 'mode': config['mode'],
-             'servers': config['servers'], 'blocked': config['blocked'], 'applied': int(time.time())}
+             'servers': config['servers'], 'blocked': config['blocked'], 'applied': int(time.time()),
+             'private_network': private_network(state)}
     if error:
         value['error'] = error
     write(Path(state) / REQUESTS / 'status.json', json.dumps(value) + '\n')
+
+
+def private_network(state):
+    """Whether the installer put this server in a private network (mesh.py): then only
+    servers in the same network can reach it."""
+    try:
+        saved = json.loads((Path(state) / 'installation.json').read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(saved, dict) and isinstance(saved.get('network'), dict) and bool(saved['network'])
 
 
 def agent(directory, interval=2.0, once=False):
@@ -166,12 +177,12 @@ def installation(directory):
     return state, saved
 
 
-def self_check(domain):
+def self_check(domain, port=443):
     """Fetch this server's federation endpoints through its public domain."""
     spec = importlib.util.spec_from_file_location('private_node_doctor', HERE / 'doctor.py')
     doctor = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(doctor)
-    checks = doctor.federation_endpoints(domain)
+    checks = doctor.federation_endpoints(domain, port)
     result = {}
     for name, url, valid in checks:
         try:
@@ -197,12 +208,15 @@ def main():
     domain = saved.get('domain') if saved.get('version') == 2 else None
     current = json.loads((state / 'federation.json').read_text()) if (state / 'federation.json').is_file() else settings('off')
     if args.mode is None:
-        print(json.dumps({'mode': current['mode'], 'servers': current['servers'], 'blocked': current['blocked']}, ensure_ascii=False))
+        print(json.dumps({'mode': current['mode'], 'servers': current['servers'], 'blocked': current['blocked'],
+                          'private_network': bool(saved.get('network'))}, ensure_ascii=False))
+        if saved.get('network') and current['mode'] == 'open':
+            print('This server is in a private network: only servers in the same network can reach it, so prefer --mode allowlist.')
         if args.status and current['mode'] != 'off' and domain:
-            checks = self_check(domain)
+            checks = self_check(domain, saved.get('port', 443))
             print(json.dumps({'self_check': checks}, ensure_ascii=False))
             if not all(checks.values()):
-                raise SystemExit('Other servers cannot reach this one yet: check DNS, port 443 and the certificate.')
+                raise SystemExit('Other servers cannot reach this one yet: check DNS, port ' + str(saved.get('port', 443)) + ' and the certificate.')
         return
     if args.mode != 'off' and not domain:
         raise SystemExit('A server installed with only an IP address cannot federate; its server name must be a domain.')

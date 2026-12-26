@@ -39,9 +39,15 @@ struct NativeAuthPage {
         if fields.contains(where: { $0.kind == "code" }) { return .emailCode }
         if fields.contains(where: { $0.kind == "identifier" }) { return .signIn }
         if actions.contains(where: { $0.url.path.hasPrefix("/auth/consent/") || $0.url.path == "/social/link-existing" }) { return .consent }
-        if actions.contains(where: { $0.hidden["action"] == "register" || $0.id == "register" }) { return .registration }
+        if actions.contains(where: { $0.hidden["action"] == "register" || $0.id == "register" || Self.isDisplayNameStep($0.url) }) { return .registration }
         // An upstream selection/link or recovery page is not a registration form.
         return .continuation
+    }
+
+    /// MAS asks a new account for a display name before finishing registration.
+    static func isDisplayNameStep(_ url: URL) -> Bool {
+        let parts = url.path.split(separator: "/")
+        return parts.count == 5 && parts[0] == "auth" && parts[1] == "register" && parts[2] == "steps" && parts[4] == "display-name"
     }
 
     static func passkeyAction(_ html: String, at url: URL, configuration: AuthConfiguration, registering: Bool) throws -> Action? {
@@ -99,7 +105,7 @@ struct NativeAuthPage {
                   configuration.trusted(target) else { throw AuthFailure.invalidResponse }
             // Do not expose unrelated settings, language, logout or federation controls.
             if target.path.contains("language") || target.path.contains("logout") || target.path.contains("federation") || (target.path.contains("social/") && target.path != "/social/link-existing") { continue }
-            guard ["/identity/login", "/login", "/login/verify", "/login/resend", "/login/mfa", "/social/link-existing", "/passkeys/register/finish"].contains(target.path) || target.path.hasPrefix("/auth/consent/") || target.path.hasPrefix("/auth/upstream/") else { continue }
+            guard ["/identity/login", "/login", "/login/verify", "/login/resend", "/login/mfa", "/social/link-existing", "/passkeys/register/finish"].contains(target.path) || target.path.hasPrefix("/auth/consent/") || target.path.hasPrefix("/auth/upstream/") || isDisplayNameStep(target) else { continue }
             let method = try form.attr("method").uppercased()
             guard method == "POST" else { continue }
             var hidden: [String: String] = [:]

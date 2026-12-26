@@ -371,6 +371,27 @@ final class HomeModel {
             return (key, item)
         }
     }
+    /// The server orders folders by a random ID; people look for them by name.
+    nonisolated static func libraryFolders(_ folders: [NodeJSON]) -> [NodeJSON] {
+        folders.sorted { $0["name"].text.localizedStandardCompare($1["name"].text) == .orderedAscending }
+    }
+    /// An unnamed conversation is titled with the cut start of its first message. Show that message once, whole.
+    nonisolated static func libraryHeading(title: String, excerpt: String) -> (title: String, excerpt: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines), excerpt = excerpt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty || excerpt.hasPrefix(title) ? (excerpt, "") : (title, excerpt)
+    }
+    /// Copy keys for an empty list. While older conversations remain unread, it never claims there is nothing.
+    nonisolated static func libraryEmpty(filter: String, searching: Bool, hasMore: Bool) -> (title: String, detail: String) {
+        if hasMore { return ("Nothing in your recent conversations", "Older conversations have not been checked yet.") }
+        if searching { return ("No matching resources", "Try another keyword or switch to All.") }
+        switch filter {
+        case "generated": return ("No generated files yet", "Files the AI makes for you appear here.")
+        case "uploads": return ("No attachments yet", "Files you send in a conversation appear here.")
+        case "saved": return ("Nothing saved yet", "Tap the bookmark on a resource to keep it here.")
+        case let key where key.count == 32: return ("This folder is empty", "Use the folder button on a resource to move it here.")
+        default: return ("A place for your materials and results", "Find generated files and sent attachments here, then return to their conversation.")
+        }
+    }
     /// A file's row identity includes the turn, list kind, position and name.
     nonisolated static func libraryFileKeys(turn: String, kind: String, files: [NodeJSON]) -> [(key: String, index: Int, name: String)] {
         files.enumerated().map { index, file in ([turn, kind, String(index), file.text].joined(separator: "|"), index, file.text) }
@@ -675,6 +696,8 @@ final class HomeModel {
     var mainAICapabilitiesError: String?
     var mainAICapabilitiesBusy = false
     var ideasNotice: String?
+    /// Idea whose goal the Goals page shows as soon as it appears.
+    var goalToOpen: UUID?
     var canEditIdeas: Bool { alive && ideasReady && !ideasBusy && ideasError == nil }
     var profileName = ""
     var number = ""
@@ -998,9 +1021,13 @@ final class HomeModel {
             return total
         }
         if people > 0 { return .count(people) }
-        if roomInvitations.contains(where: { $0.direct == direct }) ||
-            (direct ? friendCandidates.contains { $0.status == "incoming" } : !workspaceInvitations.isEmpty) { return .alert }
+        if hasInvitation(direct: direct) { return .alert }
         return joined.contains { $0.badge != .none } ? .quiet : .none
+    }
+    /// Someone is waiting for an answer: a channel or workspace invitation, or a friend request.
+    func hasInvitation(direct: Bool) -> Bool {
+        roomInvitations.contains { $0.direct == direct } ||
+            (direct ? friendCandidates.contains { $0.status == "incoming" } : !workspaceInvitations.isEmpty)
     }
     /// One sidebar/directory entry per immutable peer identity; originals remain in rooms.
     var conversationRooms: [HomeRoom] {
@@ -1385,10 +1412,11 @@ final class HomeModel {
         await prepareConversationIntent(starter.prompt(language))
     }
     /// Entry points prepare an editable draft; only Send may execute a conversation.
-    func prepareConversationIntent(_ prompt: String) async -> Bool {
+    /// With `thread`, the draft goes to that conversation when it still opens.
+    func prepareConversationIntent(_ prompt: String, thread: String? = nil) async -> Bool {
         guard alive, !busy, !sendingBatch, !attachmentBusy,
               !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        await openAI()
+        await openAI(thread?.nonempty)
         guard alive, selectedTab == "Main chat", selectedRoom == nil else { return false }
         writeDraft(draft.isEmpty ? prompt : draft + "\n\n" + prompt)
         return true
@@ -2508,3 +2536,4 @@ final class HomeModel {
     }
     private func report(_ error:Error) { if alive && !Task.isCancelled { self.error = describe(error) } }
 }
+extension NodeJSON { var libraryFolderID: String { self["id"].text } }

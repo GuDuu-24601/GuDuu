@@ -11,7 +11,7 @@
   <img alt="GuDuu, 내 서버에서 실행되는 개인 AI" src="docs/assets/banner-light.png" width="760">
 </picture>
 
-![상태: 개발자 사용 가능](https://img.shields.io/badge/%EC%83%81%ED%83%9C-%EA%B0%9C%EB%B0%9C%EC%9E%90%20%EC%82%AC%EC%9A%A9%20%EA%B0%80%EB%8A%A5-7EDC9A?labelColor=2B2F36)
+![상태: 공개 베타](https://img.shields.io/badge/%EC%83%81%ED%83%9C-%EA%B3%B5%EA%B0%9C%20%EB%B2%A0%ED%83%80-7EDC9A?labelColor=2B2F36)
 [![macOS: 오픈 소스](https://img.shields.io/badge/macOS-%EC%98%A4%ED%94%88%20%EC%86%8C%EC%8A%A4-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#로드맵)
 [![iOS: 오픈 소스](https://img.shields.io/badge/iOS-%EC%98%A4%ED%94%88%20%EC%86%8C%EC%8A%A4-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#로드맵)
 [![Windows: 2027년 1월](https://img.shields.io/badge/Windows-2027%EB%85%84%201%EC%9B%94-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#로드맵)
@@ -37,8 +37,8 @@ GuDuu는 이루고 싶은 일을 함께 챙기는 개인 AI입니다. 대화를 
 이 저장소는 오픈 소스 **개인용 에디션**입니다. 직접 실행할 수 있는 서버와
 Mac, iPhone, iPad 앱이 들어 있습니다. Windows와 Android 앱은 2027년 1월 중순에 공개할 예정입니다.
 
-> **개발자 프리뷰.** 서버는 개발용으로 로컬에서 실행됩니다. 초기 단계의
-> [내 서버용 설치 프로그램](server/distro/private-node/README.md)도 있습니다. [현재 상태](#현재-상태)를 확인하세요.
+> **공개 베타.** [설치 프로그램](server/distro/private-node/README.md)으로 내 서버에서 GuDuu를 사용해 볼 수
+> 있습니다. 설치하려면 명령줄 사용 경험이 필요하고, 기능은 바뀔 수 있으니 백업해 두세요. [현재 상태](#현재-상태)를 확인하세요.
 
 ## 주요 기능
 
@@ -93,7 +93,7 @@ Mac, iPhone, iPad 앱이 들어 있습니다. Windows와 Android 앱은 2027년 
 | 내 모델 키를 쓰는 직접 호스팅용 개인 AI API | 설정 페이지 또는 API로 사용 가능, 앱 화면은 아직 없음 |
 | 소스에서 빌드하는 Mac, iPhone, iPad 앱 | 소스 코드 공개 |
 | 앱을 내 서버에 연결 | 사용 가능, 로그인 화면에서 선택 |
-| [내 서버용 설치 프로그램](server/distro/private-node/README.md) | 미리보기. Docker, Python 3.12, 로그인 코드를 보낼 이메일 계정 필요 |
+| [내 서버용 설치 프로그램](server/distro/private-node/README.md) | 공개 베타. Docker, Python 3.12, 로그인 코드를 보낼 이메일 계정 필요 |
 | 명령어 한 줄 설치 | 아직 지원하지 않음, 2027년 1월 예정 |
 
 ## 빠른 시작

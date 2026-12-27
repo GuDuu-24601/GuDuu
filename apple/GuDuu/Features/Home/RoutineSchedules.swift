@@ -76,7 +76,7 @@ struct RoutineScheduleSection: View {
     var body: some View {
         if model.routinesSupported {
             VStack(alignment: .leading, spacing: 12) {
-                Text(copy("Routines")).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Text(copy("Routines")).font(Duet.ui(17).weight(.semibold)).accessibilityAddTraits(.isHeader)
                 if let error = model.routineError { GuDuuNotice(copy(error)).accessibilityIdentifier("routine.error") }
                 let availability = model.routineState["value"]["availability"]
                 if !availability["state"].text.isEmpty, availability["state"].text != "available" {
@@ -86,7 +86,7 @@ struct RoutineScheduleSection: View {
                 if items.isEmpty, model.routineState != .null {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(copy("No routines yet. Ask Main AI, for example: every weekday at 8:00, write me one line of encouragement."))
-                            .font(.system(size: 14)).foregroundStyle(.secondary).accessibilityIdentifier("routine.empty")
+                            .font(Duet.ui(14)).foregroundStyle(.secondary).accessibilityIdentifier("routine.empty")
                         Button(copy("Ask Main AI")) { askMainAI(copy("I want to set up a routine. Ask me what it should do, on which days and at what time, then show me the card to confirm.")) }
                             .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("routine.create")
                     }.modifier(ScheduleCard())
@@ -120,19 +120,19 @@ struct RoutineScheduleSection: View {
         let identifier = routine["id"].text
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Label(routine["name"].text, systemImage: routine["page"].text.isEmpty ? "clock.arrow.circlepath" : "globe").font(.system(size: 16, weight: .medium)).lineLimit(2)
+                Label(routine["name"].text, systemImage: routine["page"].text.isEmpty ? "clock.arrow.circlepath" : "globe").font(Duet.ui(16).weight(.medium)).lineLimit(2)
                 Spacer(minLength: 8)
                 ScheduleBadge(text: copy(enabled ? "Enabled" : "ScheduleCenter.Paused"), on: enabled)
             }
             Text([Self.days(schedule["weekdays"].items.map { Int($0.number) }, language: language), clock].joined(separator: " · ") + (away ? " · " + RadioSchedule.zoneName(zone, language: language) : ""))
-                .font(.system(size: 15))
-            Text(routine["instruction"].text).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(3)
+                .font(Duet.ui(15))
+            Text(routine["instruction"].text).font(Duet.ui(14)).foregroundStyle(.secondary).lineLimit(3)
             if !routine["page"].text.isEmpty {
-                Text(routine["page"].text).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).accessibilityIdentifier("routine.page." + identifier)
+                Text(routine["page"].text).font(Duet.ui(13)).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled).accessibilityIdentifier("routine.page." + identifier)
             }
             if enabled, routine["next_run_at"].number > 0 {
                 Text(copy(away ? "Next, in your time" : "ScheduleCenter.Next") + " · " + Self.date(routine["next_run_at"].number, timezone: TimeZone.current.identifier, language: language))
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .font(Duet.ui(13)).foregroundStyle(.secondary)
             }
             if !routine["runs"].items.isEmpty { runs(routine) }
             HStack(spacing: 10) {
@@ -156,10 +156,10 @@ struct RoutineScheduleSection: View {
                 let open = expanded == run["id"].text
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Self.date(run["created"].number, timezone: TimeZone.current.identifier, language: language) + " · " + copy(Self.status(run)))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(Duet.ui(12)).foregroundStyle(.secondary)
                     if !run["output"].text.isEmpty {
                         Button { expanded = open ? nil : run["id"].text } label: {
-                            Text(run["output"].text).font(.system(size: 13)).lineLimit(open ? nil : 2)
+                            Text(run["output"].text).font(Duet.ui(13)).lineLimit(open ? nil : 2)
                                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }

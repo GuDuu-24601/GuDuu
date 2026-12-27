@@ -122,7 +122,7 @@ struct GuDuuSegmented<Value: Hashable>: View {
                     withAnimation(Dawn.active ? Dawn.swap : .easeOut(duration: 0.16)) { selection = option.value }
                 } label: {
                     Text(option.label)
-                        .font(.system(size: 12, weight: selected ? .medium : .regular))
+                        .font(.system(size: Duet.desk ? 16 : 12, weight: selected ? .medium : .regular))
                         .foregroundStyle(selected ? (Dawn.active ? TerminalTheme.buttonInk : TerminalTheme.accent) : TerminalTheme.secondary)
                         .lineLimit(1).minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)

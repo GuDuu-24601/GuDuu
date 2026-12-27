@@ -125,27 +125,29 @@ Every check should show `pass`. A check that fails says what to do (`remedy`).
 2. Tap **Your own server**. The **Server address** field appears below it: enter your
    domain and tap **Connect**.
 
-   ![Choose server](images/01-choose-server.png)
+   ![Choose server](images/en/01-choose-server.png)
 
    If a newly pointed domain cannot be reached, wait a minute and tap **Connect** again.
 3. The App shows your server and confirms its certificate. Tap **Use this server**.
 
-   ![Server found](images/02-server-found.png)
+   ![Server found](images/en/02-server-found.png)
 
 4. Enter your email under **Email / GuDuu number** and continue. A 6-digit code arrives
    from the mail account you set in step 4 (check spam too). Enter it and tap
    **Verify and continue**. A new account can choose a display name here, or tap **Skip**.
    Then tap **Agree and sign in**.
 
-   ![Sign-in code](images/03-email-code.png)
+   ![Sign-in code](images/en/03-email-code.png)
 
 ## 8. Become the administrator
 
 Right after the first sign-in the App opens **Server settings** and asks for the
-**Setup code** from step 5. Enter it and tap **Confirm**. Your account becomes the
-server's administrator; other accounts never see these settings.
+**Setup code** from step 5. On the Mac this is a page of **Settings** in the same window; on
+iPhone and iPad it opens over the chat. Enter the code and tap **Confirm**. Your account
+becomes the server's administrator; other accounts never see these settings. With **Later**
+you can come back to it from **Settings**.
 
-![Setup code](images/04-setup-code.png)
+![Setup code](images/en/04-setup-code.png)
 
 If the code expired (30 minutes) or was lost, print a new one on the server:
 
@@ -168,25 +170,26 @@ Under **Model provider** choose one:
 Tap **Save**. The key is stored on your server and is never shown again; leave the field
 empty later to keep it.
 
-![Model provider](images/05-model-provider.png)
+![Model provider](images/en/05-model-provider.png)
 
 **Chat with other servers** is off by default, so only accounts on your server can chat
 with each other. You can change it here later.
 
 ## 10. Talk to Main AI
 
-Close the settings. After a short tour, send Main AI a message. The first time, the App
+Tap **Finish**. After a short tour, send Main AI a message. The first time, the App
 explains how Main AI uses your data: messages go to the model you chose and are handled
 under its provider's rules. Tap **Agree and continue**. Main AI then answers with that model.
 
-![Main AI reply](images/06-main-ai.png)
+![Main AI reply](images/en/06-main-ai.png)
 
 ## Later
 
-- **Server settings** stays in the App's Settings for the administrator; it shows whether
+- **Server settings** stays in the App's **Settings** for the administrator. On the Mac, click
+  the gear beside your name at the bottom left, then **Server settings**. It shows whether
   everything is working and lets you change the model or chat with other servers.
 
-  ![Server settings](images/07-server-settings.png)
+  ![Server settings](images/en/07-server-settings.png)
 
 - **New members** open the App, choose your server and sign in with their email. Each
   account gets a GuDuu number.

@@ -24,6 +24,8 @@ struct PersonalIdeasPane: View {
     @State private var deletingGoalIdea: HomeIdea?
     @State private var stage = "inbox"
     @State private var showAllStarters = false
+    /// The Mac shows the list and the chosen idea side by side; elsewhere the idea opens in a sheet.
+    @State private var split = Duet.desk
     @State private var chatUnavailable = false
     /// Runs once the detail sheet is gone, so its actions open on the page itself.
     @State private var afterDetail: (() -> Void)?
@@ -33,9 +35,11 @@ struct PersonalIdeasPane: View {
     private var failed: Bool { !model.ideasReady && model.ideas.isEmpty && model.ideasError != nil }
     var body: some View {
         let matches = HomeIdea.matching(model.ideas, stage: stage, query: search)
+        let shown = matches.first { $0.id == selectedIdea?.id } ?? matches.first
         return GeometryReader { geometry in
+            HStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: split ? 16 : 26) {
                     if !model.ideas.isEmpty || !search.isEmpty { searchField }
                     if !searching {
                         GuDuuSegmented(AuthCopy.interface("IdeaViews.Ideas", language: language), selection: $stage, options: [
@@ -46,22 +50,27 @@ struct PersonalIdeasPane: View {
                     if !matches.isEmpty {
                         LazyVStack(spacing: 0) {
                             ForEach(matches) { idea in
-                                ideaRow(idea)
-                                if idea.id != matches.last?.id { Divider().padding(.leading, 44).padding(.vertical, 14) }
+                                ideaRow(idea).modifier(DeskListRow(split: split, selected: split && idea.id == shown?.id))
+                                if !split, idea.id != matches.last?.id { Divider().padding(.leading, 44).padding(.vertical, 14) }
                             }
                         }
                     } else if waiting {
                         TerminalLoading(AuthCopy.interface("Syncing ideas…", language: language))
                     } else if !failed { emptyState }
                     if stage == "inbox" && !searching && !waiting { starters }
-                }.frame(maxWidth: 900, alignment: .leading).padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                    .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+                }.frame(maxWidth: 900, alignment: .leading).padding(.horizontal, split ? 14 : geometry.size.width < 500 ? 18 : 28)
+                    .padding(.top, split ? 10 : pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+            }.frame(width: split ? Duet.listWidth : nil)
+            if split { splitDetail(shown, in: matches).padding(.leading, 1) }
             }
                 .background(TerminalTheme.background)
+        }.onGeometryChange(for: Bool.self) { Duet.desk && $0.size.width >= 980 } action: { wide in
+            if !wide { selectedIdea = nil }
+            split = wide
         }.foregroundStyle(TerminalTheme.ink)
             .pageOptions { options }
             .task { await model.refreshIdeas(force: false) }
-            .sheet(item: $selectedIdea, onDismiss: { let action = afterDetail; afterDetail = nil; action?() }) { detail($0) }
+            .sheet(item: split ? .constant(nil) : $selectedIdea, onDismiss: { let action = afterDetail; afterDetail = nil; action?() }) { detail($0) }
             .sheet(item: $editingIdea) { idea in
                 IdeaTextEditor(model: model, idea: idea, language: language) { editingIdea = nil }
             }
@@ -89,7 +98,7 @@ struct PersonalIdeasPane: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(AuthCopy.interface("Search saved ideas", language: language), text: $search).font(.system(size: 14))
+            TextField(AuthCopy.interface("Search saved ideas", language: language), text: $search).font(Duet.ui(14))
                 .accessibilityIdentifier("ideas.search")
             if !search.isEmpty {
                 Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
@@ -122,8 +131,8 @@ struct PersonalIdeasPane: View {
     private func emptyMessage(_ symbol: String, _ title: String, _ detail: String) -> some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 28, weight: .light)).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(title).font(.system(size: 16, weight: .semibold))
-            Text(detail).font(.system(size: 14)).foregroundStyle(.secondary)
+            Text(title).font(Duet.ui(16).weight(.semibold))
+            Text(detail).font(Duet.ui(14)).foregroundStyle(.secondary)
         }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 12)
     }
     @ViewBuilder private var syncStatus: some View {
@@ -141,17 +150,19 @@ struct PersonalIdeasPane: View {
                         .frame(width: 32, height: 28)
                     VStack(alignment: .leading, spacing: 6) {
                         let presentation = idea.listPresentation
-                        Text(presentation.title).font(.system(size: 17, weight: .medium)).lineLimit(2)
+                        Text(presentation.title).font(Duet.ui(17).weight(.medium)).lineLimit(split ? 1 : 2)
                         if !presentation.summary.isEmpty {
-                            Text(presentation.summary).font(.system(size: 14)).foregroundStyle(.secondary).lineSpacing(3).lineLimit(2)
+                            Text(presentation.summary).font(Duet.ui(14)).foregroundStyle(.secondary).lineSpacing(3).lineLimit(split ? 1 : 2)
                         }
-                        Text(details(idea, showStage: searching)).font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(details(idea, showStage: searching)).font(Duet.ui(12)).foregroundStyle(.secondary)
                     }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("ideas.row")
+            if !split {
             GuDuuMenu { ideaActions(idea) { $0() } } label: { Image(systemName: "ellipsis").frame(width: 44, height: 36).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .accessibilityLabel(AuthCopy.interface("Idea options", language: language)).accessibilityIdentifier("ideas.row.options")
+            }
         }.guduuContextMenu { ideaActions(idea) { $0() } }
     }
     /// When it was saved, plus what the reader cannot see otherwise: its list, goal progress or a pending sync.
@@ -200,8 +211,8 @@ struct PersonalIdeasPane: View {
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(details(idea, showStage: idea.goal == nil)).font(.system(size: 13)).foregroundStyle(.secondary)
-                    Text(idea.displayText).font(.system(size: 17)).lineSpacing(6).textSelection(.enabled)
+                    Text(details(idea, showStage: idea.goal == nil)).font(Duet.ui(13)).foregroundStyle(.secondary)
+                    Text(idea.displayText).font(Duet.ui(17)).lineSpacing(6).textSelection(.enabled)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
             }
                 .background(TerminalTheme.background).guduuSheetBar(AuthCopy.interface("My idea", language: language)) {
@@ -211,19 +222,48 @@ struct PersonalIdeasPane: View {
                     Button(AuthCopy.interface("IdeaViews.Done", language: language)) { selectedIdea = nil }.buttonStyle(GuDuuBarButtonStyle(role: .plain))
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    HStack(spacing: 12) {
-                        if idea.goal != nil {
-                            Button { leave { openGoal(idea) } } label: { Label(AuthCopy.interface("View goal", language: language), systemImage: "flag").frame(maxWidth: .infinity) }
-                                .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("idea.detail.goal")
-                        } else {
-                            Button { leave { turnIntoGoal(idea) } } label: { Label(AuthCopy.interface("Turn into a goal", language: language), systemImage: "flag").frame(maxWidth: .infinity) }
-                                .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("idea.detail.convert")
-                        }
-                        Button { leave { discuss(idea) } } label: { Label(AuthCopy.interface("FeedViews.Discuss", language: language), systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
-                            .buttonStyle(TerminalActionStyle(primary: true)).accessibilityLabel(AuthCopy.interface("Discuss with main AI", language: language)).accessibilityIdentifier("idea.detail.discuss")
-                    }.lineLimit(1).minimumScaleFactor(0.8).padding(20).background(TerminalTheme.background)
+                    detailActions(idea, run: leave).padding(20).background(TerminalTheme.background)
                 }
         }
+    }
+
+    private func detailActions(_ idea: HomeIdea, run: @escaping (@escaping () -> Void) -> Void) -> some View {
+        HStack(spacing: 12) {
+            if idea.goal != nil {
+                Button { run { openGoal(idea) } } label: { Label(AuthCopy.interface("View goal", language: language), systemImage: "flag").frame(maxWidth: .infinity) }
+                    .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("idea.detail.goal")
+            } else {
+                Button { run { turnIntoGoal(idea) } } label: { Label(AuthCopy.interface("Turn into a goal", language: language), systemImage: "flag").frame(maxWidth: .infinity) }
+                    .buttonStyle(TerminalActionStyle()).accessibilityIdentifier("idea.detail.convert")
+            }
+            Button { run { discuss(idea) } } label: { Label(AuthCopy.interface("FeedViews.Discuss", language: language), systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
+                .buttonStyle(TerminalActionStyle(primary: true)).accessibilityLabel(AuthCopy.interface("Discuss with main AI", language: language)).accessibilityIdentifier("idea.detail.discuss")
+        }.lineLimit(1).minimumScaleFactor(0.8)
+    }
+    @ViewBuilder private func splitDetail(_ idea: HomeIdea?, in list: [HomeIdea]) -> some View {
+        if let idea, let index = list.firstIndex(where: { $0.id == idea.id }) {
+            let text = idea.listPresentation
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(details(idea, showStage: idea.goal == nil)).font(Duet.ui(13)).foregroundStyle(.secondary)
+                    // A short first line is the idea's title; a single long paragraph reads as body text.
+                    if text.summary.isEmpty || !idea.displayText.contains("\n") {
+                        Text(idea.displayText).font(.system(size: 20)).lineSpacing(7).textSelection(.enabled)
+                    } else {
+                        Text(text.title).font(.title2.weight(.semibold)).textSelection(.enabled)
+                        Text(idea.displayText.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: true).last.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? "")
+                            .font(.system(size: 20)).lineSpacing(7).textSelection(.enabled)
+                    }
+                }.frame(maxWidth: 820, alignment: .leading).padding(.horizontal, 44).padding(.top, 26).padding(.bottom, 32).frame(maxWidth: .infinity)
+            }.id(idea.id)
+                .pageDetail {
+                    DeskPager(index: index, count: list.count) { selectedIdea = list[$0] } options: {
+                        GuDuuMenu { ideaActions(idea) { $0() } } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Idea options", language: language)).accessibilityIdentifier("idea.detail.options")
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) { DeskDetailBar { detailActions(idea) { $0() } } }
+        } else { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).pageDetail { EmptyView() } }
     }
 
     /// Prepares an editable chat draft; nothing is sent. Says so when the chat cannot take it now.
@@ -251,10 +291,10 @@ struct PersonalIdeasPane: View {
         ]
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(AuthCopy.interface("Starting points", language: language)).font(.system(size: 17, weight: .semibold))
+                Text(AuthCopy.interface("Starting points", language: language)).font(Duet.ui(17).weight(.semibold))
                 Spacer()
                 Button(showAllStarters ? AuthCopy.interface("Show less", language: language) : AuthCopy.interface("Show all", language: language)) { showAllStarters.toggle() }
-                    .buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
+                    .buttonStyle(.plain).font(Duet.ui(13)).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
             }
             ForEach(all.prefix(showAllStarters ? all.count : 3), id: \.icon) { starter($0.icon, $0.title, $0.subtitle, $0.prompt) }
         }.padding(.top, 8)
@@ -264,10 +304,10 @@ struct PersonalIdeasPane: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: icon).font(.system(size: 18)).foregroundStyle(.secondary).frame(width: 32, height: 24)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 16))
-                    Text(subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineSpacing(3)
+                    Text(title).font(Duet.ui(16))
+                    Text(subtitle).font(Duet.ui(13)).foregroundStyle(.secondary).lineSpacing(3)
                 }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.right").font(.system(size: 12)).foregroundStyle(.secondary).padding(.top, 6)
+                Image(systemName: "arrow.up.right").font(Duet.ui(12)).foregroundStyle(.secondary).padding(.top, 6)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain)
     }

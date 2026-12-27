@@ -30,6 +30,7 @@ struct PersonalFeedPane: View {
     @State private var showSharedConnectors = false
     @State private var openConnectorsAfterPreferences = false
     @State private var readingStory: Story?
+    @State private var playingStory: String?
     @State private var forwardingStory: Story?
     /// One help entry in the page's options explains the page, its order and its search.
     private var help: String {
@@ -87,9 +88,9 @@ struct PersonalFeedPane: View {
             ZStack(alignment: .bottom) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
+                        if Duet.desk { feedFilter }
                         RadioGenerationControls(model: model) { radioCard }
-                        GuDuuSegmented(AuthCopy.interface("Feed", language: language), selection: $filter, options: filters.indices.map { ($0, filters[$0]) })
-                            .accessibilityIdentifier("feed.filter")
+                        if !Duet.desk { feedFilter }
                         if let error = model.feedPreferencesError {
                             GuDuuNotice(AuthCopy.interface("Preferences have not synced: ", language: language) + error, boxed: true)
                         }
@@ -114,19 +115,19 @@ struct PersonalFeedPane: View {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array(visibleStories.enumerated()), id: \.element.id) { index, story in
                                     VStack(alignment: .leading, spacing: 0) {
-                                    storyRow(story)
+                                    storyRow(story, wide: Duet.desk && geometry.size.width >= 700)
                                         .task(id: story.id) {
                                             let upcoming = visibleStories.dropFirst(index + 1).prefix(4).map(\.value)
                                             await FeedImagePipeline.shared.prefetch(Array(upcoming))
                                         }
-                                    if story.id != visibleStories.last?.id { Divider().padding(.leading, 38).padding(.vertical, 24) }
+                                    if story.id != visibleStories.last?.id { Divider().padding(.leading, Duet.desk ? 0 : 38).padding(.vertical, 24) }
                                     }
                                 }
                             }
                         }
-                    }.frame(maxWidth: 1100, alignment: .leading)
+                    }.frame(maxWidth: Duet.pageWidth, alignment: .leading)
                         .padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                        .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+                        .padding(.top, Duet.desk ? 30 : pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { composerPreview }
                 if showRadioSettings {
@@ -178,6 +179,10 @@ struct PersonalFeedPane: View {
             } message: {
                 Text(AuthCopy.interface("The Feed service is not connected. Your text remains in the input field; nothing was sent or charged.", language: language))
             }
+    }
+    private var feedFilter: some View {
+        GuDuuSegmented(AuthCopy.interface("Feed", language: language), selection: $filter, options: filters.indices.map { ($0, filters[$0]) })
+            .accessibilityIdentifier("feed.filter")
     }
     /// Says why the list is empty, and offers the step that can change it.
     @ViewBuilder private var emptyState: some View {
@@ -279,13 +284,29 @@ struct PersonalFeedPane: View {
         guard time > 0 else { return AuthCopy.interface("Publication time unknown", language: language) }
         return Date(timeIntervalSince1970: time).formatted(.relative(presentation: .named).locale(Locale(identifier: language)))
     }
-    private func storyRow(_ story: Story) -> some View {
+    /// Mac: picture at the left, words and actions beside it. A playing video takes the whole width above its words.
+    private func storyRow(_ story: Story, wide: Bool) -> some View {
+        let video = FeedVideoReference.parse(story.value["url"].text)
+        let picture = wide && (video != nil || !FeedStoryImage.parse(story.value).isEmpty)
+        let open = playingStory == story.id
+        let layout = picture && !open ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+        return layout {
+            if picture {
+                Group {
+                    if let video { FeedVideoCard(video: video, onOpen: { model.learnFeed(story.value, action: "read") }, onPlaying: { playingStory = $0 ? story.id : nil }) }
+                    else { FeedStoryImages(item: story.value, tile: CGSize(width: 286, height: 169)) }
+                }.frame(maxWidth: open ? .infinity : 286)
+            }
+            storyText(story, symbol: !Duet.desk, media: !picture)
+        }
+    }
+    private func storyText(_ story: Story, symbol: Bool, media: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: story.symbol).font(.system(size: 14)).foregroundStyle(TerminalTheme.accent)
-                .frame(width: 28, height: 28).background(TerminalTheme.accent.opacity(0.06), in: Circle())
+            if symbol { Image(systemName: story.symbol).font(.system(size: 14)).foregroundStyle(TerminalTheme.accent)
+                .frame(width: 28, height: 28).background(TerminalTheme.accent.opacity(0.06), in: Circle()) }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(story.source + " · " + published(story)).font(.system(size: 12)).lineLimit(1)
+                    Text(story.source + " · " + published(story)).font(Duet.ui(12)).lineLimit(1)
                     Spacer()
                     GuDuuMenu {
                         Button(AuthCopy.interface("Not interested · Show less", language: language)) { model.learnFeed(story.value, action: "hide") }
@@ -294,12 +315,13 @@ struct PersonalFeedPane: View {
                     } label: { Image(systemName: "ellipsis").frame(width: 32, height: 32) }
                         .accessibilityLabel(AuthCopy.interface("Recommendation options", language: language))
                 }.foregroundStyle(.secondary)
-                if !story.value["author"].text.isEmpty { Text(story.value["author"].text).font(.system(size: 12)).foregroundStyle(.secondary) }
+                if !story.value["author"].text.isEmpty { Text(story.value["author"].text).font(Duet.ui(12)).foregroundStyle(.secondary) }
                 Text(story.title).font(.system(size: 20, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                if !story.summary.isEmpty { Text(story.summary).font(.system(size: 16)).foregroundStyle(TerminalTheme.ink.opacity(0.75)).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
-                if let video = FeedVideoReference.parse(story.value["url"].text) { FeedVideoCard(video: video, onOpen: { model.learnFeed(story.value, action: "read") }) }
+                if !story.summary.isEmpty { Text(story.summary).font(Duet.ui(16)).foregroundStyle(TerminalTheme.ink.opacity(0.75)).lineSpacing(3).lineLimit(Duet.desk ? 4 : nil).fixedSize(horizontal: false, vertical: true) }
+                if !media { EmptyView() }
+                else if let video = FeedVideoReference.parse(story.value["url"].text) { FeedVideoCard(video: video, onOpen: { model.learnFeed(story.value, action: "read") }) }
                 else { FeedStoryImages(item: story.value) }
-                if model.feedFromCache || story.value["stale"] == .bool(true) { Text(AuthCopy.interface("Cached · May not be current", language: language)).font(.system(size: 11)).foregroundStyle(.secondary) }
+                if model.feedFromCache || story.value["stale"] == .bool(true) { Text(AuthCopy.interface("Cached · May not be current", language: language)).font(Duet.ui(11)).foregroundStyle(.secondary) }
                 HStack(spacing: 18) {
                     Button { Task { await model.setFeedBookmark(story.value, saved: !model.feedIsSaved(story.value["url"].text)) } } label: {
                         Label(model.feedIsSaved(story.value["url"].text) ? AuthCopy.interface("Saved", language: language) : AuthCopy.interface("FeedViews.Save", language: language), systemImage: model.feedIsSaved(story.value["url"].text) ? "heart.fill" : "heart")
@@ -314,7 +336,7 @@ struct PersonalFeedPane: View {
                         Button { model.learnFeed(story.value, action: "read"); readingStory = story } label: { Label(AuthCopy.interface("View", language: language), systemImage: "doc.text.magnifyingglass") }
                         Button { forwardingStory = story } label: { Label(AuthCopy.interface("Forward", language: language), systemImage: "arrowshape.turn.up.right") }
                     }
-                }.font(.system(size: 12)).buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
+                }.font(Duet.ui(12)).buttonStyle(.plain).foregroundStyle(Duet.desk ? TerminalTheme.secondary : TerminalTheme.accent).frame(minHeight: 44)
             }
         }
     }
@@ -328,7 +350,7 @@ struct PersonalFeedPane: View {
                 }.buttonStyle(.plain).disabled(feedDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel(AuthCopy.interface("Search updates", language: language)).accessibilityIdentifier("feed.send")
             }.modifier(PersonalComposerSurface(focused: feedInputFocused))
-        }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 12).background(TerminalTheme.background)
+        }.frame(maxWidth: Duet.desk ? Duet.pageWidth : nil).padding(.horizontal, Duet.desk ? 28 : 20).padding(.top, 10).padding(.bottom, Duet.desk ? 18 : 12).frame(maxWidth: .infinity).background(TerminalTheme.background)
     }
     private var radioSettings: some View {
         ScrollView {

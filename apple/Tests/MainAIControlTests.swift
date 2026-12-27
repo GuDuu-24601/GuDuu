@@ -843,11 +843,106 @@ final class MainAIControlTests: XCTestCase {
     func testFriendInvitationKeepsItsWholeTextInEveryLink() throws {
         let invitation = FriendInvitation(number: "100 234&5", language: "en")
         XCTAssertEqual(invitation.text, "Join me on GuDuu: https://www.guduu.co/\nMy GuDuu number: 100 234&5")
-        let whatsApp = try XCTUnwrap(invitation.whatsApp.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
+        let whatsApp = try XCTUnwrap(invitation.url(.whatsApp).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
         XCTAssertEqual(whatsApp.host, "wa.me")
         XCTAssertEqual(whatsApp.queryItems, [URLQueryItem(name: "text", value: invitation.text)])
-        XCTAssertEqual(invitation.messages?.absoluteString.components(separatedBy: "&body=").last?.removingPercentEncoding, invitation.text)
+        XCTAssertEqual(invitation.url(.messages)?.absoluteString.components(separatedBy: "&body=").last?.removingPercentEncoding, invitation.text)
         XCTAssertFalse(FriendInvitation(number: "", language: "en").text.contains("number"))
+    }
+
+    func testInviteCampaignUsesOnlyThisServersLinkAndOnlyWhileItWorks() throws {
+        let origin = AuthConfiguration.production.origin
+        func value(_ changes: [String: NodeJSON] = [:]) -> NodeJSON {
+            .object(["state": .string("open"), "code": .string("ABCDEFGH"), "link": .string("https://app.guduu.co/i/ABCDEFGH"),
+                     "cards": .number(5), "cards_used": .number(5), "active": .number(1), "unlock_at": .number(3), "public_open": .bool(false),
+                     "rewards": .object(["friend": .number(1000), "card": .number(1000)]), "invited": .null, "next_opens": .null]
+                .merging(changes) { $1 })
+        }
+        let full = try InviteCampaign(value(), origin: origin)
+        XCTAssertFalse(full.usable)
+        XCTAssertNotNil(full.notice)
+        XCTAssertFalse(full.invited)
+        XCTAssertTrue(try InviteCampaign(value(["public_open": .bool(true)]), origin: origin).postable)
+        XCTAssertFalse(try InviteCampaign(value(["public_open": .bool(true), "state": .string("paused")]), origin: origin).postable)
+        XCTAssertFalse(try InviteCampaign(value(["cards_used": .number(0)]), origin: origin).postable)
+        let open = try InviteCampaign(value(["cards_used": .number(2)]), origin: origin)
+        XCTAssertEqual(open.placesLeft, 3)
+        XCTAssertNil(open.notice)
+        XCTAssertFalse(try InviteCampaign(value(["state": .string("paused"), "cards_used": .number(0)]), origin: origin).usable)
+        for link in ["https://evil.example/i/ABCDEFGH", "https://app.guduu.co/i/ABCDEFGJ", "http://app.guduu.co/i/ABCDEFGH"] {
+            XCTAssertThrowsError(try InviteCampaign(value(["link": .string(link)]), origin: origin))
+        }
+        XCTAssertThrowsError(try InviteCampaign(value(["state": .string("other")]), origin: origin))
+        XCTAssertEqual(InviteCampaign.code(" https://app.guduu.co/i/abcdefgh\n"), "ABCDEFGH")
+        XCTAssertNil(InviteCampaign.code("ABCDEFG0"))
+    }
+
+    func testInviteRewardsShowWhatArrivedAndWhenProStarts() {
+        func rewards(_ extra: [String: NodeJSON]) -> InviteRewards { InviteRewards(.object(extra)) }
+        // Servers without rewards, and wrong values, show nothing instead of failing the page.
+        XCTAssertFalse(rewards(["friend": .number(1000)]).visible)
+        XCTAssertFalse(rewards(["received_credits": .number(-5), "pro_months": .object(["saved": .number(-1), "running":
+            .object(["starts": .number(20), "ends": .number(10)])])]).visible)
+        XCTAssertTrue(rewards(["paid_out": .bool(true)]).visible)
+        let running = rewards(["received_credits": .number(3000), "pro_months": .object(["saved": .number(1), "running":
+            .object(["starts": .number(1_801_526_400), "ends": .number(1_803_945_600)])])])
+        XCTAssertEqual(running.credits, 3000)
+        XCTAssertEqual(running.running?.upperBound.timeIntervalSince1970, 1_803_945_600)
+        XCTAssertEqual(running.note(language: "en"), "The next one starts when this month ends.")
+        func waiting(_ renews: Bool) -> InviteRewards {
+            rewards(["pro_months": .object(["saved": .number(2), "partial_days": .number(12),
+                                            "plan": .object(["ends": .number(1_801_526_400), "renews": .bool(renews)])])])
+        }
+        XCTAssertEqual(waiting(true).partialDays, 12)
+        XCTAssertTrue(waiting(true).note(language: "en")?.contains("then renews") == true)
+        XCTAssertTrue(waiting(false).note(language: "en")?.contains("Then a Pro month starts") == true)
+        XCTAssertNil(rewards(["paid_out": .bool(true)]).note(language: "en"))
+        for language in ["zh-Hant", "en", "ja", "ko"] {
+            let post = FriendInvitation(number: "66688", language: language, link: "https://guduu.co/66688", paying: true).post
+            XCTAssertTrue(post.hasSuffix("https://guduu.co/66688"))
+            XCTAssertNotEqual(post, FriendInvitation(number: "66688", language: language, link: "https://guduu.co/66688").post)
+        }
+    }
+
+    func testEveryInvitePlaceOpensWithTheWholeTextFilledIn() throws {
+        let invitation = FriendInvitation(number: "66688", language: "zh-Hant", link: "https://guduu.co/66688")
+        func query(_ place: InvitePlace) throws -> [String: String] {
+            let parts = try XCTUnwrap(invitation.url(place).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }, place.name)
+            return Dictionary(uniqueKeysWithValues: (parts.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        }
+        XCTAssertEqual(try query(.line), ["text": invitation.text])
+        XCTAssertEqual(try query(.telegram), ["url": invitation.link, "text": "和我一起用 GuDuu\n我的 GuDuu 號: 66688"])
+        XCTAssertEqual(try query(.x), ["text": invitation.post])
+        XCTAssertEqual(try query(.threads), ["text": invitation.post])
+        XCTAssertEqual(try query(.facebook), ["u": invitation.link])
+        for language in ["zh-Hant", "en", "ja", "ko"] {
+            let post = FriendInvitation(number: "66688", language: language, link: invitation.link).post
+            XCTAssertTrue(post.hasSuffix(invitation.link))
+            // X allows 280, counts these scripts double and every link as 23.
+            XCTAssertLessThanOrEqual(post.dropLast(invitation.link.count).unicodeScalars.reduce(23) { $0 + ($1.value > 0x10FF ? 2 : 1) }, 280, language)
+        }
+        XCTAssertEqual(Set(InvitePlace.friends + InvitePlace.everyone), Set(InvitePlace.allCases))
+    }
+
+    func testInviteLinkEndsWithTheGuDuuNumber() throws {
+        func campaign(_ code: String, _ link: String, origin: URL = AuthConfiguration.production.origin) throws -> InviteCampaign {
+            try InviteCampaign(.object(["state": .string("open"), "code": .string(code), "link": .string(link),
+                                        "cards": .number(5), "cards_used": .number(0), "active": .number(0), "unlock_at": .number(3),
+                                        "public_open": .bool(false), "rewards": .object(["friend": .number(1000)])]), origin: origin)
+        }
+        for code in ["66688-K7Q2", "66688", "23456789"] {
+            XCTAssertEqual(try campaign(code, "https://guduu.co/" + code).link, "https://guduu.co/" + code)
+            XCTAssertEqual(try campaign(code, "https://app.guduu.co/i/" + code).link, "https://app.guduu.co/i/" + code)
+        }
+        for (code, link) in [("66688", "https://guduu.co/77788"), ("66688", "https://guduu.co.evil.example/66688"),
+                             ("66688", "http://guduu.co/66688"), ("ABCDEFGH", "https://guduu.co/ABCDEFGH")] {
+            XCTAssertThrowsError(try campaign(code, link), link)
+        }
+        // Another server's numbers are its own; guduu.co would lead to somebody else.
+        XCTAssertThrowsError(try campaign("66688", "https://guduu.co/66688", origin: XCTUnwrap(URL(string: "https://chat.example"))))
+        XCTAssertEqual(InviteCampaign.code("guduu.co/66688-k7q2 "), "66688-K7Q2")
+        XCTAssertEqual(InviteCampaign.code("https://guduu.co/66688/"), "66688")
+        for wrong in ["66688-", "66688-K7Q", "66688-K7Q0", "01234", "K7Q2-66688", ""] { XCTAssertNil(InviteCampaign.code(wrong), wrong) }
     }
 
     func testGoalRemindersOfferOnlyConversationsTheServerAccepts() {

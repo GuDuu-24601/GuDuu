@@ -93,6 +93,8 @@ struct PersonalGoalsPane: View {
     @State private var selectedTask: NodeJSON?
     @State private var deletingGoal: HomeIdea?
     @State private var showSettings = false
+    /// The Mac shows the list and the chosen goal side by side; elsewhere the details open in a sheet.
+    @State private var split = Duet.desk
     @State private var milestoneEditor: GoalMilestoneEditorDraft?
     @State private var stepToConfirm: (idea: HomeIdea, step: HomeGoalMilestone)?
     @State private var stepToReopen: (idea: HomeIdea, step: HomeGoalMilestone)?
@@ -150,8 +152,9 @@ struct PersonalGoalsPane: View {
     }
     var body: some View {
         GeometryReader { geometry in
+            HStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: split ? 16 : 26) {
                     if hasAny || !search.isEmpty { searchField }
                     if query.isEmpty {
                         GuDuuSegmented(AuthCopy.interface("GoalViews.Goals", language: language), selection: $completedList, options: [
@@ -166,15 +169,20 @@ struct PersonalGoalsPane: View {
                     goalList
                     if !completedList && query.isEmpty && !waiting { createGoalSection }
                 }.frame(maxWidth: 900, alignment: .leading)
-                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+                    .padding(.horizontal, split ? 14 : geometry.size.width < 500 ? 18 : 28).padding(.top, split ? 10 : pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+            }.frame(width: split ? Duet.listWidth : nil)
+            if split { splitDetail.padding(.leading, 1) }
             }
+        }.onGeometryChange(for: Bool.self) { Duet.desk && $0.size.width >= 980 } action: { wide in
+            if !wide { selectedGoal = nil; selectedTask = nil }
+            split = wide
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink)
             .onAppear { openRequestedGoal() }
             .task { await model.refreshIdeas(force: false); openRequestedGoal(); model.goalToOpen = nil }
             .pageOptions { options }
             .sheet(isPresented: $showSettings) { settings }
-            .sheet(item: $selectedGoal, onDismiss: runAfterSheet) { detail($0) }
-            .sheet(isPresented: Binding(get: { selectedTask != nil }, set: { if !$0 { selectedTask = nil } }), onDismiss: runAfterSheet) {
+            .sheet(item: split ? .constant(nil) : $selectedGoal, onDismiss: runAfterSheet) { detail($0) }
+            .sheet(isPresented: Binding(get: { !split && selectedTask != nil }, set: { if !$0 { selectedTask = nil } }), onDismiss: runAfterSheet) {
                 NavigationStack {
                     ScrollView { if let item = selectedTask { taskDetail(item).padding(24) } }
                         .background(TerminalTheme.background)
@@ -190,6 +198,54 @@ struct PersonalGoalsPane: View {
             .guduuDialog(AuthCopy.interface("Action unconfirmed. State was refreshed without repeating the operation.", language: language), isPresented: $rowActionFailed) {
                 Button(AuthCopy.interface("OK", language: language)) { rowActionFailed = false }
             }
+    }
+    // MARK: Mac list and detail
+
+    private struct Entry: Identifiable { let id: String; var idea: HomeIdea?; var task: NodeJSON? }
+    /// Everything in the list on the left, in its order.
+    private var entries: [Entry] {
+        shownGoals(completedList).map { Entry(id: $0.id.uuidString, idea: $0) }
+            + Self.keyedTasks(shownTasks(completedList)).map { Entry(id: $0.key, task: $0.item) }
+    }
+    private var shownEntry: Entry? {
+        let all = entries
+        if let selectedGoal, let match = all.first(where: { $0.idea?.id == selectedGoal.id }) { return match }
+        if let selectedTask, let match = all.first(where: { $0.task != nil && $0.task == selectedTask }) { return match }
+        return all.first
+    }
+    private func select(_ entry: Entry) { selectedGoal = entry.idea; selectedTask = entry.task }
+
+    @ViewBuilder private var splitDetail: some View {
+        let all = entries
+        if let entry = shownEntry, let index = all.firstIndex(where: { $0.id == entry.id }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if let idea = entry.idea { goalContent(idea) }
+                    else if let task = entry.task { taskDetail(task) }
+                }.frame(maxWidth: 820, alignment: .leading).padding(.horizontal, 44).padding(.top, 26).padding(.bottom, 32).frame(maxWidth: .infinity)
+            }.id(entry.id)
+                .pageDetail {
+                    DeskPager(index: index, count: all.count) { select(all[$0]) } options: {
+                        if let idea = entry.idea {
+                            GuDuuMenu { goalActions(idea) { $0() } } label: { Image(systemName: "ellipsis").frame(width: 40, height: 40).contentShape(Rectangle()) }
+                                .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Goal options", language: language)).accessibilityIdentifier("goal.detail.options")
+                        }
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if let idea = entry.idea {
+                        DeskDetailBar { discussButton(idea) { discuss(idea) } }
+                    }
+                }
+                .modifier(stepDialogs)
+        } else {
+            emptyMessage("checklist", completedList ? AuthCopy.interface("Completed goals will stay here.", language: language) : AuthCopy.interface("No incomplete goals.", language: language))
+                .frame(maxWidth: .infinity, maxHeight: .infinity).pageDetail { EmptyView() }
+        }
+    }
+    private func discussButton(_ idea: HomeIdea, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(AuthCopy.interface("GoalViews.Discuss", language: language), systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
+            .buttonStyle(TerminalActionStyle(primary: idea.goal?.awaitsConfirmation != true)).accessibilityIdentifier("goal.detail.discuss")
     }
     private func runAfterSheet() { let action = afterSheet; afterSheet = nil; action?() }
     private func openRequestedGoal() {
@@ -209,7 +265,7 @@ struct PersonalGoalsPane: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(AuthCopy.interface("Search goals", language: language), text: $search).font(.system(size: 14)).accessibilityIdentifier("goals.search")
+            TextField(AuthCopy.interface("Search goals", language: language), text: $search).font(Duet.ui(14)).accessibilityIdentifier("goals.search")
             if !search.isEmpty {
                 Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                     .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("IdeaViews.Clear search", language: language))
@@ -221,16 +277,16 @@ struct PersonalGoalsPane: View {
         if !planned.isEmpty || !rows.isEmpty {
             LazyVStack(spacing: 0) {
                 ForEach(planned) { idea in
-                    goalRow(idea)
-                    if idea.id != planned.last?.id || !rows.isEmpty { Divider().padding(.leading, 44).padding(.vertical, 14) }
+                    goalRow(idea).modifier(DeskListRow(split: split, selected: split && shownEntry?.idea?.id == idea.id))
+                    if !split, idea.id != planned.last?.id || !rows.isEmpty { Divider().padding(.leading, 44).padding(.vertical, 14) }
                 }
                 // Key rows by their room/task, not position, so a reordered overview never
                 // reuses another goal's row state.
                 ForEach(rows, id: \.key) { row in
-                    Button { selectedTask = row.item } label: {
+                    Button { selectedGoal = nil; selectedTask = row.item } label: {
                         rowBody(symbol: Self.category(row.item) == "done" ? "checkmark.circle.fill" : "person.2", title: title(row.item), status: status(row.item), next: nil)
-                    }.buttonStyle(.plain)
-                    if row.key != rows.last?.key { Divider().padding(.leading, 44).padding(.vertical, 14) }
+                    }.buttonStyle(.plain).modifier(DeskListRow(split: split, selected: split && shownEntry?.id == row.key))
+                    if !split, row.key != rows.last?.key { Divider().padding(.leading, 44).padding(.vertical, 14) }
                 }
             }
         } else if waiting {
@@ -246,7 +302,7 @@ struct PersonalGoalsPane: View {
     private func emptyMessage(_ symbol: String, _ title: String) -> some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 28, weight: .light)).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(title).font(.system(size: 16, weight: .semibold))
+            Text(title).font(Duet.ui(16).weight(.semibold))
         }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 28).padding(.horizontal, 12)
     }
     private func progress(_ goal: HomeIdeaGoal) -> String {
@@ -260,22 +316,24 @@ struct PersonalGoalsPane: View {
             else if goal.currentStatus != "completed", let step = goal.nextStep { AuthCopy.interface("Next step: ", language: language) + step.title }
             else { nil }
         return HStack(alignment: .top, spacing: 4) {
-            Button { selectedGoal = idea } label: {
+            Button { selectedTask = nil; selectedGoal = idea } label: {
                 rowBody(symbol: symbol, title: goal.title, status: GoalStatusText.label(goal, language: language) + progress(goal), next: next,
                         emphasis: blocked ? TerminalTheme.error : goal.needsUser || goal.awaitsConfirmation ? TerminalTheme.accent : nil)
             }.buttonStyle(.plain).accessibilityIdentifier("goals.row")
+            if !split {
             GuDuuMenu { goalActions(idea) { $0() } } label: { Image(systemName: "ellipsis").frame(width: 44, height: 36).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .accessibilityLabel(AuthCopy.interface("Goal options", language: language)).accessibilityIdentifier("goals.row.options")
+            }
         }.guduuContextMenu { goalActions(idea) { $0() } }
     }
     private func rowBody(symbol: String, title: String, status: String, next: String?, emphasis: Color? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(emphasis ?? TerminalTheme.accent).frame(width: 32, height: 28)
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.system(size: 17, weight: .medium)).lineLimit(2)
-                Text(status).font(.system(size: 13)).foregroundStyle(emphasis ?? .secondary)
-                if let next { Text(next).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(2) }
+                Text(title).font(Duet.ui(17).weight(.medium)).lineLimit(split ? 1 : 2)
+                Text(status).font(Duet.ui(13)).foregroundStyle(emphasis ?? .secondary)
+                if let next { Text(next).font(Duet.ui(14)).foregroundStyle(.secondary).lineLimit(split ? 1 : 2) }
             }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }.contentShape(Rectangle())
     }
@@ -308,17 +366,17 @@ struct PersonalGoalsPane: View {
     private var createGoalSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(AuthCopy.interface("Create a goal in chat", language: language)).font(.system(size: 17, weight: .semibold))
+                Text(AuthCopy.interface("Create a goal in chat", language: language)).font(Duet.ui(17).weight(.semibold))
                 Spacer()
                 Button(showAllStarters ? AuthCopy.interface("Show less", language: language) : AuthCopy.interface("Show all", language: language)) { showAllStarters.toggle() }
-                    .buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
+                    .buttonStyle(.plain).font(Duet.ui(13)).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
             }
             ForEach(GoalConversationStarter.allCases.prefix(showAllStarters ? GoalConversationStarter.allCases.count : 3)) { starter in
                 Button { start(starter) } label: {
                     HStack(spacing: 12) {
                         Image(systemName: starter.symbol).font(.system(size: 18)).foregroundStyle(.secondary).frame(width: 32)
-                        Text(starter.title(language)).font(.system(size: 16)).frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "arrow.up.right").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(starter.title(language)).font(Duet.ui(16)).frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "arrow.up.right").font(Duet.ui(12)).foregroundStyle(.secondary)
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
@@ -343,27 +401,7 @@ struct PersonalGoalsPane: View {
         let leave: (@escaping () -> Void) -> Void = { action in afterSheet = action; selectedGoal = nil }
         return NavigationStack {
             ScrollView {
-                if let goal = idea.goal {
-                    VStack(alignment: .leading, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(goal.title).font(.title2.weight(.semibold))
-                            Text(GoalStatusText.label(goal, language: language) + progress(goal)).font(.subheadline)
-                                .foregroundStyle(goal.currentStatus == "blocked" ? AnyShapeStyle(TerminalTheme.error) : AnyShapeStyle(.secondary))
-                        }
-                        if goal.currentStatus != "completed", let blocker = goal.blocker?.nonempty {
-                            Label(GoalStatusText.blocker(blocker, language: language), systemImage: "exclamationmark.circle").font(.system(size: 15)).foregroundStyle(TerminalTheme.error)
-                        }
-                        if let criteria = goal.completionCriteria?.nonempty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(AuthCopy.interface("Completion criteria", language: language)).font(.system(size: 13)).foregroundStyle(.secondary)
-                                Text(criteria).textSelection(.enabled)
-                            }
-                        }
-                        milestoneList(idea)
-                        GoalActionControls(model: model, idea: idea, showsUserSteps: false)
-                        GuDuuDisclosure(AuthCopy.interface("Original idea", language: language)) { Text(idea.displayText).textSelection(.enabled).padding(.top, 12) }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
-                }
+                goalContent(idea).padding(24)
             }.background(TerminalTheme.background)
                 .guduuSheetBar(AuthCopy.interface("Goal details", language: language)) {
                     GuDuuMenu { goalActions(idea, detail: true, run: leave) } label: { Image(systemName: "ellipsis").frame(width: 44, height: 32).contentShape(Rectangle()) }
@@ -372,34 +410,38 @@ struct PersonalGoalsPane: View {
                     Button(AuthCopy.interface("GoalViews.Done", language: language)) { selectedGoal = nil }.buttonStyle(GuDuuBarButtonStyle(role: .plain))
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    Button { leave { discuss(idea) } } label: { Label(AuthCopy.interface("GoalViews.Discuss", language: language), systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
-                        .buttonStyle(TerminalActionStyle(primary: idea.goal?.awaitsConfirmation != true)).padding(20).background(TerminalTheme.background).accessibilityIdentifier("goal.detail.discuss")
+                    discussButton(idea) { leave { discuss(idea) } }.padding(20).background(TerminalTheme.background)
                 }
-                .sheet(item: $milestoneEditor) { editor in GoalMilestoneEditor(model: model, draft: editor, language: language) }
-                .guduuDialog(AuthCopy.interface("Does this step meet its completion criteria?", language: language),
-                             isPresented: Binding(get: { stepToConfirm != nil }, set: { if !$0 { stepToConfirm = nil } }), titleVisibility: .visible) {
-                    if let pending = stepToConfirm {
-                        Button(AuthCopy.interface("Confirm completion", language: language)) {
-                            stepToConfirm = nil
-                            changeStep { try await model.confirmManualGoalStep(pending.idea, step: pending.step) }
-                        }
-                    }
-                    Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { stepToConfirm = nil }
-                } message: { Text(stepToConfirm?.step.criteria ?? stepToConfirm?.step.title ?? "") }
-                .guduuDialog(AuthCopy.interface("Reopen this step?", language: language),
-                             isPresented: Binding(get: { stepToReopen != nil }, set: { if !$0 { stepToReopen = nil } }), titleVisibility: .visible) {
-                    if let pending = stepToReopen {
-                        Button(AuthCopy.interface("Reopen step", language: language)) {
-                            stepToReopen = nil
-                            changeStep { try await model.reopenManualGoalStep(pending.idea, step: pending.step) }
-                        }
-                    }
-                    Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { stepToReopen = nil }
-                } message: { Text(AuthCopy.interface("The step goes back to unfinished. A completed goal returns to in progress.", language: language)) }
-                .guduuDialog(AuthCopy.interface("Action unconfirmed. State was refreshed without repeating the operation.", language: language), isPresented: $stepConfirmFailed) {
-                    Button(AuthCopy.interface("OK", language: language)) { stepConfirmFailed = false }
-                }
+                .modifier(stepDialogs)
         }
+    }
+    @ViewBuilder private func goalContent(_ idea: HomeIdea) -> some View {
+        if let goal = idea.goal {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(goal.title).font(.title2.weight(.semibold))
+                    Text(GoalStatusText.label(goal, language: language) + progress(goal)).font(.subheadline)
+                        .foregroundStyle(goal.currentStatus == "blocked" ? AnyShapeStyle(TerminalTheme.error) : AnyShapeStyle(.secondary))
+                }
+                if goal.currentStatus != "completed", let blocker = goal.blocker?.nonempty {
+                    Label(GoalStatusText.blocker(blocker, language: language), systemImage: "exclamationmark.circle").font(Duet.ui(15)).foregroundStyle(TerminalTheme.error)
+                }
+                if let criteria = goal.completionCriteria?.nonempty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(AuthCopy.interface("Completion criteria", language: language)).font(Duet.ui(13)).foregroundStyle(.secondary)
+                        Text(criteria).textSelection(.enabled)
+                    }
+                }
+                milestoneList(idea)
+                GoalActionControls(model: model, idea: idea, showsUserSteps: false)
+                GuDuuDisclosure(AuthCopy.interface("Original idea", language: language)) { Text(idea.displayText).textSelection(.enabled).padding(.top, 12) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    /// Step editing and confirmation, for the sheet and for the Mac's detail column.
+    private var stepDialogs: some ViewModifier {
+        StepDialogs(model: model, language: language, editor: $milestoneEditor, confirm: $stepToConfirm, reopen: $stepToReopen,
+                    failed: $stepConfirmFailed, change: changeStep)
     }
     private func changeStep(_ action: @escaping @MainActor () async throws -> Void) {
         Task { do { try await action(); stepConfirmFailed = false } catch { stepConfirmFailed = true } }
@@ -419,17 +461,17 @@ struct PersonalGoalsPane: View {
         let done = steps.filter(\.completed).count
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(AuthCopy.interface("Milestones", language: language)).font(.system(size: 14, weight: .medium))
+                Text(AuthCopy.interface("Milestones", language: language)).font(Duet.ui(14).weight(.medium))
                 Spacer()
-                Text("\(done) / \(steps.count)").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("\(done) / \(steps.count)").font(Duet.ui(12)).foregroundStyle(.secondary)
                 if idea.goal?.currentStatus != "completed" { Button { milestoneEditor = GoalMilestoneEditorDraft(idea: idea, milestone: HomeGoalMilestone(id: UUID(), title: "", completed: false), isNew: true) } label: {
-                    Label(AuthCopy.interface("GoalViews.Add", language: language), systemImage: "plus").font(.system(size: 13)).padding(.horizontal, 12).padding(.vertical, 8)
+                    Label(AuthCopy.interface("GoalViews.Add", language: language), systemImage: "plus").font(Duet.ui(13)).padding(.horizontal, 12).padding(.vertical, 8)
                         .background(TerminalTheme.accent.opacity(0.12), in: Capsule())
                 }.buttonStyle(.plain).disabled(!model.canEditIdeas || steps.count >= 50).accessibilityLabel(AuthCopy.interface("Add milestone", language: language)) }
             }
             if !steps.isEmpty {
                 let progressLabel = AuthCopy.interface("Milestone progress", language: language)
-                if Dawn.active {
+                if Duet.desk { EmptyView() } else if Dawn.active {
                     DawnRuler(fraction: Double(done) / Double(steps.count))
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(progressLabel)
@@ -439,7 +481,7 @@ struct PersonalGoalsPane: View {
                         .accessibilityLabel(progressLabel)
                 }
                 ForEach(steps) { step in
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: Duet.desk ? 4 : 10) {
                         // Completion is never a plain toggle: only a confirmable user-owned step opens
                         // the confirmation, AI-owned or blocked steps stay grey, done steps stay done.
                         // A wrongly reported step can be reopened, also only after a confirmation.
@@ -451,13 +493,13 @@ struct PersonalGoalsPane: View {
                             .disabled(!model.canEditIdeas || !(confirmable || reopenable) || model.controlBusy || model.ideasBusy)
                             .accessibilityLabel((step.completed ? (reopenable ? AuthCopy.interface("Reopen step", language: language) : AuthCopy.interface("Completed", language: language)) + ": " : AuthCopy.interface("Complete: ", language: language)) + step.title)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(step.title).font(.system(size: 15)).strikethrough(step.completed).foregroundStyle(step.completed ? TerminalTheme.ink.opacity(0.5) : TerminalTheme.ink)
+                            Text(step.title).font(Duet.ui(15)).strikethrough(step.completed).foregroundStyle(step.completed ? TerminalTheme.ink.opacity(0.5) : TerminalTheme.ink)
                             if let note = step.completed ? step.evidence?.nonempty : step.criteria?.nonempty {
-                                Text(note).font(.system(size: 13)).foregroundStyle(.secondary)
+                                Text(note).font(Duet.ui(13)).foregroundStyle(.secondary)
                             }
                             if !step.completed, let owner = step.owner?.nonempty {
                                 Text(owner == "user" ? AuthCopy.interface("inline.GoalWorkbench.Needs your action", language: language) : AuthCopy.interface("inline.GoalWorkbench.AI step", language: language))
-                                    .font(.system(size: 12)).foregroundStyle(confirmable ? AnyShapeStyle(TerminalTheme.accent) : AnyShapeStyle(.secondary))
+                                    .font(Duet.ui(12)).foregroundStyle(confirmable ? AnyShapeStyle(TerminalTheme.accent) : AnyShapeStyle(.secondary))
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
                         if !step.completed {
@@ -465,11 +507,17 @@ struct PersonalGoalsPane: View {
                             .buttonStyle(.plain).disabled(!model.canEditIdeas).accessibilityLabel(AuthCopy.interface("Edit milestone: ", language: language) + step.title)
                         }
                     }
+                    // A line joins the steps on the Mac, where they are not inside a card.
+                    .background(alignment: .topLeading) {
+                        if Duet.desk && step.id != steps.last?.id {
+                            Rectangle().fill(TerminalTheme.border).frame(width: 1.5).padding(.leading, 21).padding(.top, 36).padding(.bottom, -20)
+                        }
+                    }
                 }
             } else {
-                Text(AuthCopy.interface("Break your goal into small steps, one at a time.", language: language)).font(.system(size: 13)).foregroundStyle(.secondary)
+                Text(AuthCopy.interface("Break your goal into small steps, one at a time.", language: language)).font(Duet.ui(13)).foregroundStyle(.secondary)
             }
-        }.padding(16).dawnCard(legacyRadius: 14)
+        }.modifier(DeskOpenCard())
     }
     private func taskDetail(_ item: NodeJSON) -> some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -478,12 +526,12 @@ struct PersonalGoalsPane: View {
                 Text(status(item)).font(.subheadline).foregroundStyle(.secondary)
             }
             let detail = item["goal"].text.nonempty ?? item["excerpt"].text
-            if !detail.isEmpty { Text(detail).font(.system(size: 16)).lineSpacing(4).textSelection(.enabled) }
+            if !detail.isEmpty { Text(detail).font(Duet.ui(16)).lineSpacing(4).textSelection(.enabled) }
             if !item["room_id"].text.isEmpty {
                 GuDuuDisclosure(AuthCopy.interface("Task details", language: language)) {
                     LiveTaskStatusCard(model: model, room: item["room_id"].text)
                         .id("task-overview:" + item["room_id"].text).padding(.top, 10)
-                }.font(.system(size: 13)).tint(TerminalTheme.accent)
+                }.font(Duet.ui(13)).tint(TerminalTheme.accent)
             }
             ForEach(item["files"].items.map(\.text), id: \.self) { file in Label(file, systemImage: "doc").font(.footnote).textSelection(.enabled) }
             if let thread = item["thread"].text.nonempty {
@@ -492,5 +540,42 @@ struct PersonalGoalsPane: View {
                 Button(AuthCopy.interface("GoalViews.Open conversation", language: language)) { afterSheet = { model.openRoom(room.id) }; selectedTask = nil }.buttonStyle(TerminalActionStyle(primary: true))
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct StepDialogs: ViewModifier {
+    let model: HomeModel
+    let language: String
+    @Binding var editor: GoalMilestoneEditorDraft?
+    @Binding var confirm: (idea: HomeIdea, step: HomeGoalMilestone)?
+    @Binding var reopen: (idea: HomeIdea, step: HomeGoalMilestone)?
+    @Binding var failed: Bool
+    let change: (@escaping @MainActor () async throws -> Void) -> Void
+    func body(content: Content) -> some View {
+        content
+                .sheet(item: $editor) { draft in GoalMilestoneEditor(model: model, draft: draft, language: language) }
+                .guduuDialog(AuthCopy.interface("Does this step meet its completion criteria?", language: language),
+                             isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
+                    if let pending = confirm {
+                        Button(AuthCopy.interface("Confirm completion", language: language)) {
+                            confirm = nil
+                            change { try await model.confirmManualGoalStep(pending.idea, step: pending.step) }
+                        }
+                    }
+                    Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { confirm = nil }
+                } message: { Text(confirm?.step.criteria ?? confirm?.step.title ?? "") }
+                .guduuDialog(AuthCopy.interface("Reopen this step?", language: language),
+                             isPresented: Binding(get: { reopen != nil }, set: { if !$0 { reopen = nil } }), titleVisibility: .visible) {
+                    if let pending = reopen {
+                        Button(AuthCopy.interface("Reopen step", language: language)) {
+                            reopen = nil
+                            change { try await model.reopenManualGoalStep(pending.idea, step: pending.step) }
+                        }
+                    }
+                    Button(AuthCopy.interface("IdeaViews.Cancel", language: language), role: .cancel) { reopen = nil }
+                } message: { Text(AuthCopy.interface("The step goes back to unfinished. A completed goal returns to in progress.", language: language)) }
+                .guduuDialog(AuthCopy.interface("Action unconfirmed. State was refreshed without repeating the operation.", language: language), isPresented: $failed) {
+                    Button(AuthCopy.interface("OK", language: language)) { failed = false }
+                }
     }
 }

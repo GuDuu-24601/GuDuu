@@ -529,15 +529,15 @@ struct DesktopCLIWorkspaceView: View {
     /// Title bar: what is open and where, plus window-level actions.
     private func header(_ workspace: LocalTerminalWorkspace) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "apple.terminal").font(.system(size: 14)).foregroundStyle(TerminalTheme.accent).accessibilityHidden(true)
-            Text(t(workspace.isMac ? "mac_title" : "mobile_title")).font(.system(size: 14, weight: .semibold)).lineLimit(1).fixedSize()
+            Image(systemName: "apple.terminal").font(Duet.ui(14)).foregroundStyle(TerminalTheme.accent).accessibilityHidden(true)
+            Text(t(workspace.isMac ? "mac_title" : "mobile_title")).font(Duet.ui(14).weight(.semibold)).lineLimit(1).fixedSize()
             if workspace.isMac {
-                Text(workspace.directory).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary)
+                Text(workspace.directory).font(Duet.ui(13)).foregroundStyle(TerminalTheme.secondary)
                     .lineLimit(1).truncationMode(.head)
             }
             Spacer(minLength: 8)
             if !workspace.isMac && workspace.running {
-                Button(t("disconnect")) { workspace.disconnect() }.font(.system(size: 14))
+                Button(t("disconnect")) { workspace.disconnect() }.font(Duet.ui(14))
                     .buttonStyle(.plain).foregroundStyle(TerminalTheme.accent).frame(minHeight: 44)
                     .accessibilityIdentifier("cli.disconnect")
             }
@@ -552,12 +552,12 @@ struct DesktopCLIWorkspaceView: View {
         if !key.isEmpty {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if workspace.reconnecting { ProgressView().controlSize(.small) }
-                Text(t(key)).font(.system(size: 13)).foregroundStyle(TerminalTheme.warning).fixedSize(horizontal: false, vertical: true)
+                Text(t(key)).font(Duet.ui(13)).foregroundStyle(TerminalTheme.warning).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if key == "network_failed", !workspace.isMac, let url = URL(string: UIApplication.openSettingsURLString) {
-                    Button(t("open_settings")) { openURL(url) }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(TerminalTheme.accent)
+                    Button(t("open_settings")) { openURL(url) }.buttonStyle(.plain).font(Duet.ui(13)).foregroundStyle(TerminalTheme.accent)
                 } else if !workspace.reconnecting {
-                    Button { workspace.notice = ""; workspace.lan.notice = "" } label: { Image(systemName: "xmark").font(.system(size: 11)).frame(width: 28, height: 28) }
+                    Button { workspace.notice = ""; workspace.lan.notice = "" } label: { Image(systemName: "xmark").font(Duet.ui(11)).frame(width: 28, height: 28) }
                         .buttonStyle(.plain).foregroundStyle(TerminalTheme.secondary).accessibilityLabel(t("dismiss"))
                 }
             }.accessibilityIdentifier("cli.notice")
@@ -594,7 +594,7 @@ struct DesktopCLIWorkspaceView: View {
             if workspace.running {
                 if workspace.lan.sharing {
                     if workspace.lan.connected {
-                        Label(t("phone_connected"), systemImage: "iphone").font(.system(size: 12)).foregroundStyle(TerminalTheme.success)
+                        Label(t("phone_connected"), systemImage: "iphone").font(Duet.ui(12)).foregroundStyle(TerminalTheme.success)
                     } else if !showCode {
                         Button { showCode = true } label: { chip(t("show_code"), icon: "qrcode") }.buttonStyle(.plain)
                     }
@@ -606,24 +606,24 @@ struct DesktopCLIWorkspaceView: View {
             HStack(spacing: 6) {
                 if workspace.starting { ProgressView().controlSize(.small) }
                 else { Circle().fill(workspace.running ? TerminalTheme.success : TerminalTheme.secondary).frame(width: 7, height: 7) }
-                Text(t(workspace.starting ? "starting" : workspace.running ? "running" : "stopped")).font(.system(size: 12))
+                Text(t(workspace.starting ? "starting" : workspace.running ? "running" : "stopped")).font(Duet.ui(12))
             }.foregroundStyle(workspace.running ? TerminalTheme.success : TerminalTheme.secondary)
             if workspace.running {
                 Button { endThen(workspace, nil) } label: { chip(t("stop"), icon: "stop.fill") }.buttonStyle(.plain)
                     .foregroundStyle(TerminalTheme.error)
             }
-        }.padding(.horizontal, 18).frame(minHeight: 44)
+        }.padding(.horizontal, 18).frame(minHeight: Duet.desk ? 54 : 44)
             .overlay(alignment: .bottom) { Rectangle().fill(TerminalTheme.rail).frame(height: 1) }
     }
 
     private func chip(_ title: String, icon: String, menu: Bool = false) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 11))
-            Text(title).font(.system(size: 12)).lineLimit(1)
+            Image(systemName: icon).font(Duet.ui(11))
+            Text(title).font(Duet.ui(12)).lineLimit(1)
             if menu { Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(TerminalTheme.secondary) }
-        }.padding(.horizontal, 10).frame(height: 28)
-            .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(TerminalTheme.border))
+        }.padding(.horizontal, 10).frame(height: Duet.desk ? 34 : 28)
+            .background(TerminalTheme.composer, in: RoundedRectangle(cornerRadius: Duet.desk ? 10 : 6))
+            .overlay(RoundedRectangle(cornerRadius: Duet.desk ? 10 : 6).stroke(TerminalTheme.border))
             .contentShape(Rectangle())
     }
 
@@ -632,11 +632,11 @@ struct DesktopCLIWorkspaceView: View {
         VStack(spacing: 12) {
             if workspace.starting {
                 ProgressView()
-                Text(t("starting")).font(.system(size: 15)).foregroundStyle(TerminalTheme.secondary)
+                Text(t("starting")).font(Duet.ui(15)).foregroundStyle(TerminalTheme.secondary)
             } else {
                 Image(systemName: "apple.terminal").font(.system(size: 30, weight: .light)).foregroundStyle(TerminalTheme.secondary).accessibilityHidden(true)
-                Text(t("empty_title")).font(.system(size: 17, weight: .semibold))
-                Text(t("empty_help")).font(.system(size: 14)).foregroundStyle(TerminalTheme.secondary)
+                Text(t("empty_title")).font(Duet.ui(17).weight(.semibold))
+                Text(t("empty_help")).font(Duet.ui(14)).foregroundStyle(TerminalTheme.secondary)
                 Button(t("restart")) { Task { if let model { await workspace.start(folder: workspace.rememberedFolder, model: model, dark: dark) } } }
                     .buttonStyle(TerminalActionStyle(primary: true)).disabled(NativeMacOperations.adapter == nil).padding(.top, 6)
             }
@@ -650,8 +650,8 @@ struct DesktopCLIWorkspaceView: View {
                     .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8)).accessibilityLabel(t("pair_title"))
             }
             VStack(alignment: .leading, spacing: 10) {
-                Text(t("pair_title")).font(.system(size: 16, weight: .semibold))
-                Text(t("pair_scope")).font(.system(size: 13)).foregroundStyle(TerminalTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(t("pair_title")).font(Duet.ui(16).weight(.semibold))
+                Text(t("pair_scope")).font(Duet.ui(13)).foregroundStyle(TerminalTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button(t(copied ? "copied" : "copy_code")) {
                         // The code grants control of the session, so it leaves the clipboard on its own.

@@ -90,8 +90,8 @@ struct ScheduleCenter: View {
                     RoutineScheduleSection(model: model, language: language) { ask($0) }
                     mailSection
                     moreSection
-                }.frame(maxWidth: 900, alignment: .leading).padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                    .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+                }.frame(maxWidth: Duet.desk ? Duet.pageWidth : 900, alignment: .leading).padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
+                    .padding(.top, Duet.desk ? 30 : pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
             }
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink)
             .task { while !Task.isCancelled { await refresh(); try? await Task.sleep(for: .seconds(10)) } }
@@ -169,20 +169,20 @@ struct ScheduleCenter: View {
         }
     }
     private func sectionTitle(_ text: String) -> some View {
-        Text(text).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+        Text(text).font(Duet.ui(17).weight(.semibold)).accessibilityAddTraits(.isHeader)
     }
     private var connectCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(t("NotebookLM is not connected"), systemImage: "link").font(.system(size: 15, weight: .semibold))
+            Label(t("NotebookLM is not connected"), systemImage: "link").font(Duet.ui(15).weight(.semibold))
             Text(t(radio.schedules.isEmpty ? "Radio schedules need NotebookLM. Connect it once and new episodes are prepared on time." : "Radio schedules are paused. After reconnecting, turn each one on again."))
-                .font(.system(size: 14)).foregroundStyle(.secondary)
+                .font(Duet.ui(14)).foregroundStyle(.secondary)
             Button(t("Connection details")) { showConnection = true }.buttonStyle(TerminalActionStyle(primary: true)).accessibilityIdentifier("schedule.connect")
         }.modifier(ScheduleCard())
     }
     private var emptyCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(t("Wake up to your radio"), systemImage: "sun.max").font(.system(size: 15, weight: .semibold))
-            Text(t("For example: finance and AI news, ready by 09:00 every day.")).font(.system(size: 14)).foregroundStyle(.secondary)
+            Label(t("Wake up to your radio"), systemImage: "sun.max").font(Duet.ui(15).weight(.semibold))
+            Text(t("For example: finance and AI news, ready by 09:00 every day.")).font(Duet.ui(14)).foregroundStyle(.secondary)
             Button(t("New radio schedule")) { create() }.buttonStyle(TerminalActionStyle(primary: true)).accessibilityIdentifier("schedule.empty.new")
         }.modifier(ScheduleCard())
     }
@@ -196,15 +196,15 @@ struct ScheduleCenter: View {
         let next = RoutineScheduleSection.date(rule["next_target"].number, timezone: TimeZone.current.identifier, language: language)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Label(rule["title"].text, systemImage: "waveform").font(.system(size: 16, weight: .medium)).lineLimit(2)
+                Label(rule["title"].text, systemImage: "waveform").font(Duet.ui(16).weight(.medium)).lineLimit(2)
                 Spacer(minLength: 8)
                 ScheduleBadge(text: t(state == .on ? "Enabled" : state == .finished ? "Schedule finished" : "ScheduleCenter.Paused"), on: state == .on)
             }
-            Text([frequency, timing].joined(separator: " · ") + (away ? " · " + RadioSchedule.zoneName(zone, language: language) : "")).font(.system(size: 15))
+            Text([frequency, timing].joined(separator: " · ") + (away ? " · " + RadioSchedule.zoneName(zone, language: language) : "")).font(Duet.ui(15))
             Text(rule["keywords"].items.map(\.text).joined(separator: " · ") + " · " + RadioSchedule.language(rule["language"].text, interface: language))
-                .font(.system(size: 13)).foregroundStyle(.secondary)
+                .font(Duet.ui(13)).foregroundStyle(.secondary)
             if state == .on, rule["next_target"].number > 0, away || rule["repeat"].text != "once" {
-                Text(t(away ? "Next, in your time" : "ScheduleCenter.Next") + " · " + next).font(.system(size: 13)).foregroundStyle(.secondary)
+                Text(t(away ? "Next, in your time" : "ScheduleCenter.Next") + " · " + next).font(Duet.ui(13)).foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
                 Button(t("ScheduleCenter.Edit")) { draft = Draft(rule: rule) }.disabled(radio.busy || !radio.connected)
@@ -225,16 +225,16 @@ struct ScheduleCenter: View {
                     Button { episode = ready } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(run["title"].text).font(.system(size: 14, weight: .medium))
+                                Text(run["title"].text).font(Duet.ui(14).weight(.medium))
                                 Text(RoutineScheduleSection.date(run["target"].number, timezone: TimeZone.current.identifier, language: language) + " · " + runStatus(run))
-                                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                                    .font(Duet.ui(12)).foregroundStyle(.secondary)
                             }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                             if ready != nil { Image(systemName: "play.circle").font(.system(size: 20)).foregroundStyle(TerminalTheme.accent) }
                         }.padding(.vertical, 10).frame(minHeight: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).allowsHitTesting(ready != nil).accessibilityIdentifier("schedule.run." + run["id"].text)
                 }
             }
-        }.font(.system(size: 14))
+        }.font(Duet.ui(14))
     }
     private func readyEpisode(_ run: NodeJSON) -> String? {
         let id = run["job_id"].text
@@ -269,11 +269,11 @@ struct ScheduleCenter: View {
                         HStack(spacing: 12) {
                             Image(systemName: "envelope").foregroundStyle(TerminalTheme.accent)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(mail["subject"].text).font(.system(size: 15, weight: .medium)).lineLimit(2)
+                                Text(mail["subject"].text).font(Duet.ui(15).weight(.medium)).lineLimit(2)
                                 Text(RoutineScheduleSection.date(mail["send_at"].number, timezone: TimeZone.current.identifier, language: language) + " · " + ScheduledMailCopy.text(mail["state"].text, language))
-                                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                                    .font(Duet.ui(13)).foregroundStyle(.secondary)
                             }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(Duet.ui(12)).foregroundStyle(.secondary)
                         }.modifier(ScheduleCard()).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("schedule.mail")
                 }
@@ -285,16 +285,16 @@ struct ScheduleCenter: View {
             sectionTitle(t("More scheduled tasks")).padding(.bottom, 6)
             if model.ai["goal_delivery"] != .null {
                 Button { showReminders = true } label: {
-                    HStack { Label(t("Goal reminders"), systemImage: "bell"); Spacer(); Image(systemName: "chevron.right").font(.system(size: 12)).foregroundStyle(.secondary) }
+                    HStack { Label(t("Goal reminders"), systemImage: "bell"); Spacer(); Image(systemName: "chevron.right").font(Duet.ui(12)).foregroundStyle(.secondary) }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("schedule.reminders")
             }
             ForEach([(t("Organize library"), "books.vertical"), (t("Send messages"), "paperplane")], id: \.0) { name, symbol in
                 Button {} label: {
-                    HStack { Label(name, systemImage: symbol); Spacer(); Text(t("Coming soon")).font(.system(size: 12)) }.frame(minHeight: 44)
+                    HStack { Label(name, systemImage: symbol); Spacer(); Text(t("Coming soon")).font(Duet.ui(12)) }.frame(minHeight: 44)
                 }.buttonStyle(.plain).disabled(true).foregroundStyle(TerminalTheme.ink.opacity(0.35))
             }
-        }.font(.system(size: 15))
+        }.font(Duet.ui(15))
     }
 }
 
@@ -312,7 +312,7 @@ struct ScheduleBadge: View {
         HStack(spacing: 5) {
             Circle().fill(on ? TerminalTheme.accent : TerminalTheme.ink.opacity(0.3)).frame(width: 6, height: 6)
             Text(text)
-        }.font(.system(size: 12)).foregroundStyle(.secondary).fixedSize().accessibilityElement(children: .combine)
+        }.font(Duet.ui(12)).foregroundStyle(.secondary).fixedSize().accessibilityElement(children: .combine)
     }
 }
 
@@ -375,7 +375,7 @@ struct RadioScheduleEditor: View {
                         }
                     }
                     Text(t("Collects the last 24 hours from Feed's public news and social sources, filters by keyword, removes duplicates and picks up to 5 source excerpts. Nothing is generated when no source matches."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(Duet.ui(12)).foregroundStyle(.secondary)
                 } header: { Text(t("Content")) }
                 Section {
                     GuDuuPicker(t("Repeat"), selection: $recurrence, options: [("daily", t("Every day")), ("weekdays", t("Weekdays")), ("once", t("Once"))], showsTitle: true)
@@ -391,13 +391,13 @@ struct RadioScheduleEditor: View {
                 } header: { Text(t("Confirm automatic generation")) }
                 Section {
                     Button { save() } label: {
-                        Text(t("Save schedule")).font(.system(size: 15, weight: .medium)).frame(maxWidth: .infinity)
+                        Text(t("Save schedule")).font(Duet.ui(15).weight(.medium)).frame(maxWidth: .infinity)
                     }.buttonStyle(TerminalActionStyle(primary: true)).disabled(missing != nil || radio.busy).accessibilityIdentifier("schedule.save")
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } header: {
                     // Above the button, so the reason is read before the button that waits for it.
                     if attempted, let error = radio.scheduleError { GuDuuNotice(error).textCase(nil).accessibilityIdentifier("schedule.editor.error") }
-                    else if let missing { Text(t(missing)).font(.system(size: 13)).textCase(nil).accessibilityIdentifier("schedule.missing") }
+                    else if let missing { Text(t(missing)).font(Duet.ui(13)).textCase(nil).accessibilityIdentifier("schedule.missing") }
                 }
             }.scrollContentBackground(.hidden).background(TerminalTheme.background).scrollDismissesKeyboard(.interactively)
                 .guduuSheetBar(t(existing == nil ? "New radio schedule" : "Edit radio schedule")) {
@@ -411,7 +411,7 @@ struct RadioScheduleEditor: View {
     }
     private func field(_ name: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(t(name)).font(.system(size: 12)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(t(name)).font(Duet.ui(12)).foregroundStyle(.secondary).accessibilityHidden(true)
             content()
         }
     }

@@ -139,3 +139,195 @@ extension View {
         } else { self }
     }
 }
+
+// MARK: Mac window
+
+struct DeskRowStyle: ButtonStyle {
+    let selected: Bool
+    @State private var hovered = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(selected ? Dawn.color(Duet.selected) : TerminalTheme.ink.opacity(configuration.isPressed ? 0.09 : hovered ? 0.05 : 0),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .onHover { hovered = $0 }
+    }
+}
+
+struct DeskIconStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(TerminalTheme.ink.opacity(enabled ? 0.8 : 0.28))
+            .background(TerminalTheme.ink.opacity(enabled && (hovered || configuration.isPressed) ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 8))
+            .onHover { hovered = $0 }
+    }
+}
+
+/// A list row beside its details: rounded, grey when chosen.
+struct DeskListRow: ViewModifier {
+    let split: Bool
+    let selected: Bool
+    func body(content: Content) -> some View {
+        if split {
+            content.padding(.horizontal, 10).padding(.vertical, 11)
+                .background(selected ? TerminalTheme.selection : .clear, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+        } else { content }
+    }
+}
+
+/// Which item of the list is open, with previous and next.
+struct DeskPager<Options: View>: View {
+    let index: Int
+    let count: Int
+    let open: (Int) -> Void
+    @ViewBuilder let options: () -> Options
+    var body: some View {
+        HStack(spacing: 2) {
+            Text(verbatim: "\(index + 1) / \(count)").font(Duet.ui(13)).monospacedDigit().foregroundStyle(TerminalTheme.secondary).padding(.trailing, 8)
+            step("chevron.left", "desk.Previous", index - 1)
+            step("chevron.right", "desk.Next", index + 1)
+            options()
+        }
+    }
+    private func step(_ icon: String, _ label: String, _ target: Int) -> some View {
+        Button { open(target) } label: { Image(systemName: icon).font(.system(size: 17)).frame(width: 36, height: 36).contentShape(Rectangle()) }
+            .buttonStyle(DeskIconStyle()).disabled(target < 0 || target >= count)
+            .accessibilityLabel(AuthCopy.interface(label, language: AuthCopy.language))
+    }
+}
+
+/// The detail column's main actions, in the same width as its text.
+struct DeskDetailBar<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        content().frame(maxWidth: 460).frame(maxWidth: 820, alignment: .leading).padding(.horizontal, 44).padding(.vertical, 18).frame(maxWidth: .infinity)
+            .background(TerminalTheme.background)
+    }
+}
+
+/// Phones keep the steps in a card; the Mac's detail column shows them on the page.
+struct DeskOpenCard: ViewModifier {
+    func body(content: Content) -> some View {
+        if Duet.desk { content } else { content.padding(16).dawnCard(legacyRadius: 14) }
+    }
+}
+
+/// Set only while the Mac window's top bar names the room and holds its controls.
+struct DeskRoomInfo {
+    /// Whether the column with the room's people and files is open.
+    let shown: Bool
+    /// Opens or closes that column; nil where it does not fit and a sheet is used.
+    let toggle: (() -> Void)?
+}
+private struct DeskRoomInfoKey: EnvironmentKey { static var defaultValue: DeskRoomInfo? { nil } }
+extension EnvironmentValues {
+    var deskRoomInfo: DeskRoomInfo? { get { self[DeskRoomInfoKey.self] } set { self[DeskRoomInfoKey.self] = newValue } }
+}
+
+/// Pages visited in this window, for the back and forward buttons. Nothing is stored.
+struct DeskTrail: Equatable {
+    private(set) var back: [String] = []
+    private(set) var forward: [String] = []
+    private var target: String?
+
+    mutating func moved(from old: String, to new: String) {
+        if target == new { target = nil; return }
+        // An empty place is a chat that is still loading, not a page to return to.
+        guard !old.isEmpty, !new.isEmpty, old != new else { return }
+        target = nil
+        back.append(old); forward = []
+        if back.count > 50 { back.removeFirst() }
+    }
+
+    mutating func step(back goingBack: Bool, from current: String) -> String? {
+        guard let place = goingBack ? back.popLast() : forward.popLast() else { return nil }
+        if !current.isEmpty { if goingBack { forward.append(current) } else { back.append(current) } }
+        target = place
+        return place
+    }
+}
+
+extension View {
+    /// The system blurs whatever scrolls under the title bar, which would cover the page's own top row.
+    @ViewBuilder func deskPlainScrollEdge() -> some View {
+        #if targetEnvironment(macCatalyst)
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(Duet.desk, for: .top) } else { self }
+        #else
+        self
+        #endif
+    }
+    /// Lets the Mac page use the title bar's space. Does nothing on iPhone and iPad.
+    @ViewBuilder func deskWindow() -> some View {
+        #if targetEnvironment(macCatalyst)
+        background(DeskWindowChrome(active: Duet.desk).frame(width: 0, height: 0))
+        #else
+        self
+        #endif
+    }
+}
+
+/// The empty part of the Mac's top bar: drag to move the window, double-click to zoom it.
+struct DeskDragArea: View {
+    var body: some View {
+        #if targetEnvironment(macCatalyst)
+        if Duet.desk { Grip() }
+        #endif
+    }
+    #if targetEnvironment(macCatalyst)
+    private struct Grip: UIViewRepresentable {
+        func makeUIView(context: Context) -> GripView { GripView() }
+        func updateUIView(_ view: GripView, context: Context) {}
+    }
+    private final class GripView: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(drag))
+            let double = UITapGestureRecognizer(target: self, action: #selector(zoom))
+            double.numberOfTapsRequired = 2
+            addGestureRecognizer(pan); addGestureRecognizer(double)
+        }
+        required init?(coder: NSCoder) { nil }
+        @objc private func drag(_ pan: UIPanGestureRecognizer) {
+            if pan.state == .began { NativeMacOperations.adapter?.dragWindow?("start") }
+            else if pan.state == .changed { NativeMacOperations.adapter?.dragWindow?("move") }
+        }
+        @objc private func zoom() { NativeMacOperations.adapter?.dragWindow?("zoom") }
+    }
+    #endif
+}
+
+#if targetEnvironment(macCatalyst)
+private struct DeskWindowChrome: UIViewRepresentable {
+    let active: Bool
+    func makeUIView(context: Context) -> ChromeView { ChromeView() }
+    func updateUIView(_ view: ChromeView, context: Context) { view.active = active; view.apply() }
+    final class ChromeView: UIView {
+        var active = false
+        #if DEBUG
+        private var sized = false
+        #endif
+        override func didMoveToWindow() { super.didMoveToWindow(); apply() }
+        func apply() {
+            guard let bar = window?.windowScene?.titlebar else { return }
+            if active { window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 860, height: 560) }
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--desk"), let scene = window?.windowScene, !sized {
+                sized = true
+                // The window restores its old frame first.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    let small = ProcessInfo.processInfo.arguments.contains("--desk-small")
+                    scene.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: 80, y: 80, width: small ? 911 : 1340, height: small ? 625 : 882)))
+                }
+            }
+            #endif
+            bar.titleVisibility = active ? .hidden : .visible
+            bar.separatorStyle = active ? .none : .automatic
+            // No toolbar: even an empty one takes every mouse click in the bar, so the page's own buttons there stay dead.
+            bar.toolbar = nil
+            // The page's bar is 68 points, drawn at 0.77 on the Mac's screen; 26 is its middle.
+            if active { NativeMacOperations.adapter?.placeWindowButtons?(center: 26, except: "GuDuu Code") }
+        }
+    }
+}
+#endif

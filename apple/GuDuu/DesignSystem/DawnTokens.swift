@@ -91,10 +91,23 @@ enum Duet {
         border: line, ink: text, secondary: (0xB8B8B4, 0x686863), accent: Dawn.brandBlue, selection: bubble,
         success: (0x94CAA8, 0x255E40), warning: (0xE7B793, 0x8C472B), error: (0xFFAB96, 0xAC3420),
         button: Dawn.brandBlue, buttonInk: Dawn.onBrandBlue, ansiDark: SkinPalette.clearBlue.ansiDark, ansiLight: SkinPalette.clearBlue.ansiLight)
-    static var body: Font { .system(size: TerminalTypography.readingSize(Dawn.desktop ? 19 : 17)) }
+    static var body: Font { .system(size: TerminalTypography.readingSize(desk ? 17 : Dawn.desktop ? 19 : 17)) }
     static let accent = GuDuuBrand.orange
     static let radius: CGFloat = 18
     static let maxWidth: CGFloat = 840
+    /// The Mac window: one labelled sidebar, a bar level with the window buttons, lists beside their details.
+    /// iPhone and iPad never take this path. Catalyst draws 1 point as 0.77 pixel, so sizes look large here.
+    static var desk: Bool { Dawn.desktop && active }
+    static let sidebarWidth: CGFloat = 312, barHeight: CGFloat = 68, windowButtons: CGFloat = 112, listWidth: CGFloat = 460
+    /// Settings pages beside the settings content, and the reading column of Feed, Library and the like.
+    static let settingsWidth: CGFloat = 340
+    static var pageWidth: CGFloat { 1100 }
+    static var columnWidth: CGFloat { desk ? 1100 : maxWidth }
+    static let sidebar: SkinPalette.Pair = (0x1D1D1C, 0xF1F1EE)
+    static let selected: SkinPalette.Pair = (0x4A3018, 0xFFE6CC)
+    static let row = Font.system(size: 18), barTitle = Font.system(size: 21, weight: .semibold)
+    /// List and detail text: unchanged on phones, readable at desktop scale on the Mac.
+    static func ui(_ size: CGFloat) -> Font { .system(size: desk ? min(18, size + 3) : size) }
     static let linkColor = Dawn.color((0x8FB4F0, 0x2A5A9E))
     /// Phones give the conversation almost the full screen width.
     @MainActor static var conversationMargin: CGFloat {

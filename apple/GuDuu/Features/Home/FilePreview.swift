@@ -363,7 +363,7 @@ enum FileThumbnail {
     }
     static func isVideo(_ ext: String) -> Bool { ["mp4", "mov", "m4v"].contains(ext.lowercased()) }
     /// JPEG bytes for the picture, or nil when this type only gets an icon.
-    static func render(_ bytes: Data, ext: String) async throws -> Data? {
+    static func render(_ bytes: Data, ext: String, side: CGFloat = side) async throws -> Data? {
         let ext = ext.lowercased(), pixels = side * 3
         if ["wav", "mp3", "m4a", "aac", "zip"].contains(ext) { return nil }
         if ["png", "jpg", "jpeg", "heic", "heif", "webp", "gif", "bmp", "tiff"].contains(ext) {
@@ -471,6 +471,39 @@ extension HomeModel {
     }
 }
 
+/// What a library card shows besides the file itself.
+struct LibraryFileCard {
+    static let height: CGFloat = 170
+    let date: String
+    /// Actions of the conversation the file came from.
+    let menu: AnyView
+}
+struct LibraryCardFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        content.background(TerminalTheme.background).clipShape(shape).overlay(shape.strokeBorder(TerminalTheme.border).allowsHitTesting(false))
+    }
+}
+/// Name, type and date below a card's preview, with its menu at the right.
+struct LibraryCardFoot<Actions: View>: View {
+    let symbol: String
+    let name: String
+    let detail: String
+    @ViewBuilder let actions: () -> Actions
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(TerminalTheme.accent).frame(width: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.system(size: 17, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Text(detail).font(.system(size: 14)).foregroundStyle(TerminalTheme.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            GuDuuMenu { actions() } label: { Image(systemName: "ellipsis").frame(width: 40, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("File options", language: AuthCopy.language) + " · " + name)
+        }.padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 12)
+    }
+}
+
 struct LibraryFileRow: View {
     let model: HomeModel
     let thread: String
@@ -478,6 +511,8 @@ struct LibraryFileRow: View {
     let kind: String
     let index: Int
     let name: String
+    /// Mac: the file as a card with a large preview, instead of a row.
+    var card: LibraryFileCard? = nil
     @State private var url: URL?
     @State private var directory: URL?
     @State private var loading = false
@@ -490,7 +525,11 @@ struct LibraryFileRow: View {
     private var ext: String { (name as NSString).pathExtension }
     private var tile: some View {
         let shape = RoundedRectangle(cornerRadius: 8)
-        return ZStack {
+        return picture(symbol: 21).frame(width: FileThumbnail.side, height: FileThumbnail.side).clipShape(shape)
+            .overlay(shape.strokeBorder(TerminalTheme.ink.opacity(0.1), lineWidth: 1)).accessibilityHidden(true)
+    }
+    private func picture(symbol: CGFloat) -> some View {
+        ZStack {
             TerminalTheme.accent.opacity(0.08)
             if let thumbnail {
                 // Pages keep their top edge, where the title is.
@@ -500,12 +539,47 @@ struct LibraryFileRow: View {
                         .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
                 }
             } else {
-                Image(systemName: FileThumbnail.symbol(ext)).font(.system(size: 21)).foregroundStyle(TerminalTheme.accent)
+                Image(systemName: FileThumbnail.symbol(ext)).font(.system(size: symbol)).foregroundStyle(TerminalTheme.accent)
             }
-        }.frame(width: FileThumbnail.side, height: FileThumbnail.side).clipShape(shape)
-            .overlay(shape.strokeBorder(TerminalTheme.ink.opacity(0.1), lineWidth: 1)).accessibilityHidden(true)
+        }
+    }
+    private func cardView(_ card: LibraryFileCard) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { operation = Task { await open() } } label: {
+                picture(symbol: 34).overlay { if loading { TerminalLoading().padding(12).background(TerminalTheme.background, in: Circle()) } }
+                    .frame(maxWidth: .infinity).frame(height: LibraryFileCard.height).clipped().contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(loading).accessibilityLabel(name).accessibilityHint(AuthCopy.interface("Preview file", language: language))
+            LibraryCardFoot(symbol: FileThumbnail.symbol(ext), name: name, detail: [ext.uppercased(), card.date].filter { !$0.isEmpty }.joined(separator: " · ")) {
+                fileActions
+                card.menu
+            }
+            notices
+        }.modifier(LibraryCardFrame())
+    }
+    @ViewBuilder private var fileActions: some View {
+                Button(AuthCopy.interface("Preview file", language: language)) { operation = Task { await open() } }
+                Button(AttachmentCopy.text("Library attach", language: language)) {
+                    operation = Task {
+                        loading = true; attachError = nil
+                        let added = await model.attachLibraryOriginal(thread: thread, turn: turn, kind: kind, index: index, name: name)
+                        if !added { attachError = model.attachmentError ?? "ATTACHMENT_CHANGED" }
+                        loading = false
+                    }
+                }.disabled(model.selectedRoom != nil || !model.canAttach)
+    }
+    @ViewBuilder private var notices: some View {
+            if let attachError { GuDuuNotice(AttachmentCopy.text(attachError, language: language)).padding(.horizontal, 12) }
+            if copy { Text(AuthCopy.interface("ui.FilePreview.conditional.1", language: language)).font(.caption).padding(.horizontal, 12) }
+            if failed { GuDuuNotice(AuthCopy.interface("ui.FilePreview.conditional.2", language: language)).padding(12) }
     }
     var body: some View {
+        Group { if let card { cardView(card) } else { row } }
+        .filePreview($url)
+        .task(id: [thread, turn, kind, String(index), name].joined(separator: "|")) { await loadThumbnail() }
+        .onChange(of: url) { _, value in if value == nil { cleanup() } }
+        .onDisappear { operation?.cancel(); if url == nil { cleanup() } }
+    }
+    private var row: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 0) {
             Button {
@@ -521,28 +595,12 @@ struct LibraryFileRow: View {
                     if loading { TerminalLoading() }
                 }.padding(12).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(loading).accessibilityHint(AuthCopy.interface("Preview file", language: language))
-            GuDuuMenu {
-                Button(AuthCopy.interface("Preview file", language: language)) { operation = Task { await open() } }
-                Button(AttachmentCopy.text("Library attach", language: language)) {
-                    operation = Task {
-                        loading = true; attachError = nil
-                        let added = await model.attachLibraryOriginal(thread: thread, turn: turn, kind: kind, index: index, name: name)
-                        if !added { attachError = model.attachmentError ?? "ATTACHMENT_CHANGED" }
-                        loading = false
-                    }
-                }.disabled(model.selectedRoom != nil || !model.canAttach)
-            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+            GuDuuMenu { fileActions } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain).disabled(loading).padding(.trailing, 4)
                 .accessibilityLabel(AuthCopy.interface("File options", language: language) + " · " + name)
             }
-            if let attachError { GuDuuNotice(AttachmentCopy.text(attachError, language: language)).padding(.horizontal, 12) }
-            if copy { Text(AuthCopy.interface("ui.FilePreview.conditional.1", language: language)).font(.caption).padding(.horizontal, 12) }
-            if failed { GuDuuNotice(AuthCopy.interface("ui.FilePreview.conditional.2", language: language)).padding(12) }
+            notices
         }.background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .filePreview($url)
-        .task(id: [thread, turn, kind, String(index), name].joined(separator: "|")) { await loadThumbnail() }
-        .onChange(of: url) { _, value in if value == nil { cleanup() } }
-        .onDisappear { operation?.cancel(); if url == nil { cleanup() } }
     }
     private func cleanup() {
         if let directory { try? FileManager.default.removeItem(at: directory) }; directory = nil
@@ -556,10 +614,10 @@ struct LibraryFileRow: View {
         guard !thread.isEmpty, !["wav", "mp3", "m4a", "aac", "zip", ""].contains(ext.lowercased()) else { return }
         await AttachmentPreviewGate.shared.acquire()
         if !Task.isCancelled {
-            let data = try? await model.api.previewThumbnail(identity: [thread, turn, kind, String(index), name]) {
+            let data = try? await model.api.previewThumbnail(identity: [thread, turn, kind, String(index), name] + (card == nil ? [] : ["card"])) {
                 let result = try await model.api.previewAttachment(request)
                 let (filename, bytes, _) = try PreviewContent.libraryBytes(result, thread: thread, turn: turn, kind: kind, index: index, name: name)
-                return try await FileThumbnail.render(bytes, ext: (filename as NSString).pathExtension)
+                return try await FileThumbnail.render(bytes, ext: (filename as NSString).pathExtension, side: card == nil ? FileThumbnail.side : 120)
             }
             if !Task.isCancelled { thumbnail = data.flatMap { UIImage(data: $0) } }
         }

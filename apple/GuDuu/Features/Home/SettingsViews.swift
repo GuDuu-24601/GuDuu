@@ -64,6 +64,9 @@ struct HomeSettingsView: View {
     @AppStorage("guduu.sidebar.directLimit") private var directLimit = 5
     var initialPage = "Settings"
     var initialFeature: String? = nil
+    /// Set where the settings are a page in the Mac window instead of a sheet: leaves that page.
+    var onClose: (() -> Void)? = nil
+    @State private var opened = false
     @State private var page = "Settings"
     @State private var petalDragging = false
     @State private var search = ""
@@ -73,6 +76,8 @@ struct HomeSettingsView: View {
     @State private var membershipPresented = false
     @State private var confirmSignOut = false
     @State private var serverSetup: ServerSetupModel?
+    /// The first setup of the user's own server, opened right after signing in.
+    var firstSetup: ServerSetupModel? = nil
     /// The administrator's settings of the user's own server (owner decision 2026-12-26).
     private var serverPage: String { ServerSetupCopy.text("title", language) }
     private var subtle: Color { TerminalTheme.ink.opacity(0.50) }
@@ -87,8 +92,15 @@ struct HomeSettingsView: View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 700
             HStack(spacing: 0) {
-                if wide { settingsNavigation.frame(width: Dawn.desktop ? 272 : 248) }
+                if wide && onClose != nil { deskNavigation.frame(width: Duet.settingsWidth).overlay(alignment: .trailing) { Rectangle().fill(TerminalTheme.border).frame(width: 1).offset(x: 1) } }
+                else if wide { settingsNavigation.frame(width: Dawn.desktop ? 272 : 248) }
                 VStack(spacing: 0) {
+                    if wide && onClose != nil {
+                        // In the window's bar: this column's close button, and the line between the columns.
+                        Text(t(page)).font(.system(size: 28, weight: .semibold)).frame(maxWidth: page == "Petal shortcuts" ? 1100 : 800, alignment: .leading)
+                            .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 4).frame(maxWidth: .infinity)
+                            .pageDetail(at: Duet.settingsWidth) { closeButton.buttonStyle(.plain).foregroundStyle(TerminalTheme.ink) }
+                    } else {
                     HStack(spacing: 12) {
                         if !wide && page != "Settings" {
                             Button { page = "Settings" } label: { TerminalControlIcon(symbol: "chevron.left") }
@@ -96,10 +108,10 @@ struct HomeSettingsView: View {
                         }
                         Text(t(page)).font(Dawn.active ? Dawn.page : .system(size: 25, weight: .semibold)).tracking(Dawn.active ? -0.5 : 0)
                         Spacer()
-                        Button { dismiss() } label: { TerminalControlIcon(symbol: "xmark") }
-                            .accessibilityLabel(t("Close")).accessibilityIdentifier("settings.close")
+                        closeButton
                     }.buttonStyle(TerminalControlStyle()).padding(24)
                     if Dawn.active && !Duet.active { DawnHorizon().padding(.horizontal, 24) } else { Divider().opacity(0.4) }
+                    }
                     if chatEntryFailed {
                         GuDuuNotice(AuthCopy.interface("ui.SettingsViews.conditional.1", language: language)).padding(.horizontal, 24)
                     }
@@ -122,18 +134,23 @@ struct HomeSettingsView: View {
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Dawn.active ? TerminalTheme.background : TerminalTheme.panel.opacity(0.45))
+            }.onChange(of: wide, initial: true) { _, wide in
+                guard onClose != nil else { return }
+                if !opened { opened = true; page = initialPage }
+                // The list beside it already shows every page, so the overview would only repeat it.
+                if wide, page == "Settings" { page = model != nil ? "Account" : "Appearance" }
             }
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink)
             .buttonStyle(.plain).modifier(AuthAppearance())
             .onAppear {
-                page = initialPage
+                if onClose == nil { page = initialPage }
                 if let request = model?.nativePresentation, request.target == initialFeature {
                     model?.acknowledgeNativePresentation(request)
                     if initialFeature == "sign_out" { confirmSignOut = true }
                 }
             }
             .guduuDialog(t("Sign out"), isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button(t("Sign out"), role: .destructive) { dismiss(); onSignOut?() }
+                Button(t("Sign out"), role: .destructive) { close(); onSignOut?() }
                 Button(t("Cancel"), role: .cancel) {}
             }
             .overlay {
@@ -151,7 +168,62 @@ struct HomeSettingsView: View {
         Task { @MainActor in
             let opened = await model.prepareConversationIntent(starter.prompt(language))
             enteringChat = false
-            if opened { dismiss() } else { chatEntryFailed = true }
+            if opened { close() } else { chatEntryFailed = true }
+        }
+    }
+
+    private func close() { if let onClose { onClose() } else { dismiss() } }
+    private var closeButton: some View {
+        Button { close() } label: { TerminalControlIcon(symbol: "xmark") }
+            .accessibilityLabel(t("Close")).accessibilityIdentifier("settings.close")
+    }
+    /// Mac: every settings page under three headings, drawn like the window's sidebar.
+    private var deskNavigation: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                Image(systemName: "magnifyingglass").foregroundStyle(subtle)
+                TextField(AuthCopy.text("Search", language: language), text: $search).textFieldStyle(.plain)
+            }.font(Duet.row).padding(.horizontal, 12).frame(height: 42)
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(TerminalTheme.border)).padding(.horizontal, 13).padding(.vertical, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 1) {
+                    deskHeading("account")
+                    navigationItem("Account", "person.crop.circle", enabled: model != nil) { page = "Account" }
+                    if ownServer == nil { navigationItem("Plan", "crown") { page = "Plan" } }
+                    else { navigationItem(serverPage, "server.rack", enabled: model != nil) { page = serverPage } }
+                    navigationItem("GuDuu AI", "sparkle", enabled: model != nil) { page = "GuDuu AI" }
+                    if onSignOut != nil {
+                        navigationItem("Sign out", "rectangle.portrait.and.arrow.right", enabled: !signOutBusy) { confirmSignOut = true }
+                    }
+                    deskHeading("preferences")
+                    navigationItem("Appearance", "sun.max") { page = "Appearance" }
+                    navigationItem("Skin", "paintpalette") { page = "Skin" }
+                    navigationItem("Language", "globe") { page = "Language" }
+                    navigationItem("Notifications", "bell", enabled: model != nil) { page = "Notifications" }
+                    navigationItem("Sidebar", "sidebar.left") { page = "Sidebar" }
+                    navigationItem("Petal shortcuts", "circle.hexagongrid") { page = "Petal shortcuts" }
+                    navigationItem(AuthCopy.text("Onboarding tour", language: language), "sparkles") { replayTour = true }
+                    navigationItem("Voice", "waveform", enabled: false) {}
+                    navigationItem("Alarms", "alarm", enabled: false) {}
+                    deskHeading("services")
+                    navigationItem("Connectors", "square.grid.2x2") { page = "Connectors" }
+                    navigationItem("Devices", "desktopcomputer") { page = "Devices" }
+                    navigationItem("Channels", "list.bullet.clipboard", enabled: model != nil) { page = "Channels" }
+                    navigationItem("AI Channels", "bubble.left.and.bubble.right") { page = "AI Channels" }
+                    navigationItem("MCP", "point.3.connected.trianglepath.dotted") { page = "MCP" }
+                    navigationItem("Skills", "books.vertical") { page = "Skills" }
+                    navigationItem("Device Data", "folder") { page = "Device Data" }
+                    navigationItem("Permissions", "hand.raised", enabled: model != nil) { page = "Permissions" }
+                    navigationItem("Wallet", "wallet.bifold", enabled: false) {}
+                    navigationItem("Vault", "key.horizontal", enabled: false) {}
+                }.padding(.horizontal, 13).padding(.bottom, 16)
+            }
+        }
+    }
+    @ViewBuilder private func deskHeading(_ key: String) -> some View {
+        if search.isEmpty {
+            Text(localizedSection(key)).font(.system(size: 15.5)).foregroundStyle(TerminalTheme.secondary)
+                .frame(minHeight: 32).padding(.leading, 10).padding(.top, 14).accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -201,7 +273,14 @@ struct HomeSettingsView: View {
     }
     @ViewBuilder private func navigationItem(_ title: String, _ icon: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         if search.isEmpty || t(title).localizedCaseInsensitiveContains(search) || title.localizedCaseInsensitiveContains(search) {
-            Button { enterSetting(title, fallback: action) } label: {
+            let button = Button { enterSetting(title, fallback: action) } label: {
+                if onClose != nil {
+                    HStack(spacing: 12) {
+                        Image(systemName: icon).font(.system(size: 18)).foregroundStyle(page == title ? TerminalTheme.highlight : TerminalTheme.ink.opacity(0.75)).frame(width: 26)
+                        Text(t(title)).font(page == title ? Duet.row.weight(.medium) : Duet.row).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }.padding(.horizontal, 10).frame(minHeight: 38).contentShape(Rectangle())
+                } else {
                 HStack(spacing: 12) {
                     Image(systemName: icon).frame(width: 20)
                     Text(t(title)).font(Dawn.desktop ? Dawn.desktopUI : .system(size: 14)).fixedSize(horizontal: false, vertical: true)
@@ -209,11 +288,13 @@ struct HomeSettingsView: View {
                 }.padding(.horizontal, 12).padding(.vertical, 12).frame(minHeight: 44)
                     .foregroundStyle(Dawn.active && page == title ? TerminalTheme.buttonInk : TerminalTheme.ink)
                     .background(page == title ? (Dawn.active ? TerminalTheme.button : TerminalTheme.accent.opacity(0.10)) : .clear, in: RoundedRectangle(cornerRadius: Dawn.active ? 26 : 10))
+                }
             }.disabled(!enabled || enteringChat).opacity(enabled ? 1 : 0.32)
                 .guduuContextMenu(isEnabled: SettingsConversationStarter(rawValue: title) != nil) { Button(t(title)) { action() } }
                 .guduuHelp(enabled ? t(title) : t("Soon"))
                 .accessibilityIdentifier("settings.nav." + title)
                 .accessibilityAddTraits(page == title ? .isSelected : [])
+            if onClose != nil { button.buttonStyle(DeskRowStyle(selected: page == title)) } else { button }
         }
     }
     // Separate page builders bound stack frames and generic metadata on real devices.
@@ -234,8 +315,8 @@ struct HomeSettingsView: View {
         return AnyView(EmptyView())
     }
     private func serverSettings(model: HomeModel) -> some View {
-        let setup = serverSetup ?? ServerSetupModel(api: model.api)
-        return ServerSetupView(setup: setup).onAppear { if serverSetup == nil { serverSetup = setup } }
+        let setup = firstSetup ?? serverSetup ?? ServerSetupModel(api: model.api)
+        return ServerSetupView(setup: setup, welcome: firstSetup != nil, onDone: firstSetup == nil ? nil : { close() }).onAppear { if serverSetup == nil { serverSetup = setup } }
     }
     private func membershipSettings() -> some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -305,7 +386,7 @@ struct HomeSettingsView: View {
                                 await model.openAI(id)
                                 guard model.ai["thread"].text == id else { return }
                                 model.revealedTurn = turn
-                                dismiss()
+                                close()
                             }
                         })
         }
@@ -323,7 +404,7 @@ struct HomeSettingsView: View {
     }
     private func channelSettings(model: HomeModel) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-                        NativeChannelsSupervisorView(model: model, language: language, onDismissToChat: { dismiss() })
+                        NativeChannelsSupervisorView(model: model, language: language, onDismissToChat: { close() })
         }
     }
     private func deviceSettings() -> some View {
@@ -466,7 +547,7 @@ struct HomeSettingsView: View {
     private var ownServer: OwnServer? { ServerChoice.shared.server }
     private var ownServerCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(OwnServerCopy.text("using", language) + " " + (ownServer?.name ?? ""), systemImage: "server.rack")
+            Label(OwnServerCopy.text("inUse", language) + " · " + (ownServer?.name ?? ""), systemImage: "server.rack")
                 .font(.system(size: 14, weight: .medium))
             Text(AuthCopy.interface("This server's administrator chose the AI model. GuDuu plans and credits do not apply here.", language: language))
                 .font(.system(size: 13)).foregroundStyle(subtle).fixedSize(horizontal: false, vertical: true)

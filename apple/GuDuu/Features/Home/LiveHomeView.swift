@@ -180,8 +180,8 @@ struct HomeProfileView: View {
                     }
                 }
                 }
-            }.frame(maxWidth: embedded ? 800 : .infinity, alignment: .leading).padding(26)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(maxWidth: embedded ? 800 : .infinity, alignment: .leading).padding(embedded && Duet.desk ? 24 : 26)
+                .frame(maxWidth: .infinity, alignment: embedded && Duet.desk ? .center : .leading)
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).modifier(AuthAppearance())
             .modifier(TerminalSheetNavigation(hidden: embedded, title: "account_"))
             .onChange(of: name) { _, _ in saved = false }
@@ -531,9 +531,9 @@ struct HomeRoomDirectory: View {
                     }
                     searchField
                     roomList
-                }.frame(maxWidth: 1100, alignment: .leading)
+                }.frame(maxWidth: Duet.pageWidth, alignment: .leading)
                     .padding(.horizontal, geometry.size.width < 500 ? 18 : 28)
-                    .padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
+                    .padding(.top, Duet.desk ? 30 : pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity)
             }.scrollDismissesKeyboard(.interactively).terminalRefreshable { await model.sync() }
         }
     }
@@ -562,7 +562,7 @@ struct HomeRoomDirectory: View {
                             .clipShape(Circle())
                             .overlay(Circle().stroke(activeWorkspaceID == item.id ? (Dawn.active ? Dawn.ember : TerminalTheme.accent) : TerminalTheme.ink.opacity(0.1),lineWidth:activeWorkspaceID == item.id ? 2 : 1))
                         Text(item.id == "personal" ? (AuthCopy.text("Personal", language: language)) : item.name)
-                            .font(.system(size:11,weight:activeWorkspaceID == item.id ? .medium : .regular))
+                            .font(Duet.ui(11).weight(activeWorkspaceID == item.id ? .medium : .regular))
                             .lineLimit(1).frame(maxWidth:.infinity)
                     }.foregroundStyle(activeWorkspaceID == item.id ? TerminalTheme.accent : TerminalTheme.ink)
                         .frame(maxWidth:.infinity).padding(.vertical,3).contentShape(Rectangle())
@@ -587,7 +587,7 @@ struct HomeRoomDirectory: View {
                     .frame(width:40,height:40)
                     .background(TerminalTheme.accent.opacity(0.05),in:Circle())
                     .overlay(Circle().stroke(TerminalTheme.accent.opacity(0.25),lineWidth:1))
-                Text(AuthCopy.text("Add", language: language)).font(.system(size:11))
+                Text(AuthCopy.text("Add", language: language)).font(Duet.ui(11))
             }.foregroundStyle(TerminalTheme.accent).frame(maxWidth:.infinity).padding(.vertical,3)
         }
         .buttonStyle(.plain)
@@ -611,7 +611,7 @@ struct HomeRoomDirectory: View {
             Image(systemName:"magnifyingglass")
             TextField(t("Search"),text:Binding(get:{query},set:{query = $0})).textInputAutocapitalization(.never).autocorrectionDisabled()
             if !query.isEmpty { Button { query = "" } label: { Image(systemName:"xmark.circle.fill") }.accessibilityLabel(t("Clear search")) }
-        }.padding(14).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:8))
+        }.font(Duet.desk ? Duet.row : nil).padding(14).background(TerminalTheme.panel,in:RoundedRectangle(cornerRadius:Duet.desk ? 12 : 8))
     }
 
     private var roomList: some View {
@@ -643,8 +643,8 @@ struct HomeRoomDirectory: View {
                     HStack(alignment:.center,spacing:12) {
                         if direct { HomePeerAvatar(model: model, room: room, size: 44) } else { Image(systemName:room.external ? "globe" : "number").frame(width:24).foregroundStyle(TerminalTheme.accent) }
                         VStack(alignment:.leading,spacing:6) {
-                            Text(model.conversationTitle(room)).font(.system(size:16,weight:room.badge.isUnread ? .semibold : .medium)).lineLimit(1)
-                            Text(room.encrypted ? t("Encrypted conversation") : (room.messages().last?["content"]["body"].text.nonempty ?? t("No messages yet."))).font(.system(size:13)).lineLimit((showsWorkspaces || direct) ? 1 : 2)
+                            Text(model.conversationTitle(room)).font(Duet.ui(16).weight(room.badge.isUnread ? .semibold : .medium)).lineLimit(1)
+                            Text(room.encrypted ? t("Encrypted conversation") : (room.messages().last?["content"]["body"].text.nonempty ?? t("No messages yet."))).font(Duet.ui(13)).lineLimit((showsWorkspaces || direct) ? 1 : 2)
                                 .foregroundStyle(room.badge.isUnread ? TerminalTheme.ink.opacity(0.78) : Color.secondary)
                         }.frame(maxWidth:.infinity,alignment:.leading)
                         GuDuuUnreadBadgeView(badge: room.badge)
@@ -701,6 +701,8 @@ struct HomeRoomDirectory: View {
 struct HomeRoomDetails: View {
     let model: HomeModel
     let id: String
+    /// A column beside the messages on the Mac, where the top bar already names the room.
+    var embedded = false
     @State private var showInvite = false
     @Environment(\.dismiss) private var dismiss
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
@@ -709,20 +711,20 @@ struct HomeRoomDetails: View {
         ScrollView {
             VStack(alignment:.leading,spacing:20) {
                 if let room = model.rooms[id] {
-                    Text(t(room.title(me:model.userID))).font(.title2)
+                    if !embedded { Text(t(room.title(me:model.userID))).font(.title2) }
                     if let topic = room.content("m.room.topic")["topic"].text.nonempty { AuthComment { Text(topic).textSelection(.enabled) } }
-                    Text(t(room.encrypted ? "Encrypted conversation" : room.direct ? "Direct messages" : "Channels")).foregroundStyle(.secondary)
+                    if !embedded || room.encrypted { Text(t(room.encrypted ? "Encrypted conversation" : room.direct ? "Direct messages" : "Channels")).foregroundStyle(.secondary) }
                     if room.canManagePersonal(me:model.userID) {
                         Button(SocialCopy.text("Invite friend",language:language)) { showInvite = true }.buttonStyle(TerminalActionStyle())
                     }
                     if room.direct {
-                        HomePeerAvatar(model: model, room: room, size: 56)
+                        if !embedded { HomePeerAvatar(model: model, room: room, size: 56) }
                         if let identity = model.peerIdentityLabel(for: room) { Text(identity).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
                         let history = model.directHistory(for: room)
                         if history.count > 1 {
                             GuDuuDisclosure(AuthCopy.format("Previous conversations (%@)", language: language, String(history.count))) {
                                 ForEach(history) { previous in
-                                    Button { model.openRoom(previous.id); dismiss() } label: {
+                                    Button { model.openRoom(previous.id); if !embedded { dismiss() } } label: {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(previous.messages().last?["content"]["body"].text.nonempty ?? t("No messages yet.")).lineLimit(2)
                                             if let stamp = previous.events.last?["origin_server_ts"].number, stamp > 0 {
@@ -738,12 +740,17 @@ struct HomeRoomDetails: View {
                     let members = room.state.values.filter { $0["type"].text == "m.room.member" && ["join","invite"].contains($0["content"]["membership"].text) }.sorted { $0["state_key"].text < $1["state_key"].text }
                     Text(AuthCopy.interface("Members", language: language) + " · \(members.count)").font(.system(size:14,weight:.medium)).foregroundStyle(.secondary)
                     ForEach(members,id:\.memberKey) { member in
-                        HStack { Image(systemName:"person.crop.circle"); Text(member["content"]["displayname"].text.nonempty ?? "GuDuu"); Spacer(); if member.memberKey == model.userID { Text(t("You")).foregroundStyle(.secondary) } else if member["content"]["membership"].text == "invite" { Text(SocialCopy.text("Waiting for acceptance",language:language)).font(.caption).foregroundStyle(.secondary) } }.padding(.vertical,8)
+                        HStack(spacing: embedded ? 12 : nil) { Image(systemName:"person.crop.circle"); Text(member["content"]["displayname"].text.nonempty ?? "GuDuu"); Spacer(); if member.memberKey == model.userID { Text(t("You")).foregroundStyle(.secondary) } else if member["content"]["membership"].text == "invite" { Text(SocialCopy.text("Waiting for acceptance",language:language)).font(.caption).foregroundStyle(.secondary) } }.padding(.vertical,8)
+                    }
+                    let files = embedded ? Array(room.messages().filter { ["m.file", "m.image", "m.video", "m.audio"].contains($0["content"]["msgtype"].text) && !$0["content"]["url"].text.isEmpty }.suffix(8).reversed()) : []
+                    if !files.isEmpty {
+                        Text(AuthCopy.interface("desk.Files", language: language)).font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary).padding(.top, 8)
+                        ForEach(files, id: \.eventID) { RoomAttachmentCard(content: $0["content"], api: model.api, roomID: id, compact: true) }
                     }
                 } else { Text(t("This conversation is no longer available.")) }
-            }.frame(maxWidth:.infinity,alignment:.leading).padding(24)
+            }.font(embedded ? .system(size: 17) : nil).frame(maxWidth:.infinity,alignment:.leading).padding(24)
         }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).modifier(AuthAppearance())
-            .modifier(TerminalSheetNavigation(title: t("Conversation details"), quiet: true))
+            .modifier(TerminalSheetNavigation(hidden: embedded, title: t("Conversation details"), quiet: true))
             .sheet(isPresented:$showInvite) { HomeSocialView(model:model,mode:"invite",onOpen:{showInvite = false},channel:id) }
     }
 }

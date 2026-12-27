@@ -200,6 +200,7 @@ struct LiveConversationPane: View {
     var inputExpanded = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.serviceConnection) private var connection
+    @Environment(\.deskRoomInfo) private var deskInfo
     @State private var viewportHeight: CGFloat = 0
     @State private var positionedDestination: String?
     @State private var sourceLayoutDestination: String?
@@ -237,8 +238,11 @@ struct LiveConversationPane: View {
         let rowSpacing: CGFloat = Duet.active ? 16 : model.currentRoom == nil ? 28 : 18
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
+            if deskInfo != nil, model.currentRoom != nil { Color.clear.frame(height: 0).pageOptions { deskRoomControls } }
             ScrollView {
                 VStack(alignment: .leading, spacing: rowSpacing) {
+                    // Keeps the first message clear of the Mac top bar's fade.
+                    if deskInfo != nil, model.currentRoom != nil { Color.clear.frame(height: 8) }
                     // A failed send is explained once, at the composer.
                     if let error = model.selectedRoom == nil ? model.aiError : model.roomError {
                         // The app-wide notice already says the server cannot be reached.
@@ -605,7 +609,7 @@ struct LiveConversationPane: View {
                 .onChange(of:model.pending[model.destination]?.id) { _, value in if value != nil { newMark = nil; catchingUpUntil = .distantPast; userScrolling = false; followLatest = true; proxy.scrollTo("latest",anchor:.bottom) } }
                 // Like Main AI's top bar: messages scroll on under the title, which fades into them.
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if let room = model.currentRoom { roomHeader(room).background { FeatheredGlass(top: true, safeInset: 0) } }
+                    if let room = model.currentRoom, deskInfo == nil || searching { roomHeader(room).background { FeatheredGlass(top: true, safeInset: 0) } }
                 }
             }
         }
@@ -628,9 +632,26 @@ struct LiveConversationPane: View {
             prependingHistory = false
         }
     }
+    /// Mac: the window's top bar names the room, so its controls join that bar.
+    private var deskRoomControls: some View {
+        HStack(spacing: 2) {
+            Button { searching.toggle(); if !searching { messageSearch = "" } } label: { Image(systemName: "magnifyingglass").topBarControl() }
+                .accessibilityLabel(t("Search")).accessibilityIdentifier("room.search")
+            GuDuuMenu { roomMenu } label: { Image(systemName: "ellipsis").topBarControl() }
+                .accessibilityLabel(RoomCopy.text("Conversation details", language: language))
+            Button { if let toggle = deskInfo?.toggle { toggle() } else { showDetails = true } } label: { Image(systemName: "sidebar.right").topBarControl() }
+                .foregroundStyle(deskInfo?.shown == true ? TerminalTheme.accent : TerminalTheme.ink)
+                .accessibilityLabel(AuthCopy.interface("Members", language: language))
+                .accessibilityAddTraits(deskInfo?.shown == true ? .isSelected : []).accessibilityIdentifier("room.info")
+        }.buttonStyle(.plain).foregroundStyle(TerminalTheme.ink)
+    }
+    @ViewBuilder private var roomMenu: some View {
+        Button { showDetails = true } label: { Label(RoomCopy.text("Conversation details", language: language), systemImage: "info.circle") }
+        Button { Task { await model.refresh() } } label: { Label(t("Refresh"), systemImage: "arrow.clockwise") }
+    }
     private func roomHeader(_ room: HomeRoom) -> some View {
         VStack(spacing: 8) {
-            HStack(spacing: 10) {
+            if deskInfo == nil { HStack(spacing: 10) {
                 if room.direct { HomePeerAvatar(model: model, room: room, size: 36) } else { Image(systemName: "number")
                     .font(.system(size: 19, weight: .medium)).foregroundStyle(TerminalTheme.accent)
                     .frame(width: 36, height: 36)
@@ -642,12 +663,9 @@ struct LiveConversationPane: View {
                 Button { searching.toggle(); if !searching { messageSearch = "" } } label: {
                     Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
                 }.accessibilityLabel(t("Search"))
-                GuDuuMenu {
-                    Button { showDetails = true } label: { Label(RoomCopy.text("Conversation details", language: language), systemImage: "info.circle") }
-                    Button { Task { await model.refresh() } } label: { Label(t("Refresh"), systemImage: "arrow.clockwise") }
-                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                GuDuuMenu { roomMenu } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
                 .accessibilityLabel(RoomCopy.text("Conversation details", language: language))
-            }
+            } }
             if searching {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -659,6 +677,8 @@ struct LiveConversationPane: View {
                 }.padding(12).background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 12))
             }
         }.padding(.horizontal, 20).padding(.bottom, 12)
+            // Below the Mac top bar's fade.
+            .padding(.top, deskInfo == nil ? 0 : 34)
             .foregroundStyle(TerminalTheme.ink)
     }
     private func message(_ value:String,own:Bool,label:String, reaction:String = "") -> some View {
@@ -1057,6 +1077,8 @@ struct RoomAttachmentCard: View {
     let content: NodeJSON
     let api: HomeAPI
     let roomID: String
+    /// One line in a list of files; pictures keep their name instead of a tile.
+    var compact = false
     @State private var thumbnail: UIImage?
     @State private var previewURL: URL?
     @State private var directory: URL?
@@ -1084,7 +1106,7 @@ struct RoomAttachmentCard: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
-            Button { download = Task { await open() } } label: { if media { tile } else { row } }
+            Button { download = Task { await open() } } label: { if compact { line } else if media { tile } else { row } }
                 .buttonStyle(.plain).disabled(loading).accessibilityLabel(filename)
             if let error { Text(error).font(.caption).foregroundStyle(.secondary) }
         }.filePreview($previewURL)
@@ -1093,6 +1115,14 @@ struct RoomAttachmentCard: View {
                 if url == nil, let directory { try? FileManager.default.removeItem(at:directory); self.directory = nil }
             }
             .onDisappear { download?.cancel(); if previewURL == nil, let directory { try? FileManager.default.removeItem(at:directory) } }
+    }
+    private var line: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(TerminalTheme.accent)
+            Text(filename).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            if loading { TerminalLoading() }
+        }.frame(minHeight: 32).contentShape(Rectangle())
     }
     private var row: some View {
         HStack(spacing:12) {
@@ -1128,7 +1158,7 @@ struct RoomAttachmentCard: View {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
     private func loadThumbnail() async {
-        guard media, thumbnail == nil, let uri = Self.automaticPreview(content) else { return }
+        guard media, !compact, thumbnail == nil, let uri = Self.automaticPreview(content) else { return }
         await AttachmentPreviewGate.shared.acquire()
         if !Task.isCancelled, let bytes = try? await api.previewMedia(uri: uri, room: roomID), !Task.isCancelled {
             // Decode and downscale off the main thread. A failure leaves the tile tappable.

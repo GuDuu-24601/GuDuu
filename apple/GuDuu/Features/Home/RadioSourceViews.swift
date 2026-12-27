@@ -158,11 +158,11 @@ struct RadioGenerationControls<Content: View>: View {
                 Image(systemName: "waveform").font(.system(size: 17)).foregroundStyle(TerminalTheme.accent)
                     .frame(width: 40, height: 40).background(TerminalTheme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(AuthCopy.interface("Your personal radio", language: language)).font(.system(size: 15, weight: .semibold))
+                    Text(AuthCopy.interface("Your personal radio", language: language)).font(Duet.ui(15).weight(.semibold))
                     Text(model.radioGenerator.jobs.first.map(status) ?? AuthCopy.interface("Connect NotebookLM on Mac to use radio across devices.", language: language))
-                        .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(Duet.ui(12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button { showSettings = true } label: {
-                        Text(AuthCopy.interface("Connection details", language: language)).font(.system(size: 13, weight: .medium))
+                        Text(AuthCopy.interface("Connection details", language: language)).font(Duet.ui(13).weight(.medium))
                             .foregroundStyle(TerminalTheme.accent).padding(.vertical, 6).padding(.trailing, 24).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("radio.connect")
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -535,9 +535,16 @@ struct FeedVideoEditor: View {
 struct FeedStoryImages: View {
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     let item: NodeJSON
+    /// Mac: the picture stands beside the story at a fixed size; more pictures scroll within it.
+    var tile: CGSize? = nil
     private var images: [FeedStoryImage] { FeedStoryImage.parse(item) }
     var body: some View {
-        if images.count == 1, let image = images.first {
+        if let tile, !images.isEmpty {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) { ForEach(images) { thumbnail($0).frame(width: tile.width) } }.scrollTargetLayout()
+            }.scrollIndicators(.hidden).scrollTargetBehavior(.paging).frame(width: tile.width, height: tile.height)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+        } else if images.count == 1, let image = images.first {
             thumbnail(image).frame(maxWidth: .infinity)
         } else if !images.isEmpty {
             ScrollView(.horizontal) {
@@ -551,15 +558,15 @@ struct FeedStoryImages: View {
         FeedCachedImage(url: value.url) { phase in
             switch phase {
             case .success(let image):
-                image.resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 200)
+                image.resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: tile?.height ?? 200)
                     .clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                     .accessibilityLabel(value.alt.isEmpty ? AuthCopy.interface("Image from source", language: language) : value.alt)
             case .empty:
                 RoundedRectangle(cornerRadius: 12).fill(TerminalTheme.ink.opacity(0.04))
-                    .frame(height: 200).overlay(TerminalLoading()).accessibilityLabel(AuthCopy.interface("Loading image", language: language))
+                    .frame(height: tile?.height ?? 200).overlay(TerminalLoading()).accessibilityLabel(AuthCopy.interface("Loading image", language: language))
             default:
                 RoundedRectangle(cornerRadius: 12).fill(TerminalTheme.ink.opacity(0.04))
-                    .frame(height: 200).overlay(Image(systemName: "photo").foregroundStyle(.secondary))
+                    .frame(height: tile?.height ?? 200).overlay(Image(systemName: "photo").foregroundStyle(.secondary))
             }
         }
     }
@@ -585,6 +592,8 @@ struct FeedVideoCard: View {
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     let video: FeedVideoReference
     var onOpen: () -> Void = {}
+    /// Tells a narrow place that the player opened, so it can give it the full width.
+    var onPlaying: (Bool) -> Void = { _ in }
     @State private var playing = false
     @State private var openingYouTube = false
     @State private var officialPage: FeedOfficialPage?
@@ -638,6 +647,7 @@ struct FeedVideoCard: View {
                 }.font(.caption)
             }
         }.foregroundStyle(TerminalTheme.accent)
+            .onChange(of: playing) { _, value in onPlaying(value) }
             .fullScreenCover(item: $officialPage) { page in
                 FeedWebReader(url: page.url)
             }
@@ -901,6 +911,9 @@ struct FeedForwardPicker: View {
         decoded.totalCostLimit = 48 * 1024 * 1024
         decoded.countLimit = 100
     }
+    #if DEBUG
+    func sample(_ image: UIImage, for url: URL) { decoded.setObject(image, forKey: url as NSURL) }
+    #endif
     func cached(_ url: URL) -> UIImage? { decoded.object(forKey: url as NSURL) }
     func image(_ url: URL) async -> UIImage? {
         guard url.scheme == "https" else { return nil }

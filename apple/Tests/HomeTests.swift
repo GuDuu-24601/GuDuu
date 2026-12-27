@@ -5116,3 +5116,39 @@ final class ChatContractTests: XCTestCase {
         XCTAssertFalse(current.executing(.object(["goal_receipt":.string("other"),"goal_progress":card])))
     }
 }
+
+/// The Mac's back and forward buttons.
+final class DeskTrailTests: XCTestCase {
+    func testBackAndForwardReturnToVisitedPages() {
+        var trail = DeskTrail()
+        trail.moved(from: "chat:a", to: "tab:Goals")
+        trail.moved(from: "tab:Goals", to: "tab:Ideas")
+        XCTAssertEqual(trail.step(back: true, from: "tab:Ideas"), "tab:Goals")
+        // Arriving at the requested page is not a new visit.
+        trail.moved(from: "tab:Ideas", to: "tab:Goals")
+        XCTAssertEqual(trail.back, ["chat:a"])
+        XCTAssertEqual(trail.forward, ["tab:Ideas"])
+        XCTAssertEqual(trail.step(back: false, from: "tab:Goals"), "tab:Ideas")
+        trail.moved(from: "tab:Goals", to: "tab:Ideas")
+        XCTAssertEqual(trail.back, ["chat:a", "tab:Goals"])
+        XCTAssertTrue(trail.forward.isEmpty)
+    }
+
+    func testOpeningAPageClearsForwardAndLoadingChatsAreSkipped() {
+        var trail = DeskTrail()
+        trail.moved(from: "", to: "chat:a")
+        XCTAssertTrue(trail.back.isEmpty)
+        trail.moved(from: "chat:a", to: "tab:Goals")
+        _ = trail.step(back: true, from: "tab:Goals")
+        trail.moved(from: "tab:Goals", to: "chat:a")
+        trail.moved(from: "chat:a", to: "room:r")
+        XCTAssertEqual(trail.back, ["chat:a"])
+        XCTAssertTrue(trail.forward.isEmpty)
+        XCTAssertNil(trail.step(back: false, from: "room:r"))
+    }
+
+    func testMacLayoutStaysOffOnPhonesAndPads() {
+        XCTAssertFalse(Duet.desk)
+        XCTAssertEqual(Duet.columnWidth, Duet.maxWidth)
+    }
+}

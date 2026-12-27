@@ -796,7 +796,7 @@ final class HomeModel {
     private var pageCache: [String: (value: NodeJSON, date: Date)] = [:]
     private var pageReads: [String: Task<NodeJSON, Error>] = [:]
     private var pageWarmup: Task<Void, Never>?
-    private var ideasReadAt = Date.distantPast
+    var ideasReadAt = Date.distantPast
     private func pageKey(_ tab: String, _ query: String, _ collection: String) -> String {
         // Length prefixes avoid ambiguous keys when user text contains separators.
         [tab, query, collection].map { "\($0.utf8.count):\($0)" }.joined()

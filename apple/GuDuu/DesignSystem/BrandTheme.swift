@@ -187,7 +187,7 @@ struct TerminalActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let destructive = configuration.role == .destructive
         if Dawn.active {
-            configuration.label.font(fills ? .body.weight(.medium) : primary ? Dawn.pill : Dawn.label)
+            configuration.label.font(fills ? .body.weight(.medium) : Duet.desk ? Duet.row.weight(.medium) : primary ? Dawn.pill : Dawn.label)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14).padding(.vertical, fills ? 4 : 0)
                 .frame(maxWidth: fills ? .infinity : nil, minHeight: 44)
@@ -398,20 +398,50 @@ struct PersonalComposerAction: View {
 /// Keeps the first row of a page clear of the top bar's fade.
 let pageTopMargin: CGFloat = 36
 /// A page's own controls, shown in the app's top bar beside Settings instead of in a title row.
-private struct PageOptionsKey: PreferenceKey {
-    static var defaultValue: AnyView? { nil }
-    static func reduce(value: inout AnyView?, nextValue: () -> AnyView?) { value = value ?? nextValue() }
+private struct PageBar {
+    var options: AnyView?
+    /// Controls of the item shown beside a list on the Mac. Present only while both columns are visible.
+    var detail: AnyView?
+    /// Where the detail column starts.
+    var split: CGFloat = Duet.listWidth
+}
+private struct PageBarKey: PreferenceKey {
+    static var defaultValue: PageBar { PageBar() }
+    static func reduce(value: inout PageBar, nextValue: () -> PageBar) {
+        let next = nextValue()
+        value = PageBar(options: value.options ?? next.options, detail: value.detail ?? next.detail, split: value.detail == nil ? next.split : value.split)
+    }
 }
 extension View {
     func pageOptions<Options: View>(@ViewBuilder _ options: () -> Options) -> some View {
-        preference(key: PageOptionsKey.self, value: AnyView(options()))
+        let view = AnyView(options())
+        return transformPreference(PageBarKey.self) { $0.options = view }
+    }
+    func pageDetail<Controls: View>(at split: CGFloat = Duet.listWidth, @ViewBuilder _ controls: () -> Controls) -> some View {
+        let view = AnyView(controls())
+        return transformPreference(PageBarKey.self) { $0.detail = view; $0.split = split }
     }
     /// Places the current page's controls in the top bar. In the Duet skin they share one capsule
     /// with `always`, the control every page has; `fallback` fills in where a page has none of its own.
-    func showsPageOptions<Fallback: View, Always: View>(@ViewBuilder fallback: @escaping () -> Fallback,
+    /// `plain` drops the capsule and uses the Mac's lower bar.
+    func showsPageOptions<Fallback: View, Always: View>(plain: Bool = false, @ViewBuilder fallback: @escaping () -> Fallback,
                                                         @ViewBuilder always: @escaping () -> Always) -> some View {
-        overlayPreferenceValue(PageOptionsKey.self, alignment: .topTrailing) { options in
-            if Duet.active {
+        overlayPreferenceValue(PageBarKey.self, alignment: .topTrailing) { page in
+            let options = page.options, detail = page.detail
+            if plain {
+                    let bar = HStack(spacing: 2) {
+                        always()
+                        if let options { options } else { fallback() }
+                    }.frame(height: Duet.barHeight).padding(.trailing, detail == nil ? 16 : 8)
+                    if let detail {
+                        HStack(alignment: .top, spacing: 0) {
+                            bar.frame(width: page.split, alignment: .trailing)
+                            Rectangle().fill(TerminalTheme.border).frame(width: 1).allowsHitTesting(false)
+                            Spacer(minLength: 0)
+                            detail.frame(height: Duet.barHeight).padding(.trailing, 16)
+                        }
+                    } else { bar }
+            } else if Duet.active {
                 HStack(spacing: 0) {
                     if let options { options } else { fallback() }
                     always()

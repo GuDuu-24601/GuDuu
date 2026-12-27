@@ -70,6 +70,7 @@ struct PersonalLibraryPane: View {
             ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
+                    if Duet.desk { deskFilter } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             filterButton("all", AuthCopy.interface("LibraryViews.All", language: language), "square.grid.2x2")
@@ -82,6 +83,7 @@ struct PersonalLibraryPane: View {
                             }
                         }
                     }
+                    }
                     if filter == "radio" { RadioLibrarySection(model: model, query: submittedQuery) } else {
                     collectionStatus
                     HStack {
@@ -92,7 +94,7 @@ struct PersonalLibraryPane: View {
                             Button { deletingFolder = true } label: { Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Delete folder", language: language)).disabled(!model.libraryCanEdit)
                         }
                         if !model.resourceLoading && model.resourceError == nil && !(visible.isEmpty && (!showsFeedSaved || savedFeedItems.isEmpty)) {
-                            Text(String(visible.count + (showsFeedSaved ? savedFeedItems.count : 0)) + (hasMore ? "+" : "") + AuthCopy.interface(" results", language: language)).font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text(String(visible.count + (showsFeedSaved ? savedFeedItems.count : 0)) + (hasMore ? "+" : "") + AuthCopy.interface(" results", language: language)).font(Duet.ui(12)).foregroundStyle(.secondary)
                         }
                     }
                     if !submittedQuery.isEmpty {
@@ -116,8 +118,8 @@ struct PersonalLibraryPane: View {
                     }
                     if showsFeedSaved, filter == "all" { feedSavedSection }
                     }
-                }.frame(maxWidth: 1100, alignment: .leading)
-                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity).id("library.top")
+                }.frame(maxWidth: Duet.pageWidth, alignment: .leading)
+                    .padding(.horizontal, geometry.size.width < 500 ? 18 : 28).padding(.top, Duet.desk ? 30 : pageTopMargin).padding(.bottom, 24).frame(maxWidth: .infinity).id("library.top")
             }.safeAreaInset(edge: .bottom, spacing: 0) { composer }
                 // "Show all" sits far down the page; the list it opens starts at the top.
                 .onChange(of: filter) { reader.scrollTo("library.top", anchor: .top) }
@@ -126,8 +128,10 @@ struct PersonalLibraryPane: View {
             // Opened before the first chat snapshot, folders are not offered yet: load them once they are.
             .task(id: model.chatContract.allows("personal_library_collection")) { await model.refreshLibraryCollection() }
             .task { async let bookmarks: Void = model.refreshFeedBookmarks(); while !Task.isCancelled { await model.refreshRadioGeneration(); try? await Task.sleep(for: .seconds(10)) }; _ = await bookmarks }
-            #if DEBUG
+            #if DEBUG || targetEnvironment(macCatalyst)
             .pageOptions { options }
+            #endif
+            #if DEBUG
             .sheet(isPresented: $previewAcceptance) { FilePreviewAcceptance() }
             #endif
             .sheet(isPresented: $editingFolder) { folderEditor }
@@ -184,14 +188,15 @@ struct PersonalLibraryPane: View {
     }
     /// The same choices for a resource and a saved update, with a mark on where it is now.
     private func folderMenu(_ item: NodeJSON, current: String?, move: @escaping (String) -> Void) -> some View {
-        GuDuuMenu {
-            folderChoice("Save without a folder", chosen: current == "") { move("") }
-            ForEach(folders, id: \.libraryFolderID) { folder in
-                folderChoice(folder["name"].text, chosen: current == folder["id"].text) { move(folder["id"].text) }
-            }
-            Button(AuthCopy.interface("New folder", language: language)) { editFolder(moving: item) }.disabled(folders.count >= 50)
-        } label: { Image(systemName: "folder.badge.plus").frame(width: 44, height: 44).contentShape(Rectangle()) }
+        GuDuuMenu { folderChoices(item, current: current, move: move) } label: { Image(systemName: "folder.badge.plus").frame(width: 44, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain).accessibilityLabel(AuthCopy.interface("Move to folder", language: language))
+    }
+    @ViewBuilder private func folderChoices(_ item: NodeJSON, current: String?, move: @escaping (String) -> Void) -> some View {
+        folderChoice("Save without a folder", chosen: current == "") { move("") }
+        ForEach(folders, id: \.libraryFolderID) { folder in
+            folderChoice(folder["name"].text, chosen: current == folder["id"].text) { move(folder["id"].text) }
+        }
+        Button(AuthCopy.interface("New folder", language: language)) { editFolder(moving: item) }.disabled(folders.count >= 50)
     }
     private func folderChoice(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -224,7 +229,7 @@ struct PersonalLibraryPane: View {
                 ForEach(filter == "all" ? Array(savedFeedItems.prefix(3)) : savedFeedItems, id: \.dictionaryIDForFeed) { item in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(alignment: .top) {
-                            Text(item["title"].text).font(.system(size: 17, weight: .semibold))
+                            Text(item["title"].text).font(Duet.ui(17).weight(.semibold))
                             Spacer()
                             folderMenu(item, current: model.feedBookmarkFolder(item)?["id"].text ?? "") { folder in Task { await model.setFeedBookmark(item, saved: true, folder: folder) } }
                                 .disabled(!model.libraryCanEdit || model.feedBookmarksBusy)
@@ -274,6 +279,8 @@ struct PersonalLibraryPane: View {
                 }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
                 .background(TerminalTheme.accent.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
+        } else if Duet.desk {
+            deskCards
         } else {
             LazyVStack(alignment: .leading, spacing: 22) {
                 ForEach(HomeModel.libraryRowKeys(visible), id: \.key) { row in
@@ -295,6 +302,66 @@ struct PersonalLibraryPane: View {
                 .frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(filter == key ? TerminalTheme.accent : TerminalTheme.ink.opacity(0.6))
             .accessibilityAddTraits(filter == key ? .isSelected : [])
+    }
+    /// Mac: one row of kinds, then the user's folders.
+    @ViewBuilder private var deskFilter: some View {
+        let savedReady = model.libraryCollection != .null || model.feedBookmarksLoaded
+        GuDuuSegmented(AuthCopy.interface("LibraryViews.Library", language: language), selection: Binding(get: { filter }, set: { show($0) }), options: [
+            ("all", AuthCopy.interface("LibraryViews.All", language: language)), ("radio", AuthCopy.interface("Radio", language: language)),
+            ("generated", AuthCopy.interface("Generated", language: language)), ("uploads", AuthCopy.interface("Attachments", language: language))
+        ] + (savedReady ? [("saved", AuthCopy.interface("Saved", language: language))] : [])).accessibilityIdentifier("library.filter")
+        if !folders.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(folders, id: \.libraryFolderID) { filterButton($0["id"].text, $0["name"].text, "folder") } }
+            }
+        }
+    }
+    /// A file, or a conversation without files, on the Mac's grid.
+    private struct DeskCard: Identifiable { let id: String; let item: NodeJSON; var kind = ""; var index = 0; var name = "" }
+    private var deskCards: some View {
+        let cards = HomeModel.libraryRowKeys(visible).flatMap { row -> [DeskCard] in
+            let kinds = filter == "uploads" ? ["uploads"] : filter == "generated" ? ["files"] : ["files", "uploads"]
+            let files = kinds.flatMap { kind in
+                HomeModel.libraryFileKeys(turn: row.item["turn"].text, kind: kind, files: row.item[kind].items)
+                    .map { DeskCard(id: row.key + "|" + kind + "|" + $0.key, item: row.item, kind: kind, index: $0.index, name: $0.name) }
+            }
+            return files.isEmpty ? [DeskCard(id: row.key, item: row.item)] : files
+        }
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
+            ForEach(cards) { card in
+                let created = card.item["created"].number
+                let date = created > 0 ? Date(timeIntervalSince1970: created).formatted(.dateTime.month().day().locale(Locale(identifier: language))) : ""
+                if card.kind.isEmpty { conversationCard(card.item, date: date) }
+                else {
+                    LibraryFileRow(model: model, thread: card.item["thread"].text, turn: card.item["turn"].text, kind: card.kind, index: card.index, name: card.name,
+                                   card: LibraryFileCard(date: date, menu: AnyView(resourceActions(card.item))))
+                }
+            }
+        }
+    }
+    private func conversationCard(_ item: NodeJSON, date: String) -> some View {
+        let words = HomeModel.libraryHeading(title: item["title"].text, excerpt: item["excerpt"].text)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { Task { await model.openAI(item["thread"].text) } } label: {
+                Text(words.excerpt.nonempty ?? words.title).font(.system(size: 15)).foregroundStyle(TerminalTheme.secondary).lineSpacing(4).multilineTextAlignment(.leading)
+                    .padding(16).frame(maxWidth: .infinity, alignment: .topLeading).frame(height: LibraryFileCard.height, alignment: .topLeading).clipped()
+                    .background(TerminalTheme.accent.opacity(0.06)).contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(item["thread"].text.isEmpty).accessibilityHint(AuthCopy.interface("LibraryViews.Open conversation", language: language))
+            LibraryCardFoot(symbol: "bubble.left", name: words.title.nonempty ?? AuthCopy.interface("LibraryViews.Untitled conversation", language: language), detail: date) { resourceActions(item) }
+        }.modifier(LibraryCardFrame())
+    }
+    @ViewBuilder private func resourceActions(_ item: NodeJSON) -> some View {
+        let turn = item["turn"].text
+        let bookmark = model.libraryCollection["bookmarks"].items.first { $0["turn"].text == turn }
+        Button { Task { await model.openAI(item["thread"].text) } } label: { Label(AuthCopy.interface("LibraryViews.Open conversation", language: language), systemImage: "bubble.left") }
+            .disabled(item["thread"].text.isEmpty)
+        if saved(turn) {
+            Button { Task { await model.setLibraryBookmark(turn: turn, folder: nil) } } label: { Label(AuthCopy.interface("Unsave resource", language: language), systemImage: "bookmark.slash") }
+                .disabled(!model.libraryCanEdit)
+        }
+        GuDuuMenuSection(AuthCopy.interface(saved(turn) ? "Move to folder" : "Save resource", language: language)) {
+            folderChoices(item, current: bookmark?["folder"].text) { folder in Task { await model.setLibraryBookmark(turn: turn, folder: folder) } }
+        }.disabled(!model.libraryCanEdit)
     }
     private func resourceRow(_ item: NodeJSON) -> some View {
         let words = HomeModel.libraryHeading(title: item["title"].text, excerpt: item["excerpt"].text)
@@ -359,6 +426,6 @@ struct PersonalLibraryPane: View {
                     .buttonStyle(.plain).disabled(query.count > 120 || model.resourceLoading)
                     .accessibilityLabel(AuthCopy.interface("Search resources", language: language)).accessibilityIdentifier("library.submit")
             }.modifier(PersonalComposerSurface(focused: writing))
-        }.padding(.horizontal, 20).padding(.vertical, 12).background(TerminalTheme.background)
+        }.frame(maxWidth: Duet.desk ? Duet.pageWidth : nil).padding(.horizontal, Duet.desk ? 28 : 20).padding(.top, 12).padding(.bottom, Duet.desk ? 18 : 12).frame(maxWidth: .infinity).background(TerminalTheme.background)
     }
 }

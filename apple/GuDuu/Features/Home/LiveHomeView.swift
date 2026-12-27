@@ -44,8 +44,13 @@ struct LiveHomeView: View {
         withAnimation(.easeInOut(duration: 0.3)) { showTour = false }
         if introducePermissions && !permissionsIntroduced { showPermissionIntroduction = true }
     }
+    private func finishServerSetup() {
+        if tourAfterSetup { tourAfterSetup = false; withAnimation(.easeInOut(duration: 0.3)) { showTour = true } }
+        else if !permissionsIntroduced && !showTour { showPermissionIntroduction = true }
+    }
     var body: some View {
-        HomePreviewView(onSignOut:onSignOut, signOutBusy:signOutBusy, model:home)
+        HomePreviewView(onSignOut:onSignOut, signOutBusy:signOutBusy, model:home,
+                        serverSetup: Duet.desk ? serverSetup : nil, onServerSetupClosed: { serverSetup = nil; finishServerSetup() })
             .task(id:scenePhase) { if scenePhase == .active { async let notifications: Void = PhoneNotifications.shared.attach(home); await home.run(); await notifications } }
             .task { home.appleSubscriptions.attach(home) }
             .task {
@@ -60,10 +65,8 @@ struct LiveHomeView: View {
                 tourAfterSetup = showTour; showTour = false
                 serverSetup = setup
             }
-            .sheet(isPresented: Binding(get: { serverSetup != nil }, set: { if !$0 { serverSetup = nil } }), onDismiss: {
-                if tourAfterSetup { tourAfterSetup = false; withAnimation(.easeInOut(duration: 0.3)) { showTour = true } }
-                else if !permissionsIntroduced && !showTour { showPermissionIntroduction = true }
-            }) {
+            // The Mac shows the same settings as a page in its window.
+            .sheet(isPresented: Binding(get: { serverSetup != nil && !Duet.desk }, set: { if !$0 { serverSetup = nil } }), onDismiss: { finishServerSetup() }) {
                 if let serverSetup { ServerSetupSheet(setup: serverSetup) { self.serverSetup = nil } }
             }
             .onAppear {

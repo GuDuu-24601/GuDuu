@@ -10,6 +10,9 @@ struct HomePreviewView: View {
     var onSignOut: (() -> Void)? = nil
     var signOutBusy = false
     var model: HomeModel? = nil
+    /// Mac: the user's own server still needs its first setup, which opens as the Settings page.
+    var serverSetup: ServerSetupModel? = nil
+    var onServerSetupClosed: () -> Void = {}
     @AppStorage(QuickMenuLayout.storageKey) private var quickMenuLayout = ""
     @AppStorage("guduu.quickMenu.accounts.v2") private var accountLayouts = ""
     private var menuTitles: [String] { QuickMenuLayout.decode(QuickMenuLayout.scoped(accountLayouts, scope: model?.commandPreferenceKey, fallback: quickMenuLayout)) }
@@ -26,6 +29,7 @@ struct HomePreviewView: View {
     @State private var showProfile = false
     @State private var settingsInitialPage = "Settings"
     @AppStorage("guduu.desk.info") private var deskInfo = true
+    @State private var deskAssistant = false
     @State private var settingsInitialFeature: String?
     @State private var showGoalWorkbench = false
     @State private var showCompanionSpace = false
@@ -204,8 +208,9 @@ struct HomePreviewView: View {
                 .onChange(of: model?.terminalOpenRequest ?? 0) { _, value in if value > 0 { choose("CLI") } }
                 .onChange(of: isHorizontal) { _, value in horizontalLayout = value }
                 .onChange(of: isWide) { _, value in wideLayout = value; showConversations = false }
-                .onChange(of: model?.destination) { _, _ in
-                    if deskSettings { showProfile = false }
+                .onChange(of: model?.destination) { old, _ in
+                    // The first chat arriving after sign-in is not a move away from Settings.
+                    if deskSettings, old != "ai:" { showProfile = false }
                     if workspacePage, model?.selectedRoom != nil { roomDirectory = nil }
                     showCommands = false; voice.cancel(); voice.panel = false; quickVoice.cancel(); quickVoice.quickNotice = nil }
                 .onChange(of: voice.phase) { _, phase in
@@ -258,6 +263,8 @@ struct HomePreviewView: View {
         // The Mac page starts at the window's own buttons instead of below an empty title bar.
         .ignoresSafeArea(.container, edges: Duet.desk && wideLayout ? .top : [])
         .deskWindow().deskPlainScrollEdge()
+        .onChange(of: serverSetup != nil, initial: true) { _, needed in if needed { openSettings(ServerSetupCopy.text("title", language)) } }
+        .onChange(of: showProfile) { _, shown in if !shown, serverSetup != nil { onServerSetupClosed() } }
         .onChange(of: deskPlace) { old, new in deskTrail.moved(from: old, to: new) }
         .background(TerminalTheme.background.ignoresSafeArea())
         .foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent)
@@ -325,6 +332,10 @@ struct HomePreviewView: View {
                     .overlay(alignment: .leading) { Rectangle().fill(TerminalTheme.border).frame(width: 1) }
                     .accessibilityIdentifier("desk.info")
             }
+            if deskAssistantColumn { deskAssistantPanel }
+        }
+        .overlay(alignment: .trailing) {
+            if deskAssistantShown, !deskAssistantColumn { deskAssistantPanel.shadow(color: .black.opacity(0.18), radius: 18) }
         }
         #else
         mainContent(safeInsets: safeInsets)
@@ -337,6 +348,18 @@ struct HomePreviewView: View {
     /// The room's people and files get a column of their own only while the messages keep a comfortable width.
     private var deskInfoFits: Bool { settingsViewport.width - (sidebarCollapsed ? 0 : Duet.sidebarWidth) >= 1020 }
     private var deskInfoColumn: Bool { Duet.desk && wideLayout && deskInfo && deskInfoFits && deskRoom != nil }
+    /// The AI's own panel: a column while the chat keeps a comfortable width, otherwise over the chat.
+    private var deskAssistantShown: Bool { deskAssistant && Duet.desk && wideLayout && model != nil && showsMainAIChat && !workspacePage && !deskSettings }
+    private var deskAssistantColumn: Bool { deskAssistantShown && settingsViewport.width - (sidebarCollapsed ? 0 : Duet.sidebarWidth) >= DeskAssistantPanel.width + 620 }
+    @ViewBuilder private var deskAssistantPanel: some View {
+        if let model {
+            DeskAssistantPanel(model: model, face: GuDuuCompanion(thinking: awaitingAI, working: model.sendingBatch || model.attachmentBusy,
+                                                                  activity: companionActivity, stageWidth: 72, size: 128),
+                               openCompanion: { showCompanionSpace = true }, close: { toggleAssistant() })
+                .blocksQuickMenu().transition(.move(edge: .trailing))
+        }
+    }
+    private func toggleAssistant() { withAnimation(.easeOut(duration: 0.2)) { deskAssistant.toggle() } }
     private func openSettings(_ page: String) {
         composing = false; settingsInitialPage = page; settingsInitialFeature = nil; showProfile = true
     }
@@ -504,7 +527,7 @@ struct HomePreviewView: View {
         Group {
             if deskSettings {
                 HomeSettingsView(model: model, onSignOut: onSignOut, signOutBusy: signOutBusy, initialPage: settingsInitialPage,
-                                 initialFeature: settingsInitialFeature, onClose: { showProfile = false })
+                                 initialFeature: settingsInitialFeature, onClose: { showProfile = false }, firstSetup: serverSetup)
                     .id(settingsInitialPage + "|" + (settingsInitialFeature ?? ""))
             } else if skeletonHistory {
                 DuetSkeleton(layout: .history, label: text("Loading…"))
@@ -588,7 +611,8 @@ struct HomePreviewView: View {
         .showsPageOptions(plain: Duet.desk && wideLayout) {
             if showsMainAIChat {
                 iconButton("ellipsis", label: ChatToolsCopy.text("Chat options", language: language)) {
-                    composing = false; chatTool = "menu"
+                    composing = false
+                    if Duet.desk && wideLayout { toggleAssistant() } else { chatTool = "menu" }
                 }.topBarControl()
             }
         } always: {
@@ -598,7 +622,7 @@ struct HomePreviewView: View {
                 }.topBarControl().accessibilityIdentifier("home.invite")
             }
         }
-        .sheet(isPresented: $showInvite) { InviteFriendsSheet(number: model?.number ?? "") }
+        .sheet(isPresented: $showInvite) { InviteFriendsSheet(number: model?.number ?? InviteCampaign.previewNumber, api: model?.api) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
             if (model == nil && !previewCLI) || showsTab("Main chat") {
@@ -723,7 +747,7 @@ struct HomePreviewView: View {
                 .modifier(SettingsPagePresentation(viewport: settingsViewport))
         }
         .sheet(isPresented: Binding(get: { showProfile && !deskSettings }, set: { if !$0, !deskSettings { showProfile = false } })) {
-            HomeSettingsView(model: model, onSignOut: onSignOut, signOutBusy: signOutBusy, initialPage: settingsInitialPage, initialFeature: settingsInitialFeature)
+            HomeSettingsView(model: model, onSignOut: onSignOut, signOutBusy: signOutBusy, initialPage: settingsInitialPage, initialFeature: settingsInitialFeature, firstSetup: serverSetup)
                 .modifier(SettingsPagePresentation(viewport: settingsViewport))
                 .presentationDetents([.large])
                 .presentationCornerRadius(28)
@@ -928,33 +952,53 @@ struct HomePreviewView: View {
         } else { legacyHeader }
     }
 
-    /// Mac: the face and the page's name sit at the left, level with the window's own buttons.
-    private var deskHeader: some View {
+    @ViewBuilder private var deskHeader: some View {
+        Group { if showsMainAIChat && !workspacePage && !deskSettings { deskChatHeader } else { deskPageHeader } }
+            .background(alignment: .top) { DeskDragArea().frame(height: Duet.barHeight) }
+    }
+
+    /// Mac, a chat with the AI: the face floats in the middle above the messages, with the chat's name under it.
+    private var deskChatHeader: some View {
+        VStack(spacing: -4) {
+            if !deskAssistantColumn { deskFace(size: 60) }
+            Button { composing = false; showHistory = true } label: {
+                HStack(spacing: 6) {
+                    Text(deskTitle).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(muted)
+                }.padding(.horizontal, 14).frame(height: 32)
+                    .background(TerminalTheme.composer, in: Capsule())
+                    .overlay { Capsule().strokeBorder(TerminalTheme.border, lineWidth: 1) }
+                    .contentShape(Capsule())
+            }.buttonStyle(.plain).disabled(model == nil).accessibilityIdentifier("desk.title").frame(maxWidth: 340)
+        }.frame(maxWidth: .infinity).padding(.top, deskAssistantColumn ? 0 : 4).padding(.bottom, deskAssistantColumn ? 0 : 6)
+            .frame(height: deskAssistantColumn ? Duet.barHeight : nil)
+            .overlay(alignment: .topLeading) {
+                if sidebarCollapsed { deskControls.padding(.leading, Duet.windowButtons).frame(height: Duet.barHeight) }
+            }
+    }
+
+    private func deskFace(size: CGFloat) -> some View {
+        GuDuuCompanion(thinking: awaitingAI, working: model?.sendingBatch == true || model?.attachmentBusy == true,
+                       activity: companionActivity, stageWidth: 72, size: size,
+                       onOpen: showsMainAIChat || (model == nil && !previewCLI) ? {
+                           composing = false; dismissQuickMenu()
+                           if model != nil { toggleAssistant() }
+                       } : nil)
+    }
+
+    /// Mac pages: the face and the page's name sit at the left, level with the window's own buttons.
+    private var deskPageHeader: some View {
         HStack(spacing: 12) {
-            if sidebarCollapsed { deskControls.padding(.leading, Duet.windowButtons).padding(.trailing, 10) }
+            if sidebarCollapsed { deskControls.padding(.leading, Duet.windowButtons - 22).padding(.trailing, 10) }
             if let room = deskRoom, let model {
                 if room.direct { HomePeerAvatar(model: model, room: room, size: 40).frame(width: 44, height: 44) }
                 else { Image(systemName: "number").font(.system(size: 21, weight: .medium)).foregroundStyle(TerminalTheme.highlight).frame(width: 44, height: 44).accessibilityHidden(true) }
             } else if deskSettings {
                 Image(systemName: "gearshape").font(.system(size: 21)).foregroundStyle(TerminalTheme.highlight).frame(width: 44, height: 44).accessibilityHidden(true)
             } else {
-                GuDuuCompanion(thinking: awaitingAI, working: model?.sendingBatch == true || model?.attachmentBusy == true,
-                               activity: companionActivity, stageWidth: 72, size: 44,
-                               onOpen: showsMainAIChat || (model == nil && !previewCLI) ? {
-                                   composing = false; dismissQuickMenu(); showGoalWorkbench = true
-                               } : nil)
-                    .frame(width: 44, height: 44)
+                deskFace(size: 44).frame(width: 44, height: 44)
             }
-            if showsMainAIChat && !workspacePage {
-                Button { composing = false; showHistory = true } label: {
-                    HStack(spacing: 7) {
-                        Text(deskTitle).font(Duet.barTitle).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(muted)
-                    }.frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(model == nil).accessibilityIdentifier("desk.title")
-            } else {
-                Text(deskTitle).font(Duet.barTitle).lineLimit(1).accessibilityAddTraits(.isHeader).accessibilityIdentifier("desk.title")
-            }
+            Text(deskTitle).font(Duet.barTitle).lineLimit(1).accessibilityAddTraits(.isHeader).accessibilityIdentifier("desk.title")
             Spacer(minLength: deskRoom == nil ? 120 : 190)
         }.padding(.horizontal, 22).frame(height: Duet.barHeight)
     }
@@ -1540,7 +1584,7 @@ struct HomePreviewView: View {
     private var deskSidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) { deskControls; Spacer(minLength: 0) }
-                .padding(.leading, Duet.windowButtons).frame(height: Duet.barHeight)
+                .padding(.leading, Duet.windowButtons).frame(height: Duet.barHeight).background { DeskDragArea() }
             if deskSearching {
                 HStack(spacing: 9) {
                     Image(systemName: "magnifyingglass").foregroundStyle(muted)
@@ -1643,25 +1687,36 @@ struct HomePreviewView: View {
         })
     }
 
-    private func deskRow(_ title: String, _ icon: String, selected: Bool = false, available: Bool = true, badge: GuDuuUnreadBadge = .none,
+    /// The install guide's pictures show the public edition, which has no local AI page.
+    private func deskHides(_ icon: String) -> Bool {
+        #if DEBUG
+        icon == "desktopcomputer" && OwnServerSample.active
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder private func deskRow(_ title: String, _ icon: String, selected: Bool = false, available: Bool = true, badge: GuDuuUnreadBadge = .none,
                          avatarRoom: HomeRoom? = nil, action: @escaping () -> Void) -> some View {
-        Button {
-            guard !GuDuuContextDispatcher.swallowsTap && !swipedSidebar else { return }
-            if deskSettings { showProfile = false }
-            action()
-        } label: {
-            HStack(spacing: 12) {
-                Group {
-                    if let avatarRoom, let model { HomePeerAvatar(model: model, room: avatarRoom, size: 26) }
-                    else { Image(systemName: icon).font(.system(size: 18)).foregroundStyle(selected ? TerminalTheme.highlight : TerminalTheme.ink.opacity(0.75)) }
-                }.frame(width: 26).accessibilityHidden(true)
-                Text(title).font(selected ? Duet.row.weight(.medium) : Duet.row).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 0)
-                GuDuuUnreadBadgeView(badge: badge)
-            }.padding(.horizontal, 10).frame(minHeight: 38).contentShape(Rectangle())
-        }.buttonStyle(DeskRowStyle(selected: selected)).disabled(!available).opacity(available ? 1 : 0.35)
-            .accessibilityValue(navigationBadgeDescription(badge))
-            .accessibilityAddTraits(selected ? [.isSelected] : [])
+        if !deskHides(icon) {
+            Button {
+                guard !GuDuuContextDispatcher.swallowsTap && !swipedSidebar else { return }
+                if deskSettings { showProfile = false }
+                action()
+            } label: {
+                HStack(spacing: 12) {
+                    Group {
+                        if let avatarRoom, let model { HomePeerAvatar(model: model, room: avatarRoom, size: 26) }
+                        else { Image(systemName: icon).font(.system(size: 18)).foregroundStyle(selected ? TerminalTheme.highlight : TerminalTheme.ink.opacity(0.75)) }
+                    }.frame(width: 26).accessibilityHidden(true)
+                    Text(title).font(selected ? Duet.row.weight(.medium) : Duet.row).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                    GuDuuUnreadBadgeView(badge: badge)
+                }.padding(.horizontal, 10).frame(minHeight: 38).contentShape(Rectangle())
+            }.buttonStyle(DeskRowStyle(selected: selected)).disabled(!available).opacity(available ? 1 : 0.35)
+                .accessibilityValue(navigationBadgeDescription(badge))
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+        }
     }
 
     private func deskMore(_ title: String, action: @escaping () -> Void) -> some View {

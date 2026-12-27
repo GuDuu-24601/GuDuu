@@ -76,6 +76,8 @@ struct HomeSettingsView: View {
     @State private var membershipPresented = false
     @State private var confirmSignOut = false
     @State private var serverSetup: ServerSetupModel?
+    /// The first setup of the user's own server, opened right after signing in.
+    var firstSetup: ServerSetupModel? = nil
     /// The administrator's settings of the user's own server (owner decision 2026-12-26).
     private var serverPage: String { ServerSetupCopy.text("title", language) }
     private var subtle: Color { TerminalTheme.ink.opacity(0.50) }
@@ -313,8 +315,8 @@ struct HomeSettingsView: View {
         return AnyView(EmptyView())
     }
     private func serverSettings(model: HomeModel) -> some View {
-        let setup = serverSetup ?? ServerSetupModel(api: model.api)
-        return ServerSetupView(setup: setup).onAppear { if serverSetup == nil { serverSetup = setup } }
+        let setup = firstSetup ?? serverSetup ?? ServerSetupModel(api: model.api)
+        return ServerSetupView(setup: setup, welcome: firstSetup != nil, onDone: firstSetup == nil ? nil : { close() }).onAppear { if serverSetup == nil { serverSetup = setup } }
     }
     private func membershipSettings() -> some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -545,7 +547,7 @@ struct HomeSettingsView: View {
     private var ownServer: OwnServer? { ServerChoice.shared.server }
     private var ownServerCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(OwnServerCopy.text("using", language) + " " + (ownServer?.name ?? ""), systemImage: "server.rack")
+            Label(OwnServerCopy.text("inUse", language) + " · " + (ownServer?.name ?? ""), systemImage: "server.rack")
                 .font(.system(size: 14, weight: .medium))
             Text(AuthCopy.interface("This server's administrator chose the AI model. GuDuu plans and credits do not apply here.", language: language))
                 .font(.system(size: 13)).foregroundStyle(subtle).fixedSize(horizontal: false, vertical: true)

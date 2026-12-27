@@ -11,7 +11,7 @@ final class ChatCardsPreviewProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let desk = ProcessInfo.processInfo.arguments.contains("--desk")
-        let body = request.url?.path == "/personal-ai/api/v1/chat" ? desk ? DeskSample.answer(request) : ChatCardsPreview.fixture : "{}"
+        let body = OwnServerSample.active ? OwnServerSample.answer(request) : request.url?.path == "/personal-ai/api/v1/chat" ? desk ? DeskSample.answer(request) : ChatCardsPreview.fixture : "{}"
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
                                                               headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8)); client?.urlProtocolDidFinishLoading(self)
@@ -64,7 +64,7 @@ struct ChatCardsPreview: View {
                               store: CredentialStore(service: "co.guduu.cards-preview." + UUID().uuidString))
         model.ai = (try? JSONDecoder().decode(NodeJSON.self, from: Data(Self.fixture.utf8))) ?? .null
         model.number = "100 200 300"
-        if ProcessInfo.processInfo.arguments.contains("--desk") { DeskSample.fill(model) }
+        if ProcessInfo.processInfo.arguments.contains("--desk") { OwnServerSample.active ? OwnServerSample.fill(model) : DeskSample.fill(model) }
         // --new-messages opens with the last reply unread, as after another device or a scheduled task.
         if ProcessInfo.processInfo.arguments.contains("--new-messages"), case .object(var seen) = model.ai {
             let all = model.ai
@@ -87,7 +87,19 @@ struct ChatCardsPreview: View {
         }
     }
 
-    var body: some View { HomePreviewView(model: model) }
+    /// The Mac sample looks connected unless --offline asks for the other state.
+    @State private var connection: ServiceConnection = {
+        let connection = ServiceConnection(preview: true)
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--offline") { connection.phase = .offline } else if arguments.contains("--desk") { connection.phase = .connected }
+        return connection
+    }()
+    @State private var serverSetup: ServerSetupModel?
+    var body: some View {
+        HomePreviewView(model: model, serverSetup: serverSetup, onServerSetupClosed: { serverSetup = nil })
+            .task { if OwnServerSample.active { serverSetup = ServerSetupModel(api: model.api) } }
+            .environment(\.serviceConnection, connection)
+    }
 }
 
 /// Sample pages for the Mac layout: --preview-chat-cards --desk [--tab Goals|Ideas]
@@ -98,7 +110,7 @@ enum DeskSample {
         func thread(_ mark: String, _ title: String, _ ago: Int) -> String {
             #"{"id":"\#(String(repeating: mark, count: 32))","title":"\#(title)","updated":\#(now - ago)}"#
         }
-        return #"{"thread":"\#(main)","main_thread":"\#(main)","revision":"r1","can_send":true,"task_overview":{"items":[]},"threads":["#
+        return #"{"thread":"\#(main)","main_thread":"\#(main)","revision":"r1","can_send":true,"goal_automation":{"feature_cards_version":4},"task_overview":{"items":[]},"threads":["#
             + [thread("b", "主聊天", 0), thread("c", "網站改版想法", 900), thread("d", "一月旅行", 5000)].joined(separator: ",")
             + #"],"turns":[{"id":"t1","text":"幫我把週五的會議整理成重點","status":"succeeded","created":\#(now - 600),"reply":"\#(reply)"},"#
             + #"{"id":"t2","text":"我也把會議紀錄放進資源庫了","status":"succeeded","created":\#(now - 300),"reply":"收到，我會一起參考。要不要把待確認的事加入任務？"}]}"#
@@ -125,6 +137,11 @@ enum DeskSample {
             var buffer = [UInt8](repeating: 0, count: 4096)
             while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { sent.append(contentsOf: buffer.prefix(count)) }
         }
+        let clock = Date().timeIntervalSince1970
+        if request.url?.path.hasSuffix("/v1/health") == true { return #"{"connected":true}"# }
+        if request.url?.path.hasSuffix("/v1/schedules") == true {
+            return #"{"runs":[],"schedules":[{"id":"r1","title":"早晨科技電台","enabled":true,"repeat":"daily","hour":8,"minute":0,"timezone":"Asia/Taipei","next_target":\#(clock + 40000)}]}"#
+        }
         let asked = (try? JSONDecoder().decode(NodeJSON.self, from: sent)) ?? .null
         if asked["action"].text == "personal_library_file" {
             let title = ["l1": "旅行計畫.md", "l2": asked["kind"].text == "files" ? "河岸日落.jpg" : "合約草稿.pdf"][asked["turn"].text] ?? "預算表.csv"
@@ -133,6 +150,26 @@ enum DeskSample {
             return #"{"library_download":{"thread":"\#(asked["thread"].text)","turn":"\#(asked["turn"].text)","kind":"\#(asked["kind"].text)","index":\#(Int(asked["index"].number)),"original_name":"\#(title)","name":"\#(title)","rendition":"original","encoding":"base64","content":"\#(data.base64EncodedString())","size":\#(data.count),"digest":"\#(digest)"}}"#
         }
         let now = Date().timeIntervalSince1970
+        if asked["action"].text == "feature_card_state" {
+            func routine(_ id: String, _ name: String, _ days: String, _ next: Double, _ on: Bool, _ runs: String) -> String {
+                #"{"id":"\#(id)","name":"\#(name)","enabled":\#(on),"page":"","next_run_at":\#(now + next),"schedule":{"weekdays":[\#(days)],"hour":9,"minute":0,"timezone":"Asia/Taipei"},"runs":[\#(runs)]}"#
+            }
+            return #"{"feature_state":{"feature":"routines","token":"t","value":{"items":["#
+                + [routine("p1", "每日工作重點", "1,2,3,4,5", 90000, true, #"{"id":"x1","state":"succeeded","created":\#(now - 5400),"output":"整理了三件今天要先處理的事。"},{"id":"x2","state":"missed","created":\#(now - 91000)}"#),
+                   routine("p2", "每週閱讀清單", "7", 200000, false, "")].joined(separator: ",") + "]}}}"
+        }
+        if asked["action"].text == "chat_digests" {
+            let rows = [("b", "整理週五會議重點", "整理出三個重點，合作夥伴由誰回覆還沒有決定。", 1500.0), ("c", "網站改版想法", "比較了兩種首頁排版，先用單欄版本試做。", 12000), ("d", "一月旅行", "列出三個住宿地點，還沒有預訂。", 95000)]
+            return #"{"digests":["# + rows.map { row in
+                #"{"thread":"\#(String(repeating: row.0, count: 32))","turn":"\#(String(repeating: "1", count: 32))","title":"\#(row.1)","summary":"\#(row.2)","updated":\#(now - row.3),"source":"model"}"#
+            }.joined(separator: ",") + "]}"
+        }
+        if asked["action"].text == "approval_history" {
+            let rows = [("app.goal_update", "verified", 3600.0), ("google_read", "authorization_requested", 9000), ("app.idea_add", "verified", 90000), ("app.channel_leave", "dismissed", 97000)]
+            return #"{"next":0,"records":["# + rows.enumerated().map { index, row in
+                #"{"id":"a\#(index)","thread":"\#(String(repeating: "b", count: 32))","created":\#(now - row.2),"events":[{"operation":"\#(row.0)","state":"\#(row.1)"}]}"#
+            }.joined(separator: ",") + "]}"
+        }
         let news = feed.replacingOccurrences(of: "PUB1", with: String(now - 7200)).replacingOccurrences(of: "PUB2", with: String(now - 18000)).replacingOccurrences(of: "PUB3", with: String(now - 86400))
         return String(chat.dropLast()) + ",\"external_feed\":" + news + ",\"personal_library\":" + library.replacingOccurrences(of: "NOW", with: String(now - 3600)) + "}"
     }

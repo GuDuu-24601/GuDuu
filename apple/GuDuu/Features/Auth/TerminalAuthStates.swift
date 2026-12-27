@@ -52,7 +52,7 @@ struct GuDuuLaunchView: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(TerminalTheme.background.ignoresSafeArea())
+        .background(TerminalTheme.background.ignoresSafeArea()).deskWindow()
         .accessibilityElement(children: .ignore).accessibilityLabel("GuDuu")
         .onAppear {
             withAnimation(.easeOut(duration: 0.2)) { shown = true }
@@ -98,7 +98,12 @@ struct TerminalAuthGallery: View {
             return NativeAuthPage(title: "Set up your profile", message: "Preview fields only. Actual registration fields are provided by your node.", error: nil,
                 actions: [.init(id: "register", title: "Save and continue", url: origin.appendingPathComponent("login"), method: "POST", hidden: [:], fields: [.init(name: "display_name", label: "Nickname (example)", kind: "text", value: "", required: true, readOnly: false)], resend: false)], legalLinks: [])
         }
-        return NativeAuthPage(title: "Enter your email verification code", message: "A code has been sent to your email. Use the latest code to verify.", error: selection == "Error" ? "The code is invalid or expired. Check it and try again." : nil,
+        return Self.codePage(error: selection == "Error" ? "The code is invalid or expired. Check it and try again." : nil)
+    }
+    static var codePage: NativeAuthPage { codePage(error: nil) }
+    private static func codePage(error: String?) -> NativeAuthPage {
+        let origin = URL(string: "https://app.guduu.co")!
+        return NativeAuthPage(title: "Enter your email verification code", message: "A code has been sent to your email. Use the latest code to verify.", error: error,
             actions: [.init(id: "verify", title: "Verify and continue", url: origin.appendingPathComponent("login/verify"), method: "POST", hidden: [:], fields: [.init(name: "code", label: "verification_code", kind: "code", value: "", required: true, readOnly: false)], resend: false), .init(id: "resend", title: "resend_code", url: origin.appendingPathComponent("login/resend"), method: "POST", hidden: [:], fields: [], resend: true)], legalLinks: [])
     }
 }

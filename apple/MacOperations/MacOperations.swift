@@ -23,6 +23,10 @@ final class MacOperations: NSObject, GuDuuMacOperationsProtocol, @unchecked Send
         encode(["version": 1, "command": "app_sandbox", "screen": CGPreflightScreenCaptureAccess() ? "granted" : "permission_required",
                 "input": AXIsProcessTrusted() ? "granted" : "permission_required"])
     }
+    func placeWindowButtons(center: Double, except title: String) {
+        MainActor.assumeIsolated { WindowButtons.shared.start(center: center, except: title) }
+    }
+    func dragWindow(_ step: String) { MainActor.assumeIsolated { WindowButtons.shared.drag(step) } }
     func cancel(_ operation: String) {
         douyin.cancel(operation)
         lock.lock(); cancelled.insert(operation); let pid = processes[operation]; lock.unlock()

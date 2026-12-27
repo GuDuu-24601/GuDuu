@@ -38,6 +38,7 @@ struct OwnServerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var busy = false
+    @State private var contentHeight: CGFloat = 230
     @State private var failure: ServerProbe.Failure?
     @State private var candidate: ServerProbe.Candidate?
     /// Which card is chosen in this sheet; the address field belongs to "Your own server".
@@ -52,6 +53,7 @@ struct OwnServerView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let candidate { confirmation(candidate) } else { entry }
                 }.padding(24).frame(maxWidth: 520).frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
             .background(TerminalTheme.background)
             .guduuSheetBar(t("chooseServer")) {
@@ -59,6 +61,7 @@ struct OwnServerView: View {
             }
         }
         .tint(TerminalTheme.accent).modifier(AuthAppearance())
+        .modifier(FittedWindow(width: 560, height: contentHeight + 54, active: Duet.desk))
     }
 
     @ViewBuilder private var entry: some View {

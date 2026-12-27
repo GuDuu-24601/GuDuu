@@ -72,6 +72,7 @@ struct ServiceConnectionBar: View {
     var compact = false
     var iconOnly = false
     var logoSignal = false
+    var textSize: CGFloat = 12
     @Environment(\.serviceConnection) private var connection
     @Environment(\.retryServiceConnection) private var retry
     private var phase: ServiceConnection.Phase { connection?.phase ?? .unchecked }
@@ -96,7 +97,7 @@ struct ServiceConnectionBar: View {
             } else {
             HStack(spacing: 7) {
                 Image(systemName: phase == .offline ? "wifi.slash" : phase == .connected ? "circle.fill" : "circle.dotted")
-                    .font(.system(size: phase == .connected ? 6 : 11))
+                    .font(.system(size: phase == .connected ? textSize / 2 : textSize - 1))
                 if !iconOnly {
                 Text(status)
                 if phase == .offline { Image(systemName: "arrow.clockwise").font(.system(size: 10)) }
@@ -105,7 +106,7 @@ struct ServiceConnectionBar: View {
                     Spacer()
                     if connection?.preview == true || connection == nil { Text(AuthCopy.text("Preview", language: AuthCopy.language)).foregroundStyle(.secondary) }
                 }
-            }.font(.system(size: 12)).foregroundStyle(color)
+            }.font(.system(size: textSize)).foregroundStyle(color)
                 .frame(maxWidth: compact ? nil : .infinity, minHeight: 44, alignment: iconOnly ? .center : .leading).contentShape(Rectangle())
             }
         }

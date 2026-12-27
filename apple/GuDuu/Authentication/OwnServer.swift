@@ -68,6 +68,11 @@ final class ServerChoice {
         server = nil; revision += 1
     }
 
+    #if DEBUG
+    /// For previews: shown, never saved.
+    func sample(_ server: OwnServer?) { self.server = server }
+    #endif
+
     /// Read outside the main actor by `AuthConfiguration.current`.
     nonisolated static func saved(_ defaults: UserDefaults = .standard) -> OwnServer? {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(OwnServer.self, from: $0) }
@@ -154,6 +159,9 @@ struct ServerProbe {
 
     func connect(_ text: String) async throws -> Candidate {
         guard let origin = OwnServer.origin(from: text) else { throw Failure.address }
+        #if DEBUG
+        if OwnServerSample.active { return Candidate(server: OwnServerSample.server) }
+        #endif
         let observer = Observer()
         let settings = URLSessionConfiguration.ephemeral
         if let protocolClasses { settings.protocolClasses = protocolClasses }

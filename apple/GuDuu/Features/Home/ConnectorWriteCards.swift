@@ -219,7 +219,8 @@ struct ConnectorWriteRecords: View {
     private func l(_ zh: String, _ en: String, _ ja: String, _ ko: String) -> String {
         if language.hasPrefix("zh") { return zh }; if language == "ja" { return ja }; if language == "ko" { return ko }; return en
     }
-    private func state(_ value: String) -> String {
+    private func state(_ value: String) -> String { Self.state(value, language: language) }
+    static func state(_ value: String, language: String) -> String {
         switch value {
         case "prepared": return AuthCopy.interface("Awaiting confirmation", language: language)
         case "verified": return AuthCopy.interface("Sending verified", language: language)

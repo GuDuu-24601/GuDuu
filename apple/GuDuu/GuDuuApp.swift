@@ -41,6 +41,8 @@ struct GuDuuApp: App {
                         VoiceHoldPreview(action: ProcessInfo.processInfo.arguments.dropFirst(index + 1).first ?? "")
                     }
                 }
+            } else if ProcessInfo.processInfo.arguments.contains("--preview-own-server") {
+                OwnServerSignInPreview()
             } else if ProcessInfo.processInfo.arguments.contains("--preview-recovery") {
                 // --own shows a removed self-hosted server; without it, GuDuu's own service.
                 TerminalLoginView(onContinue: { _ in }, recovery: SignInRecovery(

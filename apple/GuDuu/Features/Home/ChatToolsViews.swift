@@ -17,6 +17,9 @@ import CoreImage
 struct AIChatTools: View {
     let model: HomeModel
     let initialPage: String
+    /// Inside the Mac's side panel, which stays open while a message is shown or a chat is changed.
+    var embedded = false
+    var openCompanion: (() -> Void)? = nil
     @State private var page = "menu"
     @State private var query = ""
     @State private var name = ""
@@ -26,7 +29,8 @@ struct AIChatTools: View {
     @State private var previewURL: URL?
     @State private var temporaryDirectory: URL?
     @State private var active = true
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismissSheet
+    private func dismiss() { if !embedded { dismissSheet() } }
     @AppStorage("guduu.auth.language") private var language = "zh-Hant"
     private func t(_ key: String) -> String { ChatToolsCopy.text(key, language: language) }
     @State private var executionDetail: HomeIdea?
@@ -183,18 +187,16 @@ struct AIChatTools: View {
                                 if let subject = approvalSubject(record, operation: op) {
                                     Text(subject).font(.subheadline).lineLimit(2)
                                 }
-                                Text(state.text).font(.caption.weight(.medium)).foregroundStyle(state.color)
+                                Text(state.text).font(note.weight(.medium)).foregroundStyle(state.color)
                             }
                             Spacer(minLength: 4)
                             if timestamp > 0 {
-                                Text(date.formatted(.dateTime.hour().minute().locale(locale))).font(.caption).foregroundStyle(.secondary)
+                                Text(date.formatted(.dateTime.hour().minute().locale(locale))).font(note).foregroundStyle(.secondary)
                             }
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
                         }
                     }
-                }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(TerminalTheme.ink.opacity(0.10)) }
+                }.padding(embedded ? 0 : 14).frame(maxWidth: .infinity, alignment: .leading).modifier(ToolCard(flat: embedded))
             }.buttonStyle(.plain).accessibilityHint(t("Source message"))
         }
         if historyBusy { TerminalLoading() }
@@ -205,6 +207,18 @@ struct AIChatTools: View {
             Button(AuthCopy.interface("Load earlier records", language: language)) { Task { await loadHistory(reset: false) } }
         } else if historyReady && historyRows.isEmpty {
             Text(AuthCopy.interface("No records yet", language: language)).foregroundStyle(.secondary)
+        }
+    }
+    /// App actions that were carried out, for the side panel's list of what was done.
+    private var actions: [AssistantActivity] {
+        historyRows.flatMap { record in
+            record["events"].items.enumerated().filter { $0.element["state"].text == "verified" }.map { index, event in
+                let operation = event["operation"].text
+                return AssistantActivity(id: "action." + record["id"].text + ".\(index)", title: approvalSubject(record, operation: operation) ?? approvalLabel(operation),
+                                         detail: approvalSubject(record, operation: operation) == nil ? approvalState("verified").text : approvalLabel(operation),
+                                         date: Date(timeIntervalSince1970: record["created"].number), symbol: "checkmark.circle",
+                                         thread: record["thread"].text, turn: record["id"].text)
+            }
         }
     }
     private func source(_ thread: String, _ turn: String) {
@@ -230,7 +244,9 @@ struct AIChatTools: View {
     }
 
     @ViewBuilder private var panelContent: some View {
-        if panelTab == 1 {
+        if panelTab == 1, embedded {
+            AssistantTasks(model: model, actions: actions, openGoal: { executionDetail = $0 }, source: source)
+        } else if panelTab == 1 {
             ScheduledWriteRecords(model: model, language: language, source: source)
             ConnectorWriteRecords(model: model, language: language, source: source)
             let goals = model.ideas.filter { $0.goal != nil }.sorted { $0.created > $1.created }
@@ -245,7 +261,7 @@ struct AIChatTools: View {
                             Text(taskText(goal.statusLabel)).fontWeight(.medium)
                             Spacer()
                             Text(idea.created, style: .date)
-                        }.font(.caption).foregroundStyle(.secondary)
+                        }.font(note).foregroundStyle(.secondary)
                         if let blocker = goal.blocker, !blocker.isEmpty {
                             Label(taskText(blocker), systemImage: "clock").font(.footnote)
                                 .foregroundStyle(TerminalTheme.accent).padding(.top, 4)
@@ -257,9 +273,7 @@ struct AIChatTools: View {
                                     .font(.subheadline).frame(minHeight: 44)
                             }
                         }
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                        .background(TerminalTheme.panel, in: RoundedRectangle(cornerRadius: 14))
-                        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(TerminalTheme.ink.opacity(0.12)) }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(embedded ? 0 : 16).modifier(ToolCard(flat: embedded))
                 }
             }
         } else if panelTab == 2 {
@@ -273,7 +287,40 @@ struct AIChatTools: View {
     }
     private var files: [ChatFile] { ChatFile.collect(model.turns) }
     private var title: String { ["menu":"chat_", "files":"files_", "search":"search_", "rename":"rename_", "design":"preview_"][page] ?? "chat_" }
-    var body: some View {
+    private var pageLabel: String {
+        switch page {
+        case "files": t("Files")
+        case "search": t("Search chat")
+        case "rename": t("Rename chat")
+        default: panelTab == 3 ? AuthCopy.interface("inline.ChatToolsViews.Identity", language: language) : model.chatTitle
+        }
+    }
+    /// The side panel: tabs or a way back stay in place above the page that scrolls.
+    private var column: some View {
+        VStack(spacing: 0) {
+            DeskIconTabs(selection: Binding(get: { panelTab }, set: { panelTab = $0; page = "menu"; query = "" }), options: [
+                (1, AuthCopy.interface("Tasks", language: language), "list.bullet", true),
+                (2, AuthCopy.interface("Approvals", language: language), "checkmark.shield", true),
+                (3, AuthCopy.interface("inline.ChatToolsViews.Identity", language: language), "person.crop.circle", true),
+                (0, AuthCopy.interface("Chat", language: language), "bubble.left", true),
+                (4, AuthCopy.interface("inline.ChatToolsViews.Inbox", language: language) + " · " + AuthCopy.interface("Coming later", language: language), "envelope", false)])
+                .padding(.horizontal, 20).padding(.bottom, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: page == "menu" && panelTab != 3 ? 6 : 16) {
+                    if page != "menu" {
+                        Button { page = "menu"; query = "" } label: {
+                            HStack(spacing: 8) { Image(systemName: "chevron.left").font(.system(size: 16)); Text(pageLabel).font(.system(size: 19, weight: .semibold)) }
+                                .frame(minHeight: 40).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    } else if panelTab != 2, panelTab != 1 {
+                        Text(pageLabel).font(.system(size: 19, weight: .semibold)).lineLimit(1).frame(minHeight: 40)
+                    }
+                    pages
+                }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+    private var sheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text(model.chatTitle).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
@@ -282,10 +329,20 @@ struct AIChatTools: View {
                         (0, AuthCopy.interface("Chat", language: language)), (1, AuthCopy.interface("Tasks", language: language)), (2, AuthCopy.interface("Approvals", language: language)),
                         (3, AuthCopy.interface("inline.ChatToolsViews.Identity", language: language)), (4, AuthCopy.interface("inline.ChatToolsViews.Inbox", language: language))])
                 }
+                pages
+            }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+        }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent).modifier(AuthAppearance())
+            .modifier(TerminalSheetNavigation(title: title, onBack: page != initialPage && page != "menu" ? { page = "menu"; query = "" } : nil))
+    }
+    private var diagnostics: some View {
+        GuDuuDisclosure(AuthCopy.interface("Request diagnostics", language: language)) { replayControls }
+    }
+    private var note: Font { embedded ? .system(size: 15) : .caption }
+    @ViewBuilder private var pages: some View {
                 if page == "menu", panelTab != 0 {
-                    panelContent.task(id: panelTab) { if panelTab == 1 { await model.refreshIdeas() } else if panelTab == 2 { await loadHistory(reset: true) } }
+                    panelContent.task(id: panelTab) { if panelTab == 1 { await model.refreshIdeas(); if embedded { await loadHistory(reset: true) } } else if panelTab == 2 { await loadHistory(reset: true) } }
                 } else if page == "menu" {
-                    Text("// conversation").font(.system(size: 11, design: .monospaced)).foregroundStyle(TerminalTheme.accent)
+                    if !embedded { Text("// conversation").font(.system(size: 11, design: .monospaced)).foregroundStyle(TerminalTheme.accent) }
                     if model.ai["runtime"]["current_conversation_send"].flag {
                         GuDuuToggle(AuthCopy.interface("Confirm every send", language: language),
                                isOn: Binding(get: { model.strictSendReview }, set: { model.strictSendReview = $0 }))
@@ -297,20 +354,22 @@ struct AIChatTools: View {
                             .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
-                    GuDuuDisclosure(AuthCopy.interface("Request diagnostics", language: language)) { replayControls }
+                    if !embedded { diagnostics }
                     row("folder", command: "/files", label: "Files") { page = "files" }
                     row("magnifyingglass", command: "/search", label: "Search chat") { page = "search" }
                     row("square.and.pencil", command: "/new", label: "New conversation") { Task { await model.openAI(new: true); if model.error == nil { dismiss() } } }.disabled(model.chatRunning)
                     row("pencil", command: "/rename", label: "Rename chat") { name = model.chatTitle; page = "rename" }.disabled(model.chatRunning)
                     row("arrow.clockwise", command: "/sync", label: "Refresh") { Task { await model.refreshAI() } }.disabled(model.loading)
+                    if let openCompanion { row("sparkles", command: "", label: AuthCopy.interface("inline.GoalWorkbench.Companion", language: language), action: openCompanion) }
                     #if DEBUG
-                    row("rectangle.3.group", command: "/preview", label: "介面設計預覽") {}
+                    if !embedded { row("rectangle.3.group", command: "/preview", label: "介面設計預覽") {}
                         .disabled(true).saturation(0).opacity(0.35)
-                        .accessibilityHint(HomeCopy.text("This feature is not available in this build.", language: language))
+                        .accessibilityHint(HomeCopy.text("This feature is not available in this build.", language: language)) }
                     #endif
                     if model.ai["thread"].text != model.ai["main_thread"].text {
                         row("trash", command: "/delete", label: "Delete chat", destructive: true) { confirmDelete = true }.disabled(model.chatRunning)
                     }
+                    if embedded { diagnostics.padding(.top, 14) }
                 } else if page == "design" {
                     #if DEBUG
                     ConversationDesignPreview()
@@ -364,9 +423,9 @@ struct AIChatTools: View {
                     }.disabled(model.chatRunning || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80)
                 }
                 if let error = model.error ?? model.aiError { GuDuuNotice(HomeCopy.text(error, language: language)) }
-            }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
-        }.background(TerminalTheme.background).foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent).modifier(AuthAppearance())
-            .modifier(TerminalSheetNavigation(title: title, onBack: page != initialPage && page != "menu" ? { page = "menu"; query = "" } : nil))
+    }
+    var body: some View {
+        Group { if embedded { column } else { sheet } }
             .filePreview($previewURL)
             .guduuDialog(AuthCopy.interface("Delete chat?", language: language), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(t("Delete chat"), role: .destructive) { Task { if await model.changeChat(delete: true) { dismiss() } } }
@@ -376,7 +435,7 @@ struct AIChatTools: View {
             }
             .sheet(item: $executionDetail) { idea in GoalExecutionDetail(model: model, idea: idea) }
             .onAppear { page = initialPage; active = true }
-            .onChange(of: model.ai["thread"].text) { _,_ in dismiss() }
+            .onChange(of: model.ai["thread"].text) { _,_ in if embedded { page = "menu"; query = "" } else { dismiss() } }
             .onDisappear { active = false; if previewURL == nil { cleanup() } }
             .onChange(of: previewURL) { _, value in if value == nil { cleanup() } }
     }
@@ -384,8 +443,8 @@ struct AIChatTools: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon).frame(width: 22)
-                Text(command).font(.system(size: 13, design: .monospaced)).frame(width: 64, alignment: .leading)
-                Text(t(label)).font(.system(size: 14))
+                if !embedded { Text(command).font(.system(size: 13, design: .monospaced)).frame(width: 64, alignment: .leading) }
+                Text(t(label)).font(.system(size: embedded ? 17 : 14))
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 11))
             }.foregroundStyle(destructive ? TerminalTheme.error : TerminalTheme.ink).frame(minHeight: 48).contentShape(Rectangle())

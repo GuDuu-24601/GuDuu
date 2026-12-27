@@ -308,7 +308,7 @@ struct AdaptiveAuthLayout<Content: View>: View {
             }.frame(maxWidth:.infinity)
         }.background(alignment: .top) {
             if Dawn.active { DawnHaze().frame(height: 430) }
-        }.background(TerminalTheme.background.ignoresSafeArea())
+        }.background(TerminalTheme.background.ignoresSafeArea()).deskWindow()
     }
     private func feature(_ key:String,_ symbol:String) -> some View {
         HStack(spacing:14) {

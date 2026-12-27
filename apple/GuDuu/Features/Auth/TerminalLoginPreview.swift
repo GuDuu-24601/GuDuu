@@ -105,7 +105,7 @@ struct TerminalLoginView: View {
         }
         .background(alignment: .top) { if Dawn.active { DawnHaze().frame(height: 430) } }
         .background(TerminalTheme.background.ignoresSafeArea())
-        .foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent).modifier(AuthAppearance())
+        .foregroundStyle(TerminalTheme.ink).tint(TerminalTheme.accent).modifier(AuthAppearance()).deskWindow()
         .onAppear { if !["zh-Hant", "en", "ja", "ko"].contains(language) { language = "zh-Hant" } }
         .environment(\.locale,Locale(identifier:language))
         .guduuDialog(copy("", "Preview"),isPresented:$showNotice) {

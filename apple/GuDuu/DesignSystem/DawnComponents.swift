@@ -267,6 +267,36 @@ extension View {
     }
 }
 
+/// The empty part of the Mac's top bar: drag to move the window, double-click to zoom it.
+struct DeskDragArea: View {
+    var body: some View {
+        #if targetEnvironment(macCatalyst)
+        if Duet.desk { Grip() }
+        #endif
+    }
+    #if targetEnvironment(macCatalyst)
+    private struct Grip: UIViewRepresentable {
+        func makeUIView(context: Context) -> GripView { GripView() }
+        func updateUIView(_ view: GripView, context: Context) {}
+    }
+    private final class GripView: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(drag))
+            let double = UITapGestureRecognizer(target: self, action: #selector(zoom))
+            double.numberOfTapsRequired = 2
+            addGestureRecognizer(pan); addGestureRecognizer(double)
+        }
+        required init?(coder: NSCoder) { nil }
+        @objc private func drag(_ pan: UIPanGestureRecognizer) {
+            if pan.state == .began { NativeMacOperations.adapter?.dragWindow?("start") }
+            else if pan.state == .changed { NativeMacOperations.adapter?.dragWindow?("move") }
+        }
+        @objc private func zoom() { NativeMacOperations.adapter?.dragWindow?("zoom") }
+    }
+    #endif
+}
+
 #if targetEnvironment(macCatalyst)
 private struct DeskWindowChrome: UIViewRepresentable {
     let active: Bool
@@ -293,10 +323,10 @@ private struct DeskWindowChrome: UIViewRepresentable {
             #endif
             bar.titleVisibility = active ? .hidden : .visible
             bar.separatorStyle = active ? .none : .automatic
-            guard active != (bar.toolbar != nil) else { return }
-            // An empty unified toolbar gives the bar its height, so the window buttons line up with the page's own.
-            bar.toolbar = active ? NSToolbar(identifier: "guduu.desk") : nil
-            bar.toolbarStyle = active ? .unified : .automatic
+            // No toolbar: even an empty one takes every mouse click in the bar, so the page's own buttons there stay dead.
+            bar.toolbar = nil
+            // The page's bar is 68 points, drawn at 0.77 on the Mac's screen; 26 is its middle.
+            if active { NativeMacOperations.adapter?.placeWindowButtons?(center: 26, except: "GuDuu Code") }
         }
     }
 }

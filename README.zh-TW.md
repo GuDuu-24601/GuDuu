@@ -12,6 +12,7 @@
 </picture>
 
 ![狀態: 公開測試版](https://img.shields.io/badge/%E7%8B%80%E6%85%8B-%E5%85%AC%E9%96%8B%E6%B8%AC%E8%A9%A6%E7%89%88-7EDC9A?labelColor=2B2F36)
+[![TestFlight: 1.96.67 (147)](https://img.shields.io/badge/TestFlight-1.96.67%20%28147%29-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](https://testflight.apple.com/join/1FxhUgFM)
 [![macOS: 已開源](https://img.shields.io/badge/macOS-%E5%B7%B2%E9%96%8B%E6%BA%90-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#路線圖)
 [![iOS: 已開源](https://img.shields.io/badge/iOS-%E5%B7%B2%E9%96%8B%E6%BA%90-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#路線圖)
 [![Windows: 2027 年 1 月](https://img.shields.io/badge/Windows-2027%20%E5%B9%B4%201%20%E6%9C%88-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#路線圖)
@@ -38,6 +39,19 @@ GuDuu 是一個會跟進你目標的個人 AI。它與你對話，把目標拆�
 
 > **公開測試版。** 照著[逐步教學](docs/selfhost/guide.zh-TW.md)，現在就能在自己的伺服器上試用 GuDuu。
 > 安裝需要一些命令列經驗，功能仍可能調整，請記得備份。
+
+## 試用 App
+
+App 尚未在 App Store 上架。你可以在 iOS 17 以上的 iPhone 或 iPad 上參加測試。
+
+**[透過 TestFlight 參加測試](https://testflight.apple.com/join/1FxhUgFM)** · 目前測試版本：**1.96.67 (147)**
+
+1. 先從 App Store 安裝 Apple 的免費 TestFlight App，再開啟上方連結。
+2. 安裝前，請在 TestFlight 確認 GuDuu 顯示的版本是 **1.96.67 (147)**，不要在「先前的版本」中選擇舊版。
+3. 如果已經裝了舊版，請在 TestFlight 點「更新」。
+
+名額有限，每個版本 90 天後到期。這是 GuDuu 官方 App，預設使用官方服務，你也可以在登入頁改選自己的伺服器；
+其中有部分內容不在本儲存庫中。Mac 使用者請[從原始碼建置](apple/README.md)。
 
 ## 主要功能
 

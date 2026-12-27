@@ -12,6 +12,7 @@ English · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한�
 </picture>
 
 ![status: public beta](https://img.shields.io/badge/status-public%20beta-7EDC9A?labelColor=2B2F36)
+[![TestFlight: 1.96.67 (147)](https://img.shields.io/badge/TestFlight-1.96.67%20%28147%29-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](https://testflight.apple.com/join/1FxhUgFM)
 [![macOS: open source](https://img.shields.io/badge/macOS-open%20source-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#roadmap)
 [![iOS: open source](https://img.shields.io/badge/iOS-open%20source-7EDC9A?labelColor=2B2F36&logo=apple&logoColor=white)](#roadmap)
 [![Windows: January 2027](https://img.shields.io/badge/Windows-January%202027-C9CED6?labelColor=2B2F36&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUwMCAySDIydjkuNTAwaC05LjUwMHpNMiAxMi41MDBoOS41MDBWMjJIMnpNMTIuNTAwIDEyLjUwMEgyMlYyMmgtOS41MDB6Ii8%2BPC9zdmc%2B&logoColor=white)](#roadmap)
@@ -43,6 +44,21 @@ apps in mid-January 2027.
 > [step-by-step guide](docs/selfhost/guide.en.md). Setup needs some command-line experience,
 > and features can still change, so keep a backup. See
 > [what works today](#what-works-today).
+
+## Try the app
+
+The app is not on the App Store yet. You can test it on an iPhone or iPad with iOS 17 or later.
+
+**[Join the test on TestFlight](https://testflight.apple.com/join/1FxhUgFM)** · Current test version: **1.96.67 (147)**
+
+1. Install Apple's free TestFlight app from the App Store, then open the link above.
+2. In TestFlight, check that GuDuu shows version **1.96.67 (147)** before you install it. Do not choose
+   an older version under **Previous Builds**.
+3. If you already have an older version, tap **Update** in TestFlight.
+
+Places are limited, and each version expires after 90 days. This is the official GuDuu app. It uses
+the hosted service unless you choose your own server on the sign-in page, and it includes some
+parts that are not in this repository. On a Mac, [build the app from source](apple/README.md).
 
 ## What it does
 
